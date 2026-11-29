@@ -874,80 +874,91 @@ app.get('/api/suggestions', async (req, res) => {
   }
 });
 
-// --- AuraMusic Same-Taste Recommendations (Aura Radio & Next Tracks) ---
+// --- AuraMusic Authentic Same-Taste AI Radio Engine (/api/recommendations) ---
 app.get('/api/recommendations', async (req, res) => {
-  const songId = (req.query.id || req.query.pid || '').trim();
+  const songId = (req.query.id || req.query.pid || req.query.videoId || '').trim();
   const artist = (req.query.artist || '').trim();
   const title = (req.query.title || '').trim();
+  const cleanVideoId = songId.replace(/^yt[-_]/, '');
 
   let results = [];
 
-  // 1. Try official JioSaavn reco API (Same taste, genre & mood)
-  if (songId) {
-    try {
-      const recoUrl = `https://www.jiosaavn.com/api.php?__call=reco.getreco&pid=${encodeURIComponent(songId)}&_format=json`;
-      const recoRes = await fetch(recoUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' } });
-      const recoJson = await recoRes.json();
-      const rawList = recoJson[songId] || Object.values(recoJson)[0] || [];
-      if (Array.isArray(rawList) && rawList.length > 0) {
-        results = rawList.map(item => {
-          let img = item.image || '';
-          img = img.replace(/150x150/, '500x500');
-          const songTitle = (item.song || item.title || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;/g, "'");
+  // 1. Primary Engine: AuraMusic's Authentic Similar Songs / AI Radio Engine
+  try {
+    const params = new URLSearchParams();
+    if (cleanVideoId && cleanVideoId.length === 11) params.append('videoId', cleanVideoId);
+    if (title) params.append('title', title);
+    if (artist) params.append('artist', artist);
+    params.append('limit', '25');
+
+    const auraUrl = `https://auramusic-2026.vercel.app/api/yt/similar?${params.toString()}`;
+    const auraRes = await fetch(auraUrl, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', Accept: 'application/json' },
+      signal: AbortSignal.timeout(4500)
+    });
+
+    if (auraRes.ok) {
+      const auraTracks = await auraRes.json();
+      if (Array.isArray(auraTracks) && auraTracks.length > 0) {
+        results = auraTracks.map(item => {
+          const tTitle = item.name || item.title || '';
+          const tArtist = item.artist || 'Artist';
+          const img = item.image || item.rawImage || item.thumbnail || '';
+          const stream = item.streamUrl || `/api/yt/stream?id=${encodeURIComponent(item.id || item.videoId || '')}&q=${encodeURIComponent(tTitle + ' ' + tArtist)}`;
+
           return {
-            id: item.id,
-            title: songTitle,
-            name: songTitle,
-            artists: (item.primary_artists || item.singers || item.music || '').split(', ').map(n => ({ name: n.trim() })),
-            artist: item.primary_artists || item.singers || item.music || 'Artist',
-            album: (item.album || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&'),
-            duration: parseInt(item.duration, 10) || 180,
+            id: item.id || item.videoId || Math.random().toString(36).substring(7),
+            title: tTitle,
+            name: tTitle,
+            artist: tArtist,
+            artists: [{ name: tArtist }],
+            album: item.album || tTitle,
+            duration: typeof item.duration === 'number' ? item.duration : (parseInt(item.duration, 10) || 210),
             thumbnail: img,
             image: img,
-            encrypted_media_url: item.encrypted_media_url
+            streamUrl: stream,
+            src: stream
           };
         });
       }
-    } catch (e) {}
+    }
+  } catch (e) {
+    console.warn('AuraMusic similar error:', e.message);
   }
 
-  // 2. Fallback / complementary: search by composer / primary artist to guarantee rich same-taste list
-  if (results.length < 6 && (artist || title)) {
+  // 2. JioSaavn Fallback only if AuraMusic returns nothing
+  if (results.length === 0 && (artist || title)) {
     try {
-      const primaryArtist = (artist.split(',')[0] || '').replace(/&.*$/, '').trim();
+      const primaryArtist = (artist.split(/[,&]/)[0] || '').trim();
       const q = primaryArtist ? `${primaryArtist} hits` : title;
       const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(q)}&n=20&p=1`;
       const apiRes = await fetch(saavnUrl, { headers: { 'User-Agent': 'Mozilla/5.0' } });
       const json = await apiRes.json();
-      const extra = (json.results || []).map(item => {
-        let img = item.image || '';
-        img = img.replace(/150x150/, '500x500');
+      results = (json.results || []).map(item => {
+        let img = (item.image || '').replace(/150x150/, '500x500');
         const songTitle = (item.song || item.title || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;/g, "'");
+        let a = item.primary_artists || item.singers || 'Artist';
+        let directStream = item.encrypted_media_url ? decryptSaavnMedia(item.encrypted_media_url) : '';
         return {
           id: item.id,
           title: songTitle,
           name: songTitle,
-          artists: (item.primary_artists || item.singers || '').split(', ').map(n => ({ name: n.trim() })),
-          artist: item.primary_artists || item.singers || 'Artist',
+          artist: a,
+          artists: a.split('&').map(n => ({ name: n.trim() })),
           album: (item.album || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&'),
           duration: parseInt(item.duration, 10) || 180,
           thumbnail: img,
           image: img,
-          encrypted_media_url: item.encrypted_media_url
+          streamUrl: directStream,
+          src: directStream
         };
       });
-
-      const existingIds = new Set(results.map(r => r.id));
-      extra.forEach(s => {
-        if (!existingIds.has(s.id)) {
-          existingIds.add(s.id);
-          results.push(s);
-        }
-      });
-    } catch (e) {}
+    } catch (e) {
+      console.error('JioSaavn fallback failed:', e.message);
+    }
   }
 
-  // Deduplicate by clean simplified title to guarantee unique songs in radio queue
+  // Deduplicate by clean title to avoid repeating the exact same song
   const seenTitleKeys = new Set();
   const cleanResults = [];
   for (const s of results) {
@@ -962,7 +973,7 @@ app.get('/api/recommendations', async (req, res) => {
     cleanResults.push(s);
   }
 
-  res.json({ results: cleanResults, count: cleanResults.length });
+  res.json({ results: cleanResults, songs: cleanResults, count: cleanResults.length });
 });
 
 // Fallback to index.html for SPA routes

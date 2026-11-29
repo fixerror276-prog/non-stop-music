@@ -253,6 +253,8 @@
 
   window.switchScreen = switchScreen;
   window.playSong = playSong;
+  window.playNext = playNext;
+  window.state = state;
 
   // Normalize song object from any backend format
   function normalizeSong(s) {
@@ -271,11 +273,14 @@
 
     return {
       id: id,
+      videoId: s.videoId || id,
       title: s.title || s.name || 'Untitled',
-      artist: artistName || 'AuraMusic Artist',
+      artist: artistName || 'Artist',
       album: typeof s.album === 'object' ? s.album?.name : (s.album || ''),
       duration: typeof s.duration === 'number' ? formatTime(s.duration) : (s.duration || '03:45'),
-      thumbnail: thumb || '/icon-192.png'
+      thumbnail: thumb || '/icon-192.png',
+      streamUrl: s.streamUrl || s.src || '',
+      src: s.src || s.streamUrl || ''
     };
   }
 
@@ -308,25 +313,27 @@
   async function loadSimilarTasteQueue(currentSong) {
     if (!currentSong) return;
     try {
+      const vid = currentSong.videoId || (String(currentSong.id || '').startsWith('yt_') ? String(currentSong.id).replace('yt_', '') : '');
       const qParams = new URLSearchParams({
         id: currentSong.id || '',
+        videoId: vid || '',
         artist: currentSong.artist || '',
         title: currentSong.title || ''
       });
       const res = await fetch(`/api/recommendations?${qParams.toString()}`);
       if (!res.ok) return;
       const data = await res.json();
-      const recs = (data.results || []).map(normalizeSong).filter(Boolean);
+      const recs = (data.results || data.songs || []).map(normalizeSong).filter(Boolean);
 
       if (recs.length > 0) {
         // Filter out current song & deduplicate by ID and clean title
         const currentTitleKey = (currentSong.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-        const seen = new Set([currentSong.id, currentTitleKey]);
+        const seen = new Set([String(currentSong.id), currentTitleKey]);
         const cleanRecs = [];
         for (const r of recs) {
           const tKey = (r.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-          if (!seen.has(r.id) && !seen.has(tKey)) {
-            seen.add(r.id);
+          if (!seen.has(String(r.id)) && !seen.has(tKey)) {
+            seen.add(String(r.id));
             seen.add(tKey);
             cleanRecs.push(r);
           }
@@ -354,20 +361,25 @@
   async function extendQueueWithSimilarTaste(currentSong) {
     if (!currentSong) return;
     try {
+      const vid = currentSong.videoId || (String(currentSong.id || '').startsWith('yt_') ? String(currentSong.id).replace('yt_', '') : '');
       const qParams = new URLSearchParams({
         id: currentSong.id || '',
+        videoId: vid || '',
         artist: currentSong.artist || '',
         title: currentSong.title || ''
       });
       const res = await fetch(`/api/recommendations?${qParams.toString()}`);
       if (!res.ok) return;
       const data = await res.json();
-      const recs = (data.results || []).map(normalizeSong).filter(Boolean);
-      const existingIds = new Set(state.queue.map(s => s.id));
+      const recs = (data.results || data.songs || []).map(normalizeSong).filter(Boolean);
+      const existingIds = new Set(state.queue.map(s => String(s.id)));
+      const existingTitles = new Set(state.queue.map(s => (s.title || '').toLowerCase().replace(/[^a-z0-9]/g, '')));
       const newItems = [];
       for (const r of recs) {
-        if (!existingIds.has(r.id)) {
-          existingIds.add(r.id);
+        const tKey = (r.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (!existingIds.has(String(r.id)) && !existingTitles.has(tKey)) {
+          existingIds.add(String(r.id));
+          existingTitles.add(tKey);
           newItems.push(r);
         }
       }
