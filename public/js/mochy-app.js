@@ -285,11 +285,87 @@
     return (raw || []).map(normalizeSong).filter(Boolean);
   }
 
+  // AuraMusic Radio System: Fetch similar taste songs and build smart radio queue
+  async function loadSimilarTasteQueue(currentSong) {
+    if (!currentSong) return;
+    try {
+      const qParams = new URLSearchParams({
+        id: currentSong.id || '',
+        artist: currentSong.artist || '',
+        title: currentSong.title || ''
+      });
+      const res = await fetch(`/api/recommendations?${qParams.toString()}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const recs = (data.results || []).map(normalizeSong).filter(Boolean);
+
+      if (recs.length > 0) {
+        // Filter out current song & deduplicate by ID and clean title
+        const currentTitleKey = (currentSong.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const seen = new Set([currentSong.id, currentTitleKey]);
+        const cleanRecs = [];
+        for (const r of recs) {
+          const tKey = (r.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          if (!seen.has(r.id) && !seen.has(tKey)) {
+            seen.add(r.id);
+            seen.add(tKey);
+            cleanRecs.push(r);
+          }
+        }
+
+        if (cleanRecs.length > 0) {
+          state.queue = [currentSong, ...cleanRecs];
+          state.queueIndex = 0;
+
+          try {
+            localStorage.setItem('mochy_last_queue', JSON.stringify(state.queue));
+          } catch (e) {}
+
+          if (state.queue.length > 1 && window.MochyAudio) {
+            window.MochyAudio.prefetchNext(state.queue[1]);
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('loadSimilarTasteQueue error:', e);
+    }
+  }
+
+  // Extend queue dynamically when nearing end
+  async function extendQueueWithSimilarTaste(currentSong) {
+    if (!currentSong) return;
+    try {
+      const qParams = new URLSearchParams({
+        id: currentSong.id || '',
+        artist: currentSong.artist || '',
+        title: currentSong.title || ''
+      });
+      const res = await fetch(`/api/recommendations?${qParams.toString()}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const recs = (data.results || []).map(normalizeSong).filter(Boolean);
+      const existingIds = new Set(state.queue.map(s => s.id));
+      const newItems = [];
+      for (const r of recs) {
+        if (!existingIds.has(r.id)) {
+          existingIds.add(r.id);
+          newItems.push(r);
+        }
+      }
+      if (newItems.length > 0) {
+        state.queue.push(...newItems);
+        try {
+          localStorage.setItem('mochy_last_queue', JSON.stringify(state.queue));
+        } catch (e) {}
+      }
+    } catch (e) {}
+  }
+
   // Play a song
-  async function playSong(song, newQueue = null) {
+  async function playSong(song, newQueue = null, isCuratedQueue = false) {
     if (!song) return;
 
-    if (newQueue) {
+    if (newQueue && isCuratedQueue) {
       state.queue = [...newQueue];
       state.queueIndex = state.queue.findIndex(s => s.id === song.id);
       if (state.queueIndex === -1) {
@@ -297,10 +373,11 @@
         state.queueIndex = 0;
       }
     } else {
-      if (state.queueIndex === -1) {
-        state.queue = [song];
-        state.queueIndex = 0;
-      }
+      // AuraMusic Radio Engine:
+      // Play immediately, and in background generate same-taste different songs queue!
+      state.queue = [song];
+      state.queueIndex = 0;
+      loadSimilarTasteQueue(song);
     }
 
     // Save to history & last played
@@ -352,15 +429,23 @@
     if (state.isShuffle) {
       const idx = Math.floor(Math.random() * state.queue.length);
       state.queueIndex = idx;
-      playSong(state.queue[idx]);
+      playSong(state.queue[idx], state.queue, true);
       return;
     }
     if (state.queueIndex + 1 < state.queue.length) {
       state.queueIndex++;
-      playSong(state.queue[state.queueIndex]);
+      playSong(state.queue[state.queueIndex], state.queue, true);
+
+      // If near the end of queue, fetch more same-taste songs
+      if (state.queueIndex >= state.queue.length - 2) {
+        extendQueueWithSimilarTaste(state.queue[state.queueIndex]);
+      }
     } else if (state.repeatMode === 'all') {
       state.queueIndex = 0;
-      playSong(state.queue[0]);
+      playSong(state.queue[0], state.queue, true);
+    } else {
+      // Endless same-taste autoplay: fetch more tracks for the current song!
+      extendQueueWithSimilarTaste(state.queue[state.queueIndex]);
     }
   }
 
@@ -1144,7 +1229,8 @@
       });
     }
 
-    function renderSuggestions(query) {
+    let suggestionAbortController = null;
+    async function renderSuggestions(query) {
       if (!el.suggestionsRow) return;
       if (!query || !query.trim()) {
         el.suggestionsRow.style.display = 'none';
@@ -1152,27 +1238,47 @@
         return;
       }
       const q = query.trim();
-      const suggestions = [
+
+      const renderChips = (list) => {
+        el.suggestionsRow.innerHTML = list.map(s => `
+          <div class="aura-suggestion-chip" data-q="${s}">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <span>${s}</span>
+          </div>
+        `).join('');
+        el.suggestionsRow.style.display = 'flex';
+
+        el.suggestionsRow.querySelectorAll('.aura-suggestion-chip').forEach(chip => {
+          chip.addEventListener('click', () => {
+            triggerSearch(chip.dataset.q, true);
+          });
+        });
+      };
+
+      // Immediate fallback so there's zero UI delay
+      const quickExtensions = [
         q,
         `${q} song`,
         `${q} full song`,
         `${q} lyrics`,
-        `${q} remix`,
-        `${q} status`
+        `${q} remix`
       ];
-      el.suggestionsRow.innerHTML = suggestions.map(s => `
-        <div class="aura-suggestion-chip" data-q="${s}">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-          <span>${s}</span>
-        </div>
-      `).join('');
-      el.suggestionsRow.style.display = 'flex';
+      renderChips(quickExtensions);
 
-      el.suggestionsRow.querySelectorAll('.aura-suggestion-chip').forEach(chip => {
-        chip.addEventListener('click', () => {
-          triggerSearch(chip.dataset.q, true);
-        });
-      });
+      // Live next-word autocomplete suggestions from JioSaavn API
+      try {
+        if (suggestionAbortController) suggestionAbortController.abort();
+        suggestionAbortController = new AbortController();
+        const res = await fetch(`/api/suggestions?q=${encodeURIComponent(q)}`, { signal: suggestionAbortController.signal });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.suggestions) && data.suggestions.length > 0) {
+            renderChips(data.suggestions);
+          }
+        }
+      } catch (e) {
+        // Ignored
+      }
     }
 
     async function triggerSearch(query, updateInput = false) {

@@ -708,6 +708,153 @@ app.get('/api/yt/stream', async (req, res) => {
   res.status(404).send('Not found');
 });
 
+// --- AuraMusic Autocomplete & Next-Word Suggestions API ---
+app.get('/api/suggestions', async (req, res) => {
+  const q = (req.query.q || '').trim();
+  if (!q) return res.json({ suggestions: [] });
+
+  try {
+    const saavnUrl = `https://www.jiosaavn.com/api.php?__call=autocomplete.get&query=${encodeURIComponent(q)}&_format=json&_marker=0&ctx=android`;
+    const apiRes = await fetch(saavnUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' } });
+    const json = await apiRes.json();
+    const suggestions = [];
+
+    const cleanTitle = (str) => {
+      if (!str) return '';
+      return str
+        .replace(/&quot;/g, '')
+        .replace(/&amp;/g, '&')
+        .replace(/&#039;/g, "'")
+        .replace(/\(From\s*.*?\)/gi, '')
+        .replace(/\[From\s*.*?\]/gi, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    };
+
+    if (json.topquery && Array.isArray(json.topquery.data)) {
+      json.topquery.data.forEach(item => {
+        const t = cleanTitle(item.title);
+        if (t && !suggestions.includes(t)) suggestions.push(t);
+      });
+    }
+
+    if (json.songs && Array.isArray(json.songs.data)) {
+      json.songs.data.forEach(item => {
+        const t = cleanTitle(item.title);
+        if (t && !suggestions.includes(t)) suggestions.push(t);
+      });
+    }
+
+    if (json.albums && Array.isArray(json.albums.data)) {
+      json.albums.data.forEach(item => {
+        const t = cleanTitle(item.title);
+        if (t && !suggestions.includes(t)) suggestions.push(t);
+      });
+    }
+
+    // Add smart next-word extensions if suggestions are few
+    const commonExtensions = [`${q} song`, `${q} lyrics`, `${q} remix`, `${q} status`];
+    commonExtensions.forEach(ext => {
+      if (!suggestions.includes(ext)) suggestions.push(ext);
+    });
+
+    res.json({ suggestions: suggestions.slice(0, 8) });
+  } catch (err) {
+    res.json({ suggestions: [q, `${q} song`, `${q} lyrics`, `${q} remix`] });
+  }
+});
+
+// --- AuraMusic Same-Taste Recommendations (Aura Radio & Next Tracks) ---
+app.get('/api/recommendations', async (req, res) => {
+  const songId = (req.query.id || req.query.pid || '').trim();
+  const artist = (req.query.artist || '').trim();
+  const title = (req.query.title || '').trim();
+
+  let results = [];
+
+  // 1. Try official JioSaavn reco API (Same taste, genre & mood)
+  if (songId) {
+    try {
+      const recoUrl = `https://www.jiosaavn.com/api.php?__call=reco.getreco&pid=${encodeURIComponent(songId)}&_format=json`;
+      const recoRes = await fetch(recoUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' } });
+      const recoJson = await recoRes.json();
+      const rawList = recoJson[songId] || Object.values(recoJson)[0] || [];
+      if (Array.isArray(rawList) && rawList.length > 0) {
+        results = rawList.map(item => {
+          let img = item.image || '';
+          img = img.replace(/150x150/, '500x500');
+          const songTitle = (item.song || item.title || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;/g, "'");
+          return {
+            id: item.id,
+            title: songTitle,
+            name: songTitle,
+            artists: (item.primary_artists || item.singers || item.music || '').split(', ').map(n => ({ name: n.trim() })),
+            artist: item.primary_artists || item.singers || item.music || 'Artist',
+            album: (item.album || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&'),
+            duration: parseInt(item.duration, 10) || 180,
+            thumbnail: img,
+            image: img,
+            encrypted_media_url: item.encrypted_media_url
+          };
+        });
+      }
+    } catch (e) {}
+  }
+
+  // 2. Fallback / complementary: search by composer / primary artist to guarantee rich same-taste list
+  if (results.length < 6 && (artist || title)) {
+    try {
+      const primaryArtist = (artist.split(',')[0] || '').replace(/&.*$/, '').trim();
+      const q = primaryArtist ? `${primaryArtist} hits` : title;
+      const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(q)}&n=20&p=1`;
+      const apiRes = await fetch(saavnUrl, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+      const json = await apiRes.json();
+      const extra = (json.results || []).map(item => {
+        let img = item.image || '';
+        img = img.replace(/150x150/, '500x500');
+        const songTitle = (item.song || item.title || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;/g, "'");
+        return {
+          id: item.id,
+          title: songTitle,
+          name: songTitle,
+          artists: (item.primary_artists || item.singers || '').split(', ').map(n => ({ name: n.trim() })),
+          artist: item.primary_artists || item.singers || 'Artist',
+          album: (item.album || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&'),
+          duration: parseInt(item.duration, 10) || 180,
+          thumbnail: img,
+          image: img,
+          encrypted_media_url: item.encrypted_media_url
+        };
+      });
+
+      const existingIds = new Set(results.map(r => r.id));
+      extra.forEach(s => {
+        if (!existingIds.has(s.id)) {
+          existingIds.add(s.id);
+          results.push(s);
+        }
+      });
+    } catch (e) {}
+  }
+
+  // Deduplicate by clean simplified title to guarantee unique songs in radio queue
+  const seenTitleKeys = new Set();
+  const cleanResults = [];
+  for (const s of results) {
+    const key = (s.title || '')
+      .toLowerCase()
+      .replace(/\(from.*?\)/gi, '')
+      .replace(/\[from.*?\]/gi, '')
+      .replace(/[^a-z0-9]/g, '')
+      .trim();
+    if (!key || seenTitleKeys.has(key)) continue;
+    seenTitleKeys.add(key);
+    cleanResults.push(s);
+  }
+
+  res.json({ results: cleanResults, count: cleanResults.length });
+});
+
 // Fallback to index.html for SPA routes
 app.use((req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
