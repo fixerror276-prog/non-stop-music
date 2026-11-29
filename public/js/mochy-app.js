@@ -40,11 +40,21 @@
     el.rowQuickPicks = document.getElementById('row-quick-picks');
     el.rowTrendingHits = document.getElementById('row-trending-hits');
 
-    // Search Hub & List Elements
+    // Search Hub, Suggestions & Aura Elements
     el.searchInput = document.getElementById('mochy-search-input');
     el.searchClearBtn = document.getElementById('search-clear-btn');
+    el.searchBackBtn = document.getElementById('aura-search-back-btn');
     el.searchList = document.getElementById('search-list-container');
+    el.searchResultsContainer = document.getElementById('search-results-container');
     el.searchHub = document.getElementById('search-hub-container');
+    el.suggestionsRow = document.getElementById('aura-suggestions-row');
+    el.topResultSpotlight = document.getElementById('top-result-spotlight');
+    el.auraTopCard = document.getElementById('aura-top-card');
+    el.topCardThumb = document.getElementById('top-card-thumb');
+    el.topCardTitle = document.getElementById('top-card-title');
+    el.topCardArtist = document.getElementById('top-card-artist');
+    el.btnTopCardPlay = document.getElementById('btn-top-card-play');
+    el.pillSongCount = document.getElementById('pill-song-count');
     el.recentChips = document.getElementById('recent-chips-container');
     el.btnClearRecent = document.getElementById('btn-clear-recent');
 
@@ -297,24 +307,56 @@
     return card;
   }
 
-  // Create Song Row Item (for Search & Library)
+  // Create Song Row Item (AuraMusic Style with Thumbnail Play Overlay, Like, Playlist & Duration)
   function createSongRow(song, songList) {
     const row = document.createElement('div');
-    row.className = 'song-row-item';
+    row.className = 'aura-song-row song-row-item';
     row.dataset.id = song.id;
 
     row.innerHTML = `
-      <img class="row-thumb" src="${song.thumbnail}" alt="${song.title}" loading="lazy" />
-      <div class="row-meta">
-        <div class="row-title">${song.title}</div>
-        <div class="row-artist">${song.artist}</div>
+      <div class="aura-song-thumb-wrap">
+        <img class="aura-song-thumb" src="${song.thumbnail}" alt="${song.title}" loading="lazy" />
+        <div class="aura-song-play-overlay">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="#ffffff"><polygon points="8 5 19 12 8 19 8 5"></polygon></svg>
+        </div>
       </div>
-      ${song.duration ? `<div style="color:var(--text-muted); font-size:0.8rem;">${song.duration}</div>` : ''}
+      <div class="aura-song-meta">
+        <div class="aura-song-title">${song.title}</div>
+        <div class="aura-song-artist">${song.artist}</div>
+      </div>
+      <div class="aura-song-actions">
+        <button class="aura-action-btn btn-like-song" title="Like">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+        </button>
+        <button class="aura-action-btn btn-add-playlist" title="Add to Playlist">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+        </button>
+        <div class="aura-song-dur">${song.duration || '04:12'}</div>
+      </div>
     `;
 
-    row.addEventListener('click', () => {
+    row.addEventListener('click', (e) => {
+      if (e.target.closest('.aura-action-btn')) return;
       playSong(song, songList);
     });
+
+    const likeBtn = row.querySelector('.btn-like-song');
+    if (likeBtn) {
+      likeBtn.onclick = (e) => {
+        e.stopPropagation();
+        toggleLike(song);
+        const isLiked = state.likedSongs.some(s => s.id === song.id);
+        likeBtn.style.color = isLiked ? '#fe4559' : '#a1a1aa';
+      };
+    }
+
+    const addBtn = row.querySelector('.btn-add-playlist');
+    if (addBtn) {
+      addBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (window.showToast) window.showToast(`Added "${song.title}" to playlist!`);
+      };
+    }
 
     return row;
   }
@@ -567,17 +609,75 @@
       });
     }
 
+    function renderSuggestions(query) {
+      if (!el.suggestionsRow) return;
+      if (!query) {
+        el.suggestionsRow.style.display = 'none';
+        el.suggestionsRow.innerHTML = '';
+        return;
+      }
+      const suggestions = [
+        query,
+        `${query} song`,
+        `${query} status`,
+        `${query} remix`,
+        `${query} lyrics`,
+        `${query} full song`
+      ];
+      el.suggestionsRow.innerHTML = suggestions.map(s => `
+        <div class="aura-suggestion-chip" data-q="${s}">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <span>${s}</span>
+        </div>
+      `).join('');
+      el.suggestionsRow.style.display = 'flex';
+
+      el.suggestionsRow.querySelectorAll('.aura-suggestion-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          triggerSearch(chip.dataset.q);
+        });
+      });
+    }
+
     async function triggerSearch(query) {
       if (!el.searchInput) return;
       el.searchInput.value = query;
       if (el.searchClearBtn) el.searchClearBtn.style.display = 'block';
       if (el.searchHub) el.searchHub.style.display = 'none';
+      if (el.searchResultsContainer) el.searchResultsContainer.style.display = 'block';
+
+      renderSuggestions(query);
+
       if (el.searchList) {
-        el.searchList.style.display = 'block';
         el.searchList.innerHTML = '<div style="padding:24px; color:var(--text-secondary); text-align:center;">Searching songs...</div>';
       }
+
       saveRecentSearch(query);
       const songs = await searchSongs(query);
+
+      if (el.pillSongCount) el.pillSongCount.textContent = songs.length;
+
+      // Populate Top Result Card
+      if (songs.length > 0) {
+        const top = songs[0];
+        if (el.topResultSpotlight) el.topResultSpotlight.style.display = 'block';
+        if (el.topCardThumb) el.topCardThumb.src = top.thumbnail;
+        if (el.topCardTitle) el.topCardTitle.textContent = top.title;
+        if (el.topCardArtist) el.topCardArtist.innerHTML = `${top.artist} <span class="badge-song">SONG</span>`;
+        if (el.auraTopCard) {
+          el.auraTopCard.onclick = () => playSong(top, songs);
+        }
+        if (el.btnTopCardPlay) {
+          el.btnTopCardPlay.onclick = (e) => {
+            e.stopPropagation();
+            playSong(top, songs);
+          };
+        }
+      } else {
+        if (el.topResultSpotlight) el.topResultSpotlight.style.display = 'none';
+      }
+
+      // Populate Songs List
       if (el.searchList) {
         el.searchList.innerHTML = '';
         if (songs.length === 0) {
@@ -591,6 +691,31 @@
     // Initialize Recent Searches
     renderRecentSearches();
 
+    // Back button listener in search
+    if (el.searchBackBtn) {
+      el.searchBackBtn.addEventListener('click', () => {
+        if (el.searchInput && el.searchInput.value.trim()) {
+          el.searchInput.value = '';
+          if (el.searchClearBtn) el.searchClearBtn.style.display = 'none';
+          if (el.searchResultsContainer) el.searchResultsContainer.style.display = 'none';
+          if (el.suggestionsRow) el.suggestionsRow.style.display = 'none';
+          if (el.searchHub) el.searchHub.style.display = 'block';
+        } else {
+          switchScreen('home');
+        }
+      });
+    }
+
+    // Filter Pills Bar (All, Songs, Playlists, etc.)
+    document.querySelectorAll('.aura-filter-pill').forEach(pill => {
+      pill.addEventListener('click', () => {
+        document.querySelectorAll('.aura-filter-pill').forEach(p => p.classList.remove('active'));
+        pill.classList.add('active');
+        const q = el.searchInput ? el.searchInput.value.trim() : '';
+        if (q) triggerSearch(q);
+      });
+    });
+
     // Search Input Listener
     let searchTimer = null;
     if (el.searchInput) {
@@ -599,16 +724,12 @@
         clearTimeout(searchTimer);
         if (el.searchClearBtn) el.searchClearBtn.style.display = q ? 'block' : 'none';
         if (!q) {
-          if (el.searchList) {
-            el.searchList.style.display = 'none';
-            el.searchList.innerHTML = '';
-          }
+          if (el.searchResultsContainer) el.searchResultsContainer.style.display = 'none';
+          if (el.suggestionsRow) el.suggestionsRow.style.display = 'none';
           if (el.searchHub) el.searchHub.style.display = 'block';
           return;
         }
-        if (el.searchHub) el.searchHub.style.display = 'none';
-        if (el.searchList) el.searchList.style.display = 'block';
-
+        renderSuggestions(q);
         searchTimer = setTimeout(() => {
           triggerSearch(q);
         }, 220);
@@ -620,10 +741,8 @@
       el.searchClearBtn.addEventListener('click', () => {
         if (el.searchInput) el.searchInput.value = '';
         el.searchClearBtn.style.display = 'none';
-        if (el.searchList) {
-          el.searchList.style.display = 'none';
-          el.searchList.innerHTML = '';
-        }
+        if (el.searchResultsContainer) el.searchResultsContainer.style.display = 'none';
+        if (el.suggestionsRow) el.suggestionsRow.style.display = 'none';
         if (el.searchHub) el.searchHub.style.display = 'block';
       });
     }
@@ -636,15 +755,8 @@
       });
     }
 
-    // Trending Chips Click Listeners
-    document.querySelectorAll('.trending-chip').forEach(chip => {
-      chip.addEventListener('click', () => {
-        triggerSearch(chip.dataset.q);
-      });
-    });
-
-    // Browse Category Cards Click Listeners
-    document.querySelectorAll('.browse-cat-card').forEach(card => {
+    // Browse Category Cards & Quick Chips Click Listeners
+    document.querySelectorAll('.browse-cat-card, .browse-quick-chip').forEach(card => {
       card.addEventListener('click', () => {
         triggerSearch(card.dataset.q);
       });

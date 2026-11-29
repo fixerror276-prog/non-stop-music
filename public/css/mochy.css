@@ -870,3 +870,535 @@ html, body {
   height: 30px;
   fill: #000000;
 }
+
+/* ==========================================================================
+   AURAMUSIC SEARCH SYSTEM & WINTER SNOW EFFECT
+   ========================================================================== */
+
+/* 1. Snow Canvas & Snow Caps */
+#snow-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 99;
+}
+
+.snow-cap-drips {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 13px;
+  pointer-events: none;
+  z-index: 10;
+  display: block;
+  fill: #ffffff;
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,0.25));
+}
+
+.header-snow-cap {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 90px;
+  height: 22px;
+  pointer-events: none;
+  z-index: 15;
+}
+
+.mini-snow-cap {
+  position: absolute;
+  top: -2px;
+  left: 0;
+  width: 100%;
+  height: 12px;
+  pointer-events: none;
+  z-index: 10;
+  fill: #ffffff;
+}
+
+/* 2. AuraMusic Search Bar & Back Button */
+.aura-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.aura-search-back {
+  background: #242428;
+  border: none;
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s;
+}
+
+.aura-search-back:active {
+  background: #33333a;
+}
+
+.aura-search-input-box {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  background: #242428;
+  border-radius: 9999px;
+  padding: 0 16px;
+  height: 44px;
+  gap: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.aura-search-input-box input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #ffffff;
+  font-size: 0.95rem;
+  font-family: inherit;
+}
+
+.aura-search-input-box input::placeholder {
+  color: #71717a;
+}
+
+.aura-search-clear {
+  background: none;
+  border: none;
+  color: #a1a1aa;
+  font-size: 1.1rem;
+  cursor: pointer;
+  padding: 4px;
+  display: none;
+}
+
+/* 3. Filter Pills Bar (All, Songs, Playlists, Albums, Artists) */
+.aura-filter-pills-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 0 14px;
+  scrollbar-width: none;
+}
+
+.aura-filter-pills-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.aura-filter-pill {
+  padding: 7px 15px;
+  border-radius: 9999px;
+  background: #242428;
+  color: #d4d4d8;
+  font-size: 0.84rem;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.aura-filter-pill.active {
+  background: #1ed760;
+  color: #000000;
+  font-weight: 700;
+}
+
+.aura-pill-count {
+  background: rgba(0, 0, 0, 0.2);
+  color: inherit;
+  font-size: 0.72rem;
+  padding: 1px 6px;
+  border-radius: 10px;
+}
+
+/* 4. Query Suggestion Pills Row */
+.aura-suggestions-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 0 16px;
+  scrollbar-width: none;
+}
+
+.aura-suggestions-row::-webkit-scrollbar {
+  display: none;
+}
+
+.aura-suggestion-chip {
+  padding: 7px 14px;
+  border-radius: 9999px;
+  background: #18181c;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #d4d4d8;
+  font-size: 0.82rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.aura-suggestion-chip:active {
+  background: #27272a;
+}
+
+/* 5. Top Result Card (with Snow Cap) */
+.aura-top-result-card {
+  position: relative;
+  overflow: hidden;
+  background: #18181c;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 18px 16px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+  cursor: pointer;
+}
+
+.aura-top-result-thumb {
+  width: 90px;
+  height: 90px;
+  border-radius: 10px;
+  object-fit: cover;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+  flex-shrink: 0;
+}
+
+.aura-top-result-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.aura-top-result-title {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #ffffff;
+  margin-bottom: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aura-top-result-sub {
+  font-size: 0.85rem;
+  color: #a1a1aa;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.badge-song {
+  background: #121216;
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 4px;
+  letter-spacing: 0.05em;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.aura-top-result-play {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #1ed760;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 14px rgba(30, 215, 96, 0.35);
+}
+
+/* 6. Aura Song Rows */
+.aura-song-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.aura-song-row:active {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.aura-song-thumb-wrap {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+}
+
+.aura-song-thumb {
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.aura-song-play-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.aura-song-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.aura-song-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aura-song-artist {
+  font-size: 0.82rem;
+  color: #a1a1aa;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aura-song-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  color: #a1a1aa;
+}
+
+.aura-action-btn {
+  background: none;
+  border: none;
+  color: #a1a1aa;
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.aura-action-btn:active {
+  color: #ffffff;
+}
+
+.aura-song-dur {
+  font-size: 0.8rem;
+  color: #71717a;
+  min-width: 32px;
+  text-align: right;
+}
+
+/* 7. Browse All Categories Grid with Snow Caps & Angled 3D Artwork */
+.aura-categories-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  padding-bottom: 110px;
+}
+
+.aura-cat-card {
+  position: relative;
+  overflow: hidden;
+  height: 108px;
+  border-radius: 12px;
+  padding: 14px 12px;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  transition: transform 0.2s;
+  user-select: none;
+}
+
+.aura-cat-card:active {
+  transform: scale(0.96);
+}
+
+.aura-cat-title {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+  position: relative;
+  z-index: 2;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+.aura-cat-art {
+  position: absolute;
+  right: -10px;
+  bottom: -6px;
+  width: 66px;
+  height: 66px;
+  border-radius: 6px;
+  object-fit: cover;
+  transform: rotate(25deg);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.6);
+  z-index: 1;
+}
+
+/* 8. Google Auth & Gmail OTP Verification Modal */
+.google-auth-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(8px);
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.google-auth-modal {
+  position: relative;
+  width: 100%;
+  max-width: 380px;
+  background: #18181c;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  padding: 28px 24px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
+  color: #ffffff;
+  overflow: hidden;
+}
+
+.google-auth-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  background: none;
+  border: none;
+  color: #71717a;
+  font-size: 1.4rem;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.google-auth-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 13px;
+  background: #ffffff;
+  color: #1f1f1f;
+  border: none;
+  border-radius: 12px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.google-auth-btn:hover {
+  background: #f1f1f1;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0;
+  color: #71717a;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.gmail-input {
+  width: 100%;
+  background: #24242a;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 13px 14px;
+  color: #ffffff;
+  font-size: 0.95rem;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.gmail-input:focus {
+  border-color: #1ed760;
+}
+
+.auth-submit-btn {
+  width: 100%;
+  background: #1ed760;
+  color: #000000;
+  border: none;
+  border-radius: 12px;
+  padding: 13px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin-top: 14px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.auth-submit-btn:hover {
+  background: #1db954;
+}
+
+.otp-boxes-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.otp-digit-box {
+  width: 44px;
+  height: 52px;
+  background: #24242a;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  color: #ffffff;
+  font-size: 1.4rem;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+}
+
+.otp-digit-box:focus {
+  border-color: #1ed760;
+  box-shadow: 0 0 8px rgba(30, 215, 96, 0.3);
+}
