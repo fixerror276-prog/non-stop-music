@@ -11,7 +11,6 @@ class MochyAudioEngine {
   constructor() {
     this.audio = new Audio();
     this.audio.preload = 'auto';
-    this.audio.crossOrigin = 'anonymous';
 
     this.audioCtx = null;
     this.sourceNode = null;
@@ -36,19 +35,16 @@ class MochyAudioEngine {
   _initAudioContext() {
     if (this.isAudioCtxInitialized) return;
     try {
-      const AudioContext = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContext) return;
-      this.audioCtx = new AudioContext();
-
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      this.audioCtx = new AudioCtx();
       this.sourceNode = this.audioCtx.createMediaElementSource(this.audio);
 
-      // Lowshelf filter for Bass Boost (100 Hz)
       this.bassFilter = this.audioCtx.createBiquadFilter();
       this.bassFilter.type = 'lowshelf';
       this.bassFilter.frequency.value = 100;
       this.bassFilter.gain.value = 0;
 
-      // Highshelf filter for Treble (8000 Hz)
       this.trebleFilter = this.audioCtx.createBiquadFilter();
       this.trebleFilter.type = 'highshelf';
       this.trebleFilter.frequency.value = 8000;
@@ -57,7 +53,6 @@ class MochyAudioEngine {
       this.gainNode = this.audioCtx.createGain();
       this.gainNode.gain.value = 1.0;
 
-      // Connect graph: Source -> Bass -> Treble -> Gain -> Destination
       this.sourceNode.connect(this.bassFilter);
       this.bassFilter.connect(this.trebleFilter);
       this.trebleFilter.connect(this.gainNode);
@@ -65,7 +60,7 @@ class MochyAudioEngine {
 
       this.isAudioCtxInitialized = true;
     } catch (e) {
-      console.warn('[MochyAudio] Web Audio API init skipped/fallback to native:', e.message);
+      console.warn('[MochyAudio] AudioContext init skipped/fallback to direct:', e.message);
     }
   }
 
@@ -97,64 +92,76 @@ class MochyAudioEngine {
   }
 
   /**
-   * Resolve stream URL for a song ID using local server proxy or direct Mochy Music API
+   * Fast stream resolver: checks track object, JioSaavn fast 320kbps resolver, or direct ID stream
    */
-  async resolveStreamUrl(id) {
-    const cleanId = String(id).replace(/^yt[-_]/, '').trim();
+  async resolveStreamUrl(track) {
+    if (!track) return null;
+    if (typeof track === 'string') track = { id: track, title: track };
+    if (track.src) return track.src;
+    if (track.streamUrl) return track.streamUrl;
 
-    // 1. First try local server route (/api/song/:id/stream or /api/yt/stream)
-    try {
-      const localRes = await fetch(`/api/song/${encodeURIComponent(cleanId)}/stream`, {
-        signal: AbortSignal.timeout(2000)
-      });
-      if (localRes.ok) {
-        const data = await localRes.json();
-        if (data.streamUrl) return data.streamUrl;
-      }
-    } catch (e) {
-      // fallback
+    const query = `${track.title || track.name || ''} ${track.artist || ''}`.trim();
+
+    // 1. User's ultra-fast 320kbps decryption resolver
+    if (query) {
+      try {
+        const res = await fetch(`/api/v1/stream/resolve?q=${encodeURIComponent(query)}`);
+        if (res.ok) {
+          const d = await res.json();
+          if (d.url) return d.url;
+        }
+      } catch (e) {}
     }
 
-    // 2. Try direct live Mochy Music API
-    try {
-      const apiRes = await fetch(`https://mochy-music-api.vercel.app/api/song/${encodeURIComponent(cleanId)}/stream`, {
-        signal: AbortSignal.timeout(3000)
-      });
-      if (apiRes.ok) {
-        const data = await apiRes.json();
-        if (data.streamUrl) return data.streamUrl;
-      }
-    } catch (e) {
-      // fallback
+    // 2. Local song ID route
+    if (track.id) {
+      const cleanId = String(track.id).replace(/^yt[-_]/, '').trim();
+      try {
+        const res = await fetch(`/api/song/${encodeURIComponent(cleanId)}/stream`);
+        if (res.ok) {
+          const d = await res.json();
+          if (d.streamUrl) return d.streamUrl;
+        }
+      } catch (e) {}
+
+      // 3. Mochy API fallback
+      try {
+        const res = await fetch(`https://mochy-music-api.vercel.app/api/song/${encodeURIComponent(cleanId)}/stream`);
+        if (res.ok) {
+          const d = await res.json();
+          if (d.streamUrl) return d.streamUrl;
+        }
+      } catch (e) {}
+
+      return `/api/yt/stream?id=${encodeURIComponent(cleanId)}`;
     }
 
-    // 3. Fallback to /api/yt/stream
-    return `/api/yt/stream?id=${encodeURIComponent(cleanId)}`;
+    return null;
   }
 
   /**
    * Play a track object { id, title, artist, thumbnail }
    */
   async playTrack(track) {
-    if (!track || !track.id) return;
-    this._initAudioContext();
-    if (this.audioCtx && this.audioCtx.state === 'suspended') {
-      await this.audioCtx.resume();
-    }
-
+    if (!track) return;
     this.currentTrack = track;
     this._updateMediaSessionMetadata(track);
 
-    try {
-      const streamUrl = await this.resolveStreamUrl(track.id);
-      if (!streamUrl) throw new Error('Could not resolve stream URL');
+    let streamUrl = track.src || track.streamUrl;
+    if (!streamUrl) {
+      streamUrl = await this.resolveStreamUrl(track);
+    }
+    if (!streamUrl) {
+      console.warn('Could not resolve stream URL for track', track);
+      return;
+    }
 
-      this.audio.src = streamUrl;
+    this.audio.src = streamUrl;
+    this.audio.load();
+    try {
       await this.audio.play();
     } catch (err) {
-      console.warn('[MochyAudio] Direct play failed, retrying with proxy fallback...', err.message);
-      this.audio.src = `/api/yt/stream?id=${encodeURIComponent(track.id)}`;
-      await this.audio.play();
+      console.warn('[MochyAudio] Playback started/interaction needed:', err.message);
     }
   }
 
@@ -176,8 +183,17 @@ class MochyAudioEngine {
     }
   }
 
-  togglePlay() {
-    if (!this.audio.src) return;
+  async togglePlay() {
+    if (!this.audio.src || !this.currentTrack) {
+      const defaultTrack = {
+        id: 'tera_rastaa',
+        title: 'Tera Rastaa Chhodoon Na',
+        artist: 'Vishal-Shekhar, Amitabh Bhattacharya',
+        thumbnail: 'https://c.saavncdn.com/030/Valentine-Mashup-2026-Hindi-2026-20260213171140-500x500.jpg'
+      };
+      await this.playTrack(defaultTrack);
+      return;
+    }
     if (this.audio.paused) {
       if (this.audioCtx && this.audioCtx.state === 'suspended') this.audioCtx.resume();
       this.audio.play();

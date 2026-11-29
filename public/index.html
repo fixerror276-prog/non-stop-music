@@ -1,410 +1,307 @@
 <!DOCTYPE html>
-<html lang="en" class="dark" style="
-  --freefy-paper: 44 45 50;
-  --freefy-primary: 254 69 89;
-  --freefy-background: 18 18 18;
-  --freefy-on-primary: 255 255 255;
-  --freefy-input-radius: 0.25rem;
-  --freefy-navbar-color: bg;
-  --freefy-panel-radius: 0.375rem;
-  --freefy-primary-dark: 217 52 70;
-  --freefy-button-radius: 9999px;
-  --freefy-focus-opacity: 12%;
-  --freefy-hover-opacity: 8%;
-  --freefy-primary-light: 255 117 133;
-  --freefy-background-alt: 24 24 24;
-  --freefy-background-chip: 38 38 38;
-  --freefy-divider-opacity: 12%;
-  --freefy-foreground-base: 242 242 242;
-  --freefy-selected-opacity: 16%;
-  --freefy-text-main-opacity: 100%;
-  --freefy-text-muted-opacity: 70%;
-  --freefy-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-">
+<html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Non Stop Music – Free Music Online, No Audio Ads</title>
-  <link rel="stylesheet" href="/style.css">
-  <link rel="preconnect" href="https://i.scdn.co">
-  <link rel="preconnect" href="https://cdn-images.dzcdn.net">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <title>Mochy Music</title>
+  
+  <link rel="icon" type="image/png" href="/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="/css/mochy.css" />
 </head>
 <body>
-  <!-- App Container -->
-  <div id="app" class="app-container">
-    <!-- Left Sidebar -->
-    <aside class="sidebar">
-      <div class="sidebar-brand">
-        <a href="#discover" class="brand-link" id="brand-logo-btn" style="text-decoration: none; display: flex; align-items: center; gap: 10px;">
-          <div style="width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, #fe4559 0%, #ff758c 100%); display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(254, 69, 89, 0.4);">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="white">
-              <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
-            </svg>
-          </div>
-          <span style="font-size: 17px; font-weight: 800; color: #ffffff; letter-spacing: -0.02em;">Non Stop Music</span>
-        </a>
+
+  <!-- Toast Notification -->
+  <div id="toast" style="display:none;"></div>
+
+  <!-- App Main Viewport -->
+  <div id="app-container">
+
+    <!-- Top Status Bar Area: Mochy Mark & Profile Button -->
+    <header class="mochy-top-bar">
+      <!-- Mochy Mark (Exact vector from Mochy ic_mochy_mark.xml) -->
+      <button class="mochy-logo-btn" id="top-mochy-logo" title="Mochy Music">
+        <svg class="mochy-logo-svg" viewBox="0 0 128 139" fill="none">
+          <g transform="translate(-58, -48)">
+            <path d="M163.5 96.3493C180.167 105.972 180.167 130.028 163.5 139.651L108 171.694C91.3333 181.316 70.5 169.288 70.5 150.043V85.9569C70.5 66.7119 91.3333 54.6838 108 64.3063L163.5 96.3493Z" stroke="#FFFFFF" stroke-width="19" stroke-linejoin="round" />
+            <path d="M97 112L108.5 98L120 112" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M110.325 125C111.871 133.439 121.868 148.704 142.944 149.92" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+        </svg>
+      </button>
+
+      <!-- Profile Avatar -->
+      <div class="profile-avatar-btn" id="top-profile-btn" title="Profile">
+        <img src="/avatars/p2.jpg" alt="Avatar" />
       </div>
+    </header>
 
-      <nav class="sidebar-nav">
-        <div class="nav-section-title">MAIN</div>
-        <button class="nav-item active" data-view="discover">
-          <svg class="nav-icon" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 3L4 9v12h5v-7h6v7h5V9l-8-6z"/>
-          </svg>
-          <span>Discover</span>
-        </button>
-        <button class="nav-item" data-view="search">
-          <svg class="nav-icon" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
-          </svg>
-          <span>Search</span>
-        </button>
-        <button class="nav-item" data-view="radio">
-          <svg class="nav-icon" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M3.24 6.15C2.51 6.88 2 7.89 2 9v10c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V9c0-1.11-.51-2.12-1.24-2.85l-7.76-7.76-1.41 1.41 2.35 2.35L3.24 6.15zM4 11h16v8H4v-8zm8 2a3 3 0 100 6 3 3 0 000-6z"/>
-          </svg>
-          <span>Radio Stations</span>
-        </button>
-        <button class="nav-item" data-view="podcasts">
-          <svg class="nav-icon" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 2a9 9 0 00-9 9c0 3.87 2.45 7.17 5.92 8.44.25-.79.56-1.55.93-2.27A6.978 6.978 0 015 11a7 7 0 1114 0c0 2.48-1.29 4.67-3.23 5.91.38.74.69 1.5 0.94 2.29C20.4 18.05 22.8 14.81 22.8 11A9 9 0 0012 2zm0 4a5 5 0 00-5 5c0 1.85.98 3.47 2.46 4.35.34-.69.75-1.33 1.23-1.92A3.01 3.01 0 0110 11a2 2 0 114 0c0 .94-.43 1.77-1.1 2.32.48.58.89 1.22 1.23 1.91A5.006 5.006 0 0017 11a5 5 0 00-5-5zm0 6a1 1 0 100 2 1 1 0 000-2z"/>
-          </svg>
-          <span>Podcasts</span>
-        </button>
+    <!-- ==========================================================================
+         SCREEN 1: HOME (Matching User Screenshot 1:1)
+         ========================================================================== -->
+    <main id="screen-home" style="display: block;">
+      <!-- Hero Carousel (58vh) -->
+      <section class="hero-section" id="hero-banner">
+        <!-- 4-Grid Background Collage -->
+        <div class="hero-background-collage">
+          <img class="hero-bg-cell" id="hero-cell-1" src="https://c.saavncdn.com/030/Valentine-Mashup-2026-Hindi-2026-20260213171140-500x500.jpg" alt="Valentine Mashup 2026" />
+          <img class="hero-bg-cell" id="hero-cell-2" src="https://c.saavncdn.com/608/Ae-Dil-Hai-Mushkil-Deluxe-Edition-Hindi-2016-500x500.jpg" alt="Ae Dil Hai Mushkil" />
+          <img class="hero-bg-cell" id="hero-cell-3" src="https://c.saavncdn.com/030/Valentine-Mashup-2026-Hindi-2026-20260213171140-500x500.jpg" alt="Valentine Mashup 2026" />
+          <img class="hero-bg-cell" id="hero-cell-4" src="https://c.saavncdn.com/608/Ae-Dil-Hai-Mushkil-Deluxe-Edition-Hindi-2016-500x500.jpg" alt="Ae Dil Hai Mushkil" />
+        </div>
+        <div class="hero-vignette-overlay"></div>
 
-        <div class="nav-section-title" style="margin-top: 24px;">YOUR LIBRARY</div>
-        <button class="nav-item" data-view="liked">
-          <div class="liked-heart-badge">
-            <svg viewBox="0 0 24 24" fill="white" width="14" height="14">
-              <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-            </svg>
+        <!-- Hero Text Content -->
+        <div class="hero-content">
+          <div class="hero-recommendation-tag">
+            <span>Because you listen to</span>
+            <img class="hero-artist-avatar" src="https://c.saavncdn.com/artists/Pritam_500x500.jpg" alt="Pritam" />
+            <span class="hero-artist-name">Pritam</span>
           </div>
-          <span>Liked Songs</span>
-          <span class="badge" id="liked-count-badge">2</span>
-        </button>
 
-        <div class="playlists-header">
-          <span>PLAYLISTS</span>
-          <button class="icon-btn-small" id="create-playlist-btn" title="Create Playlist">+</button>
-        </div>
-        <div class="user-playlists-list" id="sidebar-playlists">
-          <!-- Populated dynamically -->
-        </div>
-      </nav>
+          <h1 class="hero-title" id="hero-main-title">
+            Valentine Mashup 2026(Remix By Dynameets) | Pritam
+          </h1>
 
-      <div class="sidebar-footer">
-        <div class="no-ads-tag">
-          <span class="pulse-dot"></span>
-          <span>No Audio Ads</span>
+          <button class="hero-view-btn" id="hero-play-action">
+            <span>View</span>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+          </button>
         </div>
+      </section>
+
+      <!-- Section: Recently Played > -->
+      <section class="home-section">
+        <div class="home-section-header" id="header-recently-played">
+          <h2 class="home-section-title">
+            Recently Played <span class="chevron">›</span>
+          </h2>
+        </div>
+        <div class="carousel-scroll-row" id="row-recently-played"></div>
+      </section>
+
+      <!-- Section: Quick Picks > -->
+      <section class="home-section">
+        <div class="home-section-header">
+          <h2 class="home-section-title">
+            Quick Picks <span class="chevron">›</span>
+          </h2>
+        </div>
+        <div class="carousel-scroll-row" id="row-quick-picks"></div>
+      </section>
+
+      <!-- Section: Trending Now > -->
+      <section class="home-section">
+        <div class="home-section-header">
+          <h2 class="home-section-title">
+            Trending Hits <span class="chevron">›</span>
+          </h2>
+        </div>
+        <div class="carousel-scroll-row" id="row-trending-hits"></div>
+      </section>
+    </main>
+
+    <!-- ==========================================================================
+         SCREEN 2: SEARCH
+         ========================================================================== -->
+    <main id="screen-search" class="screen-container">
+      <h1 class="screen-header-title">Search</h1>
+      <div class="mochy-search-bar">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#9e9ea6" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        <input type="text" id="mochy-search-input" placeholder="Search songs, artists, albums..." autocomplete="off" />
       </div>
-    </aside>
+      <div id="search-list-container"></div>
+    </main>
 
-    <!-- Main Content Area -->
-    <main class="main-wrapper" id="main-viewport">
-      <!-- Dynamic Topbar -->
-      <header class="topbar">
-        <div class="topbar-left">
-          <button class="round-nav-btn" id="nav-back-btn" title="Go Back">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
-              <path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.41z"/>
-            </svg>
-          </button>
-          <button class="round-nav-btn" id="nav-forward-btn" title="Go Forward">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
-              <path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z"/>
-            </svg>
-          </button>
+    <!-- ==========================================================================
+         SCREEN 3: LIBRARY
+         ========================================================================== -->
+    <main id="screen-library" class="screen-container">
+      <h1 class="screen-header-title">Your Library</h1>
+      <div style="display: flex; gap: 8px; margin-bottom: 20px;">
+        <button class="hero-view-btn" id="lib-filter-liked" style="background:#ffffff; color:#000;">Liked Songs</button>
+        <button class="hero-view-btn" id="lib-filter-history" style="background:rgba(255,255,255,0.1); color:#fff;">History</button>
+      </div>
+      <div id="library-list-container"></div>
+    </main>
 
-          <!-- Topbar Search Bar -->
-          <div class="search-bar-container">
-            <svg class="search-input-icon" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
-            </svg>
-            <input type="text" id="top-search-input" placeholder="Search for artists, albums and tracks..." autocomplete="off">
-            <button id="clear-search-btn" class="clear-btn hidden">&times;</button>
+    <!-- ==========================================================================
+         SCREEN 4: MOCHY SETTINGS / AUDIO LAB
+         ========================================================================== -->
+    <main id="screen-settings" class="screen-container">
+      <h1 class="screen-header-title">Mochy Lab & Audio</h1>
+      <div style="background:#141418; border-radius: 20px; padding: 20px; margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.08);">
+        <div style="font-size: 1.1rem; font-weight: 700; margin-bottom: 4px;">Hardware Equalizer</div>
+        <div style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 18px;">Sub-second decoded OPUS stream with BiquadFilter boost</div>
+        
+        <div style="margin-bottom: 16px;">
+          <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+            <span>Bass Boost</span>
+            <span id="bass-val" style="color:var(--accent-purple); font-weight:700;">+0 dB</span>
           </div>
+          <input type="range" id="slider-bass" class="player-range" min="-10" max="15" value="0" />
         </div>
 
-        <div class="topbar-right" id="topbar-auth-container" style="position: relative;">
-          <div class="stream-quality-pill">
-            <span class="quality-label">FREE AUDIO STREAM</span>
-            <span class="status-indicator"></span>
+        <div>
+          <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+            <span>Treble Clarity</span>
+            <span id="treble-val" style="color:var(--accent-peach); font-weight:700;">+0 dB</span>
           </div>
-          <!-- Log In Button / User Profile -->
-          <button id="topbar-login-btn" class="topbar-auth-btn">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-              <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
-            </svg>
-            <span>Log In</span>
-          </button>
-
-          <div id="topbar-user-profile" class="hidden" style="position: relative;">
-            <button id="user-profile-toggle" class="user-profile-btn" title="Account Menu">
-              <span id="user-avatar-text" class="user-avatar-circle">U</span>
-              <span id="user-name-display" class="user-name-label">User</span>
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" style="opacity: 0.7;">
-                <path d="M7 10l5 5 5-5z"/>
-              </svg>
-            </button>
-            <div id="profile-dropdown" class="profile-dropdown-menu hidden">
-              <div class="profile-dropdown-header">
-                <div id="dropdown-name" class="dropdown-user-name">User Name</div>
-                <div id="dropdown-id" class="dropdown-user-id">user@example.com</div>
-              </div>
-              <button id="dropdown-logout-btn" class="profile-dropdown-item logout-item">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-                  <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
-                </svg>
-                <span>Log out</span>
-              </button>
-            </div>
-          </div>
+          <input type="range" id="slider-treble" class="player-range" min="-10" max="15" value="0" />
         </div>
-      </header>
-
-      <!-- Ambient Dynamic Gradient Layer (Reversed from extra-functions.js) -->
-      <div id="dynamic-ambient-bg" class="dynamic-ambient-bg"></div>
-
-      <!-- Scrollable Main View Container -->
-      <div class="content-scroll" id="content-area">
-        <!-- Views rendered here by app.js: Discover, Search, Liked, Playlist -->
       </div>
     </main>
 
-    <!-- Synced Lyrics Overlay Panel (LRCLIB Integration) -->
-    <div id="lyrics-drawer" class="lyrics-drawer closed">
-      <div class="lyrics-header">
-        <div class="lyrics-title-group">
-          <h3>Lyrics</h3>
-          <span id="lyrics-song-title">Select a song</span>
-        </div>
-        <button id="close-lyrics-btn" class="close-btn">&times;</button>
+    <!-- ==========================================================================
+         FLOATING MINI-PLAYER (Exact UI from screenshot)
+         ========================================================================== -->
+    <div class="floating-mini-player" id="mini-player-bar" style="display: flex;">
+      <button class="mini-options-btn" id="mini-options-btn" style="width: 44px; height: 44px; border-radius: 12px; background: #3e3e46; border: none; display: flex; align-items: center; justify-content: center; margin-right: 14px; flex-shrink: 0; color: #fff; cursor: pointer;" title="Options">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="5" cy="12" r="2.2"></circle><circle cx="12" cy="12" r="2.2"></circle><circle cx="19" cy="12" r="2.2"></circle></svg>
+      </button>
+      <img class="mini-thumb" id="mini-player-cover" src="https://c.saavncdn.com/030/Valentine-Mashup-2026-Hindi-2026-20260213171140-500x500.jpg" alt="Song" style="display: none;" />
+      <div class="mini-meta" id="mini-player-info" style="cursor: pointer;">
+        <div class="mini-title" id="mini-player-title">Tera Rastaa Chhodoon Na</div>
+        <div class="mini-artist" id="mini-player-artist">Vishal-Shekhar, Amitabh Bhattacharya...</div>
       </div>
-      <div class="lyrics-content" id="lyrics-container">
-        <div class="lyrics-placeholder">Play a song to view synchronized lyrics from LRCLIB</div>
+      <div class="mini-controls-wrap">
+        <!-- Play / Pause Button -->
+        <button class="mini-btn mini-btn-play" id="mini-play-toggle" title="Play">
+          <span id="mini-icon-state">
+            <svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+          </span>
+        </button>
+        <!-- Next Button -->
+        <button class="mini-btn mini-btn-next" id="mini-next-btn" title="Next">
+          <svg viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"></polygon><polygon points="13 4 23 12 13 20 13 4"></polygon></svg>
+        </button>
       </div>
     </div>
 
-    <!-- Queue Drawer Panel -->
-    <div id="queue-drawer" class="queue-drawer closed">
-      <div class="queue-header">
-        <h3>Play Queue</h3>
-        <button id="close-queue-btn" class="close-btn">&times;</button>
-      </div>
-      <div class="queue-list" id="queue-list-container">
-        <!-- Rendered dynamically -->
-      </div>
-    </div>
+    <!-- ==========================================================================
+         FLOATING STADIUM BOTTOM NAVIGATION CAPSULE (Mochy Pill Bar)
+         ========================================================================== -->
+    <nav class="stadium-bottom-bar">
+      <!-- 1. Home (Filled House) -->
+      <button class="stadium-tab-item active" data-screen="home" title="Home">
+        <svg viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3z"/>
+        </svg>
+      </button>
 
-    <!-- Bottom Persistent Audio Player -->
-    <footer class="player-bar">
-      <!-- Left Track Info -->
-      <div class="player-left">
-        <img id="player-thumb" src="https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=150" alt="Current Track" class="player-cover">
-        <div class="player-meta">
-          <div id="player-title" class="player-track-name">Select a track</div>
-          <div id="player-artist" class="player-artist-name">Non Stop Music</div>
-        </div>
-        <button id="player-like-btn" class="icon-btn like-btn" title="Save to Liked Songs">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20">
-            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
-          </svg>
-        </button>
-      </div>
+      <!-- 2. Search (Magnifying Glass) -->
+      <button class="stadium-tab-item" data-screen="search" title="Search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <circle cx="11" cy="11" r="7.5"></circle>
+          <line x1="21" y1="21" x2="16.5" y2="16.5"></line>
+        </svg>
+      </button>
 
-      <!-- Center Audio Controls & Seekbar -->
-      <div class="player-center">
-        <div class="playback-controls">
-          <button id="shuffle-btn" class="icon-btn-toggle" title="Shuffle">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
-              <path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/>
-            </svg>
-          </button>
-          <button id="prev-btn" class="icon-btn" title="Previous">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
-              <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/>
-            </svg>
-          </button>
-          <button id="play-pause-btn" class="play-main-btn" title="Play">
-            <svg id="play-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
-              <path d="M8 5v14l11-7z"/>
-            </svg>
-            <svg id="pause-icon" class="hidden" viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
-              <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
-            </svg>
-          </button>
-          <button id="next-btn" class="icon-btn" title="Next">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
-              <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/>
-            </svg>
-          </button>
-          <button id="repeat-btn" class="icon-btn-toggle" title="Repeat">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
-              <path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/>
-            </svg>
-          </button>
-        </div>
+      <!-- 3. Library (Exact vector from Mochy lib_outline.xml) -->
+      <button class="stadium-tab-item" data-screen="library" title="Library">
+        <svg viewBox="0 0 57 51" fill="none">
+          <path d="M45 4H18C13.5817 4 10 7.58172 10 12V39C10 43.4183 13.5817 47 18 47H45C49.4183 47 53 43.4183 53 39V12C53 7.58172 49.4183 4 45 4Z" stroke="currentColor" stroke-width="5" />
+          <path d="M2 10L2 43" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
+          <path d="M22 31.5C22 28.4624 24.4624 26 27.5 26H29.5C32.5376 26 35 28.4624 35 31.5C35 34.5376 32.5376 37 29.5 37H27.5C24.4624 37 22 34.5376 22 31.5Z" fill="currentColor" />
+          <path d="M31 17C31 15.8954 31.8954 15 33 15C34.1046 15 35 15.8954 35 17V30C35 31.1046 34.1046 32 33 32C31.8954 32 31 31.1046 31 30V17Z" fill="currentColor" />
+          <path d="M31 17C31 15.8954 31.8954 15 33 15H39C40.1046 15 41 15.8954 41 17C41 18.1046 40.1046 19 39 19H33C31.8954 19 31 18.1046 31 17Z" fill="currentColor" />
+        </svg>
+      </button>
 
-        <!-- Scrubber Progress Bar -->
-        <div class="seekbar-row">
-          <span id="current-time" class="time-label">0:00</span>
-          <div class="seekbar-track" id="seekbar-track">
-            <div class="seekbar-fill" id="seekbar-fill"></div>
-            <div class="seekbar-thumb" id="seekbar-thumb"></div>
-          </div>
-          <span id="total-duration" class="time-label">0:00</span>
-        </div>
-      </div>
+      <!-- 4. Mochy Lab / Settings (Exact vector from Mochy nav_mochy_filled.xml) -->
+      <button class="stadium-tab-item" data-screen="settings" title="Mochy Lab">
+        <svg viewBox="0 0 135.16 135.16" fill="currentColor">
+          <g transform="translate(-55.67, -50.42)">
+            <path d="M167.25 89.854Q175.118 94.397 179.435 102.186Q183.5 109.52 183.5 118Q183.5 126.48 179.435 133.814Q175.911 140.172 170.022 144.367C170.505 143.937 170.697 143.632 170.5 143.5C169.27 143.5 148.191 143.836 140.653 143.957C133.656 142.69 128.068 139.616 123.933 136.046C118.758 131.578 116.223 126.672 115.735 124.009C115.187 121.021 112.321 119.043 109.333 119.59C106.346 120.138 104.367 123.003 104.915 125.991C105.973 131.768 110.238 138.754 116.745 144.372C123.411 150.128 132.822 154.806 144.683 155.491C144.789 155.497 144.894 155.5 145 155.5H150.859L150.907 155.582L111.75 178.189Q103.882 182.731 94.978 182.576Q86.594 182.429 79.25 178.189Q71.906 173.949 67.587 166.761Q63 159.128 63 150.043V85.957Q63 76.872 67.587 69.239Q71.906 62.051 79.25 57.811Q86.594 53.571 94.978 53.425Q103.882 53.269 111.75 57.811ZM92.75 108.509Q91.304 110.269 91.526 112.537Q91.749 114.804 93.509 116.25Q95.269 117.696 97.537 117.474Q99.804 117.251 101.25 115.491L108.5 106.665L115.75 115.491Q117.196 117.251 119.463 117.474Q121.731 117.696 123.491 116.25Q125.251 114.804 125.474 112.537Q125.696 110.269 124.25 108.509L112.75 94.509Q112.408 94.092 111.991 93.75Q110.231 92.304 107.963 92.526Q105.696 92.749 104.25 94.509Z" />
+          </g>
+        </svg>
+      </button>
+    </nav>
 
-      <!-- Right Volume & Aux Tools -->
-      <div class="player-right">
-        <button id="toggle-lyrics-btn" class="icon-btn" title="Lyrics (LRCLIB)">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-            <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
-          </svg>
-        </button>
-        <button id="toggle-queue-btn" class="icon-btn" title="Queue">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-            <path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/>
-          </svg>
-        </button>
-        <div class="volume-container">
-          <button id="mute-btn" class="icon-btn" title="Mute/Unmute">
-            <svg id="vol-high-icon" viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-              <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
-            </svg>
-            <svg id="vol-mute-icon" class="hidden" viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-              <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
-            </svg>
-          </button>
-          <input type="range" id="volume-slider" min="0" max="1" step="0.01" value="0.8" class="volume-slider">
-        </div>
-      </div>
-    </footer>
   </div>
 
-  <!-- Hidden HTML5 Audio Element for Playback -->
-  <audio id="audio-engine" preload="auto"></audio>
+  <!-- ==========================================================================
+       FULLSCREEN FLAGSHIP PLAYER MODAL
+       ========================================================================== -->
+  <div class="fullscreen-player-modal" id="fullscreen-player">
+    <div class="player-bg-artwork" id="player-blur-backdrop"></div>
 
-  <!-- Dynamic Color Extraction Canvas (Identical to Freefy's client script) -->
-  <canvas id="color-extractor-canvas" width="64" height="64" style="display:none;"></canvas>
+    <!-- Top Bar -->
+    <div class="player-modal-top">
+      <button class="player-close-btn" id="player-minimize-btn" title="Close">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+      </button>
+      <div class="player-tabs-capsule">
+        <button class="player-tab-btn active" id="btn-tab-cover">Cover</button>
+        <button class="player-tab-btn" id="btn-tab-lyrics">Lyrics</button>
+      </div>
+      <button class="player-close-btn" id="player-like-btn" title="Like">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+      </button>
+    </div>
 
-  <!-- Non Stop Music Authentication & OTP Modal -->
-  <div id="auth-modal" class="auth-modal-backdrop hidden">
-    <div class="auth-card" id="auth-card-content">
-      <button id="auth-modal-close" class="auth-close-btn" title="Close">&times;</button>
-      
-      <!-- Stage 1: Identifier Input (Login / Register) -->
-      <div id="auth-stage-input">
-        <div class="auth-header">
-          <div class="auth-brand-badge">
-            <span class="auth-brand-badge-dot"></span>
-            <span class="auth-brand-badge-text">Non Stop Music</span>
-          </div>
-          <h2 id="auth-heading" class="auth-title">Sign in to your account</h2>
-          <p id="auth-subheading" class="auth-subtitle">Enter your email or phone number to receive a one-time verification code.</p>
-        </div>
+    <!-- Center Display -->
+    <div class="player-center-art">
+      <div class="large-poster-art" id="player-cover-display">
+        <img id="player-modal-img" src="https://i.ytimg.com/vi/bU5B_8aA3Y0/hqdefault.jpg" alt="Art" />
+      </div>
+      <div class="lyrics-view-container" id="player-lyrics-display"></div>
+    </div>
 
-        <div id="auth-alert-message" class="auth-alert hidden"></div>
-
-        <form id="auth-identifier-form" class="auth-form" onsubmit="return false;">
-          <div class="auth-field" id="auth-name-field" style="display: none;">
-            <label class="auth-label" for="auth-name-input">Full Name</label>
-            <div class="auth-input-wrapper">
-              <svg class="auth-input-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-                <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
-              </svg>
-              <input type="text" id="auth-name-input" class="auth-input" placeholder="e.g. Alex Johnson" autocomplete="name">
-            </div>
-          </div>
-
-          <div class="auth-field">
-            <label class="auth-label" for="auth-identifier-input">Email or Phone</label>
-            <div class="auth-input-wrapper">
-              <svg class="auth-input-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-                <path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/>
-              </svg>
-              <input type="text" id="auth-identifier-input" class="auth-input" placeholder="name@domain.com or +1 234 567 8900" autocomplete="username" required>
-            </div>
-          </div>
-
-          <div class="auth-checkbox-row" id="auth-terms-field" style="display: none;">
-            <input type="checkbox" id="auth-terms-checkbox" class="auth-checkbox">
-            <label for="auth-terms-checkbox">I accept the Terms of Service and Privacy Policy of Non Stop Music.</label>
-          </div>
-
-          <button type="submit" id="auth-submit-btn" class="auth-btn-primary">
-            <span id="auth-submit-btn-text">Continue</span>
-            <div id="auth-submit-spinner" class="auth-spinner hidden"></div>
-          </button>
-        </form>
-
-        <div class="auth-footer">
-          <span id="auth-footer-prompt">Don't have an account?</span>
-          <a id="auth-switch-mode-btn">Sign up.</a>
+    <!-- Bottom Controls -->
+    <div class="player-modal-bottom">
+      <div class="player-track-header">
+        <div style="flex:1; min-width:0;">
+          <div class="player-big-title" id="player-full-title">Tera Rastaa Chhodoon Na</div>
+          <div class="player-big-artist" id="player-full-artist">Vishal-Shekhar, Amitabh Bhattacharya</div>
         </div>
       </div>
 
-      <!-- Stage 2: OTP Verification -->
-      <div id="auth-stage-otp" class="hidden">
-        <div class="auth-header">
-          <div class="auth-brand-badge">
-            <span class="auth-brand-badge-dot"></span>
-            <span class="auth-brand-badge-text">Secure OTP</span>
-          </div>
-          <h2 class="auth-title">Verify your identity</h2>
-          <p class="auth-subtitle">We've sent a 6-digit code to <br><span id="otp-target-display" style="color: #ffffff; font-weight: 600;"></span></p>
-        </div>
-
-        <div id="otp-alert-message" class="auth-alert hidden"></div>
-
-        <form id="auth-otp-form" class="otp-container" onsubmit="return false;">
-          <div class="otp-inputs-grid" id="otp-digit-boxes">
-            <input type="text" class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]*" data-index="0" autofocus>
-            <input type="text" class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]*" data-index="1">
-            <input type="text" class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]*" data-index="2">
-            <input type="text" class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]*" data-index="3">
-            <input type="text" class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]*" data-index="4">
-            <input type="text" class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]*" data-index="5">
-          </div>
-
-          <div class="otp-resend-bar">
-            <button type="button" id="otp-change-id-btn" class="otp-back-link">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-                <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/>
-              </svg>
-              Change email/phone
-            </button>
-            <span id="otp-timer-label">Resend in <span id="otp-countdown" style="color: #ffffff; font-weight: 600;">60s</span></span>
-            <button type="button" id="otp-resend-btn" class="otp-resend-trigger hidden">Resend code</button>
-          </div>
-
-          <button type="submit" id="otp-verify-btn" class="auth-btn-primary">
-            <span id="otp-verify-btn-text">Verify & Continue</span>
-            <div id="otp-verify-spinner" class="auth-spinner hidden"></div>
-          </button>
-        </form>
-
-        <div class="auth-footer" style="margin-top: 20px;">
-          <span>Verification is handled securely on our server.</span>
+      <!-- Time Slider -->
+      <div class="player-slider-wrap">
+        <input type="range" id="player-scrub-slider" class="player-range" min="0" max="100" value="0" />
+        <div class="player-time-labels">
+          <span id="player-time-elapsed">00:00</span>
+          <span id="player-time-duration">00:00</span>
         </div>
       </div>
 
-      <!-- Stage 3: Verification Success -->
-      <div id="auth-stage-success" class="hidden" style="text-align: center; padding: 20px 0;">
-        <div style="width: 64px; height: 64px; border-radius: 50%; background-color: rgba(16, 185, 129, 0.2); border: 2px solid #10b981; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 20px;">
-          <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="20 6 9 17 4 12"></polyline>
-          </svg>
-        </div>
-        <h2 class="auth-title">Successfully Signed In</h2>
-        <p class="auth-subtitle">Welcome to Non Stop Music! Redirecting to your player...</p>
-      </div>
+      <!-- Buttons Row -->
+      <div class="player-buttons-grid">
+        <button class="ctrl-btn" id="btn-player-shuffle" title="Shuffle">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="20" x2="21" y2="3"></line><polyline points="21 16 21 21 16 21"></polyline><line x1="15" y1="15" x2="21" y2="21"></line><line x1="4" y1="4" x2="9" y2="9"></line></svg>
+        </button>
 
+        <button class="ctrl-btn" id="btn-player-prev" title="Previous">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"></polygon><line x1="5" y1="19" x2="5" y2="5" stroke="currentColor" stroke-width="3"></line></svg>
+        </button>
+
+        <button class="play-circle-hero" id="btn-player-play" title="Play">
+          <span id="player-modal-play-icon">
+            <svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+          </span>
+        </button>
+
+        <button class="ctrl-btn" id="btn-player-next" title="Next">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"></polygon><line x1="19" y1="5" x2="19" y2="19" stroke="currentColor" stroke-width="3"></line></svg>
+        </button>
+
+        <button class="ctrl-btn" id="btn-player-repeat" title="Repeat">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
+        </button>
+      </div>
     </div>
   </div>
 
-  <script src="/app.js"></script>
+  <script src="/js/mochy-audio.js"></script>
+  <script src="/js/mochy-lyrics.js"></script>
+  <script src="/js/mochy-app.js"></script>
+  <script src="/otp-auth.js"></script>
 </body>
 </html>
