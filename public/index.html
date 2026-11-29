@@ -63,17 +63,10 @@
         </span>
       </div>
 
-      <!-- Right Header Actions: Install App Button & Profile Avatar -->
+      <!-- Right Header Actions: Profile Avatar -->
       <div style="display:flex; align-items:center; gap:8px;">
-        <button id="aura-header-install-btn" class="header-install-btn" title="Download & Install Non Stop Music (WebAPK & Android)">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>
-          </svg>
-          <span>Install App</span>
-        </button>
-
         <!-- Profile Avatar -->
-        <div class="profile-avatar-btn" id="top-profile-btn" title="Google Auth / Profile" style="cursor:pointer;">
+        <div class="profile-avatar-btn" id="top-profile-btn" title="Profile & Edit" style="cursor:pointer;">
           <img src="/avatars/p2.jpg" alt="Avatar" />
         </div>
       </div>
@@ -498,6 +491,206 @@
       <div id="library-list-container"></div>
     </main>
 
+    <!-- ==========================================================================
+         SCREEN 4: PROFILE & PREFERENCES (AuraMusic Profile & Edit System)
+         ========================================================================== -->
+    <main id="screen-profile" class="screen-container" style="display: none; min-height: 85vh; padding-bottom: 160px; max-width: 900px; margin: 0 auto; padding-top: 24px;">
+      
+      <!-- Top Breadcrumb -->
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px;">
+        <div style="display: flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 600; color: #b3b3b3;">
+          <span onclick="window.switchScreen('home')" style="cursor: pointer; color: #b3b3b3; transition: color 0.2s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#b3b3b3'">Home</span>
+          <span>/</span>
+          <span style="color: #ffffff;">Profile</span>
+        </div>
+      </div>
+
+      <!-- Hero Profile Header Card with Winter Frost Corners & Indigo-Dark Gradient -->
+      <div class="winter-frost profile-header-hero" style="position: relative; background: linear-gradient(180deg, #2d3856 0%, #1a1e29 55%, #121212 100%); border-radius: 18px; padding: 28px 24px; border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 18px 45px rgba(0,0,0,0.7); display: flex; flex-wrap: wrap; align-items: center; gap: 24px; overflow: hidden; margin-bottom: 24px;">
+        <div style="position: absolute; top: -50px; right: -50px; width: 220px; height: 220px; background: rgba(30, 215, 96, 0.12); border-radius: 50%; filter: blur(50px); pointer-events: none;"></div>
+        
+        <!-- Large Avatar with Camera / Edit Button -->
+        <div style="position: relative; flex-shrink: 0;">
+          <div style="width: 120px; height: 120px; border-radius: 50%; overflow: hidden; background: #282828; border: 3px solid rgba(255,255,255,0.15); box-shadow: 0 10px 30px rgba(0,0,0,0.6);">
+            <img id="profile-hero-avatar" class="user-avatar-sync" src="/avatars/p2.jpg" alt="Profile Avatar" style="width: 100%; height: 100%; object-fit: cover;" />
+          </div>
+          <button type="button" id="profile-hero-avatar-edit-btn" title="Change Avatar" style="position: absolute; bottom: 2px; right: 2px; width: 34px; height: 34px; border-radius: 50%; background: rgba(0,0,0,0.85); border: 1.5px solid rgba(255,255,255,0.3); color: #ffffff; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='#1ed760'; this.style.color='#000';" onmouseout="this.style.background='rgba(0,0,0,0.85)'; this.style.color='#fff';">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+          </button>
+        </div>
+
+        <!-- User Info Details -->
+        <div style="flex: 1; min-width: 240px; z-index: 2;">
+          <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+            <span style="font-size: 0.68rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; background: rgba(255,255,255,0.12); color: #fff; padding: 2px 10px; border-radius: 99px;">PROFILE</span>
+            <span style="font-size: 0.75rem; font-weight: 700; color: #1ed760; display: flex; align-items: center; gap: 4px;">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="#1ed760"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+              <span>Non Stop Premium Free</span>
+            </span>
+          </div>
+
+          <h1 id="profile-hero-name" style="font-size: 2.2rem; font-weight: 900; color: #ffffff; margin: 4px 0 8px 0; letter-spacing: -0.02em; line-height: 1.1;">Listener</h1>
+
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.8rem; color: #b3b3b3; margin-bottom: 8px;">
+            <span id="profile-playlists-count" style="color: #ffffff; font-weight: 600;">0 Playlists</span>
+            <span>•</span>
+            <span id="profile-liked-count" style="color: #ffffff; font-weight: 600;">0 Liked Songs</span>
+            <span>•</span>
+            <span id="profile-joined-date">Joined Nov 2026</span>
+            <span>•</span>
+            <span style="background: rgba(30, 215, 96, 0.15); color: #1ed760; font-family: monospace; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 4px;">320kbps Lossless HD</span>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: #888888;">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+            <span id="profile-hero-email">listener@nonstopmusic.app</span>
+          </div>
+        </div>
+
+        <!-- Profile Top Actions -->
+        <div style="display: flex; gap: 10px; z-index: 2; align-self: flex-start;">
+          <button type="button" id="btn-profile-tab-edit-quick" style="padding: 9px 20px; border-radius: 99px; background: #ffffff; color: #000000; font-size: 0.82rem; font-weight: 800; border: none; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.3); transition: transform 0.15s ease;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+            Edit profile
+          </button>
+          <button type="button" id="btn-profile-logout" style="padding: 9px 16px; border-radius: 99px; background: transparent; border: 1px solid rgba(255,255,255,0.2); color: #b3b3b3; font-size: 0.82rem; font-weight: 600; cursor: pointer; transition: all 0.15s ease; display: flex; align-items: center; gap: 6px;" onmouseover="this.style.borderColor='rgba(239,68,68,0.6)'; this.style.color='#f87171'" onmouseout="this.style.borderColor='rgba(255,255,255,0.2)'; this.style.color='#b3b3b3'">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+            <span>Log out</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Profile View Sub-Tabs (Overview | Edit Profile & Avatar | Audio & Account | About & Support) -->
+      <div style="display: flex; gap: 8px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 14px; margin-bottom: 24px; overflow-x: auto; scrollbar-width: none;">
+        <button type="button" class="profile-subtab-btn active" data-subtab="overview">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+          <span>Overview</span>
+        </button>
+        <button type="button" class="profile-subtab-btn" data-subtab="edit">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+          <span>Edit Profile &amp; Avatar</span>
+        </button>
+        <button type="button" class="profile-subtab-btn" data-subtab="settings">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+          <span>Audio &amp; Account</span>
+        </button>
+        <button type="button" class="profile-subtab-btn" data-subtab="about">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+          <span>About</span>
+        </button>
+      </div>
+
+      <!-- TAB 1: OVERVIEW -->
+      <div id="profile-panel-overview" class="profile-subpanel">
+        <h3 style="font-size: 1.15rem; font-weight: 700; color: #ffffff; margin-bottom: 14px;">Liked Songs</h3>
+        <div id="profile-liked-songs-list" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-bottom: 28px;">
+          <!-- Rendered dynamically -->
+        </div>
+
+        <h3 style="font-size: 1.15rem; font-weight: 700; color: #ffffff; margin-bottom: 14px;">Your Playlists</h3>
+        <div id="profile-playlists-list" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px;">
+          <!-- Rendered dynamically -->
+        </div>
+      </div>
+
+      <!-- TAB 2: EDIT PROFILE & AVATAR (AuraMusic Exact Edit System) -->
+      <div id="profile-panel-edit" class="profile-subpanel winter-frost" style="display: none; background: #181818; border-radius: 16px; padding: 24px; border: 1px solid rgba(255,255,255,0.06); position: relative;">
+        <div style="margin-bottom: 20px;">
+          <h2 style="font-size: 1.25rem; font-weight: 800; color: #ffffff; margin: 0 0 4px 0;">Profile details</h2>
+          <p style="font-size: 0.8rem; color: #b3b3b3; margin: 0;">Customize your public display name and listener avatar.</p>
+        </div>
+
+        <div id="profile-edit-alert" style="display: none; padding: 12px 16px; border-radius: 8px; font-size: 0.82rem; font-weight: 600; margin-bottom: 18px;"></div>
+
+        <form id="profile-edit-form">
+          <!-- Display Name -->
+          <div style="margin-bottom: 22px;">
+            <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #ffffff; margin-bottom: 8px;">Display Name</label>
+            <input type="text" id="profile-edit-name-input" required placeholder="Enter your name" style="width: 100%; max-width: 420px; padding: 12px 16px; background: #242424; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: #ffffff; font-size: 0.95rem; outline: none; transition: border-color 0.2s;" onfocus="this.style.borderColor='#1ed760'" onblur="this.style.borderColor='rgba(255,255,255,0.1)'" />
+          </div>
+
+          <!-- Choose Listener Avatar -->
+          <div style="margin-bottom: 24px;">
+            <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #ffffff; margin-bottom: 4px;">Choose Listener Avatar</label>
+            <p style="font-size: 0.75rem; color: #727272; margin: 0 0 14px 0;">Pick an official high-definition Spotify &amp; Aura avatar</p>
+            
+            <!-- Grid of 5 Avatars -->
+            <div id="profile-avatar-presets-grid" style="display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 16px;">
+              <!-- p1, p2, p3, p4, p5 buttons dynamically populated with green ring and checkmark -->
+            </div>
+
+            <!-- Custom Photo Upload -->
+            <div style="display: flex; align-items: center; gap: 12px; margin-top: 10px;">
+              <label for="profile-custom-avatar-file" style="padding: 9px 18px; border-radius: 99px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); color: #ffffff; font-size: 0.78rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: all 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.15)'" onmouseout="this.style.background='rgba(255,255,255,0.08)'">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                <span>Upload Custom Photo</span>
+              </label>
+              <input type="file" id="profile-custom-avatar-file" accept="image/*" style="display: none;" />
+              <span id="profile-upload-status" style="font-size: 0.75rem; color: #b3b3b3;"></span>
+            </div>
+          </div>
+
+          <!-- Buttons: Save & Cancel -->
+          <div style="display: flex; align-items: center; gap: 12px; padding-top: 10px;">
+            <button type="submit" style="padding: 11px 30px; border-radius: 99px; background: #1ed760; color: #000000; font-size: 0.82rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; border: none; cursor: pointer; transition: transform 0.15s, background 0.15s; box-shadow: 0 4px 14px rgba(30,215,96,0.35);" onmouseover="this.style.background='#1fdf64'; this.style.transform='scale(1.04)'" onmouseout="this.style.background='#1ed760'; this.style.transform='scale(1)'">
+              Save Changes
+            </button>
+            <button type="button" id="btn-profile-edit-cancel" style="padding: 11px 24px; border-radius: 99px; background: transparent; color: #ffffff; font-size: 0.82rem; font-weight: 700; border: none; cursor: pointer;" onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='transparent'">
+              Cancel
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- TAB 3: AUDIO & ACCOUNT -->
+      <div id="profile-panel-settings" class="profile-subpanel winter-frost" style="display: none; background: #181818; border-radius: 16px; padding: 24px; border: 1px solid rgba(255,255,255,0.06); position: relative;">
+        <div style="margin-bottom: 20px;">
+          <h2 style="font-size: 1.25rem; font-weight: 800; color: #ffffff; margin: 0 0 4px 0;">Streaming &amp; Preferences</h2>
+          <p style="font-size: 0.8rem; color: #b3b3b3; margin: 0;">High-fidelity streaming and playback configurations.</p>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 16px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid rgba(255,255,255,0.06);">
+            <div>
+              <p style="font-size: 0.92rem; font-weight: 700; color: #ffffff; margin: 0 0 4px 0;">Audio Quality</p>
+              <p style="font-size: 0.76rem; color: #b3b3b3; margin: 0;">Lossless 320kbps pure audio streaming</p>
+            </div>
+            <span style="padding: 4px 12px; border-radius: 99px; background: rgba(30,215,96,0.15); color: #1ed760; font-size: 0.78rem; font-weight: 700;">Very High (320 kbps)</span>
+          </div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid rgba(255,255,255,0.06);">
+            <div>
+              <p style="font-size: 0.92rem; font-weight: 700; color: #ffffff; margin: 0 0 4px 0;">Background &amp; Lockscreen Playback</p>
+              <p style="font-size: 0.76rem; color: #b3b3b3; margin: 0;">Plays smoothly when screen is locked or tab is hidden</p>
+            </div>
+            <span style="padding: 4px 12px; border-radius: 99px; background: rgba(255,255,255,0.1); color: #ffffff; font-size: 0.78rem; font-weight: 700;">Always Enabled</span>
+          </div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0;">
+            <div>
+              <p style="font-size: 0.92rem; font-weight: 700; color: #ffffff; margin: 0 0 4px 0;">Auto Resume on Launch</p>
+              <p style="font-size: 0.76rem; color: #b3b3b3; margin: 0;">Remembers the exact second where you left off</p>
+            </div>
+            <span style="padding: 4px 12px; border-radius: 99px; background: rgba(30,215,96,0.15); color: #1ed760; font-size: 0.78rem; font-weight: 700;">Enabled</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: ABOUT -->
+      <div id="profile-panel-about" class="profile-subpanel winter-frost" style="display: none; background: #181818; border-radius: 16px; padding: 24px; border: 1px solid rgba(255,255,255,0.06); position: relative;">
+        <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 16px;">
+          <img src="/spiderman-logo.png" alt="Logo" style="width: 48px; height: 48px; border-radius: 50%;" />
+          <div>
+            <h2 style="font-size: 1.2rem; font-weight: 900; color: #ffffff; margin: 0;">Non Stop Music</h2>
+            <p style="font-size: 0.75rem; color: #1ed760; margin: 2px 0 0 0;">v2.4.0 • Lossless Edition</p>
+          </div>
+        </div>
+        <p style="font-size: 0.85rem; color: #b3b3b3; line-height: 1.6; margin: 0;">
+          Non Stop Music provides 100% free, unlimited, ad-free music streaming with lossless 320kbps audio quality, lockscreen controls, and offline listening.
+        </p>
+      </div>
+
+    </main>
+
   </div> <!-- End #app-container -->
 
   <!-- ==========================================================================
@@ -549,9 +742,9 @@
   </div>
 
   <!-- ==========================================================================
-       FLOATING STADIUM BOTTOM NAVIGATION CAPSULE (Clean 3-Tab Pill Bar)
+       FLOATING STADIUM BOTTOM NAVIGATION CAPSULE (Clean 4-Tab Pill Bar)
        ========================================================================== -->
-  <nav class="stadium-bottom-bar" style="width: min(290px, calc(100% - 32px));">
+  <nav class="stadium-bottom-bar" id="stadium-nav-bar" style="width: min(340px, calc(100% - 24px));">
     <!-- 1. Home (Filled House) -->
     <button class="stadium-tab-item active" data-screen="home" onclick="if(window.switchScreen) window.switchScreen('home')" title="Home">
       <svg viewBox="0 0 24 24" fill="currentColor">
@@ -575,6 +768,13 @@
         <path d="M22 31.5C22 28.4624 24.4624 26 27.5 26H29.5C32.5376 26 35 28.4624 35 31.5C35 34.5376 32.5376 37 29.5 37H27.5C24.4624 37 22 34.5376 22 31.5Z" fill="currentColor" />
         <path d="M31 17C31 15.8954 31.8954 15 33 15C34.1046 15 35 15.8954 35 17V30C35 31.1046 34.1046 32 33 32C31.8954 32 31 31.1046 31 30V17Z" fill="currentColor" />
         <path d="M31 17C31 15.8954 31.8954 15 33 15H39C40.1046 15 41 15.8954 41 17C41 18.1046 40.1046 19 39 19H33C31.8954 19 31 18.1046 31 17Z" fill="currentColor" />
+      </svg>
+    </button>
+
+    <!-- 4. Install App (Install into Phone / WebAPK) -->
+    <button class="stadium-tab-item" id="btn-stadium-install" onclick="if(window.AuraPWA) window.AuraPWA.triggerInstallPrompt();" title="Install App">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 15V3m9 12v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m4-9 5 5 5-5"/>
       </svg>
     </button>
   </nav>

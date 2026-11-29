@@ -442,12 +442,8 @@
     }).catch(e => alert(e.message));
   }
 
-  // Hook up profile avatar click
+  // Profile avatar sync
   document.addEventListener('DOMContentLoaded', () => {
-    const profileBtn = document.getElementById('top-profile-btn');
-    if (profileBtn) {
-      profileBtn.addEventListener('click', openAuthModal);
-    }
     const user = getStoredUser();
     if (user) updateProfileAvatar(user);
   });

@@ -117,6 +117,7 @@
     el.screenHome = document.getElementById('screen-home');
     el.screenSearch = document.getElementById('screen-search');
     el.screenLibrary = document.getElementById('screen-library');
+    el.screenProfile = document.getElementById('screen-profile');
 
     // Hero elements
     el.heroBanner = document.getElementById('hero-banner');
@@ -201,8 +202,8 @@
     el.btnPlayerNext = document.getElementById('btn-player-next');
     el.btnPlayerRepeat = document.getElementById('btn-player-repeat');
 
-    // Stadium Bottom Nav Items
-    el.navItems = document.querySelectorAll('.stadium-tab-item');
+    // Stadium Bottom Nav Items (Only tabs with data-screen attribute)
+    el.navItems = document.querySelectorAll('.stadium-bottom-bar [data-screen]');
   }
 
   function formatTime(sec) {
@@ -212,8 +213,9 @@
     return `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
   }
 
-  // Switch Screen (Home, Search, Library, Settings)
+  // Switch Screen (Home, Search, Library, Profile, Settings)
   function switchScreen(screenName) {
+    if (!screenName) return;
     state.currentScreen = screenName;
 
     // Toggle body class for search screen specific layout (hides top bar on search)
@@ -231,12 +233,14 @@
     if (el.screenHome) el.screenHome.style.display = screenName === 'home' ? 'block' : 'none';
     if (el.screenSearch) el.screenSearch.style.display = screenName === 'search' ? 'block' : 'none';
     if (el.screenLibrary) el.screenLibrary.style.display = screenName === 'library' ? 'block' : 'none';
+    if (el.screenProfile) el.screenProfile.style.display = screenName === 'profile' ? 'block' : 'none';
     if (el.screenSettings) el.screenSettings.style.display = screenName === 'settings' ? 'block' : 'none';
     window.switchScreen = switchScreen;
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
     if (screenName === 'library') renderLibrary();
+    if (screenName === 'profile') renderProfileScreen();
     if (screenName === 'search') {
       if (el.searchInput && !el.searchInput.value.trim()) {
         if (el.searchHub) el.searchHub.style.display = 'block';
@@ -1059,6 +1063,301 @@
     });
   }
 
+  // ==========================================================================
+  // PROFILE & EDIT SYSTEM (AuraMusic Profile & Avatar Architecture)
+  // ==========================================================================
+  const OFFICIAL_AVATARS = [
+    { id: 'p1', name: 'Neon Headset', url: '/avatars/p1.jpg' },
+    { id: 'p2', name: 'Retro Vibes', url: '/avatars/p2.jpg' },
+    { id: 'p3', name: 'Chill Beats', url: '/avatars/p3.jpg' },
+    { id: 'p4', name: 'Cyber Music', url: '/avatars/p4.jpg' },
+    { id: 'p5', name: 'Sound Explorer', url: '/avatars/p5.jpg' }
+  ];
+
+  let selectedProfileAvatar = '/avatars/p2.jpg';
+
+  function getUserProfile() {
+    try {
+      const raw = localStorage.getItem('mochy_user') || localStorage.getItem('aura_auth_user') || localStorage.getItem('auramusic_current_user');
+      if (raw) {
+        const u = JSON.parse(raw);
+        if (u && (u.name || u.avatar)) return u;
+      }
+    } catch (e) {}
+    return {
+      id: 'listener_1',
+      name: 'Listener',
+      email: 'listener@nonstopmusic.app',
+      avatar: '/avatars/p2.jpg',
+      joinedDate: '2026-11-01T00:00:00.000Z'
+    };
+  }
+
+  function saveUserProfile(newData) {
+    const current = getUserProfile();
+    const updated = { ...current, ...newData };
+    try {
+      localStorage.setItem('mochy_user', JSON.stringify(updated));
+      localStorage.setItem('aura_auth_user', JSON.stringify(updated));
+      localStorage.setItem('auramusic_current_user', JSON.stringify(updated));
+    } catch (e) {}
+
+    // Synchronize all avatars
+    document.querySelectorAll('#top-profile-btn img, #profile-hero-avatar, .user-avatar-sync').forEach(img => {
+      img.src = updated.avatar;
+    });
+    const heroName = document.getElementById('profile-hero-name');
+    if (heroName) heroName.textContent = updated.name;
+    const heroEmail = document.getElementById('profile-hero-email');
+    if (heroEmail && updated.email) heroEmail.textContent = updated.email;
+
+    return updated;
+  }
+
+  function setProfileSubTab(tabName) {
+    // Buttons
+    document.querySelectorAll('.profile-subtab-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.subtab === tabName);
+    });
+    // Panels
+    const panels = ['overview', 'edit', 'settings', 'about'];
+    panels.forEach(p => {
+      const elP = document.getElementById(`profile-panel-${p}`);
+      if (elP) elP.style.display = p === tabName ? 'block' : 'none';
+    });
+    if (tabName === 'edit') {
+      populateProfileEditForm();
+    }
+  }
+
+  function populateProfileEditForm() {
+    const user = getUserProfile();
+    selectedProfileAvatar = user.avatar || '/avatars/p2.jpg';
+    const nameInput = document.getElementById('profile-edit-name-input');
+    if (nameInput) nameInput.value = user.name || 'Listener';
+
+    const grid = document.getElementById('profile-avatar-presets-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+
+    OFFICIAL_AVATARS.forEach(av => {
+      const isSelected = selectedProfileAvatar === av.url;
+      const opt = document.createElement('div');
+      opt.className = `profile-avatar-option ${isSelected ? 'selected' : ''}`;
+      opt.title = av.name;
+      opt.innerHTML = `
+        <img src="${av.url}" alt="${av.name}" />
+        <div class="avatar-check-badge">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </div>
+      `;
+      opt.addEventListener('click', () => {
+        selectedProfileAvatar = av.url;
+        grid.querySelectorAll('.profile-avatar-option').forEach(o => o.classList.remove('selected'));
+        opt.classList.add('selected');
+        const heroAvatar = document.getElementById('profile-hero-avatar');
+        if (heroAvatar) heroAvatar.src = av.url;
+        const uploadStatus = document.getElementById('profile-upload-status');
+        if (uploadStatus) uploadStatus.textContent = '';
+      });
+      grid.appendChild(opt);
+    });
+
+    // Custom File upload handler
+    const fileInput = document.getElementById('profile-custom-avatar-file');
+    if (fileInput && !fileInput.dataset.bound) {
+      fileInput.dataset.bound = 'true';
+      fileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (!file.type.startsWith('image/')) {
+          alert('Please select a valid image file.');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          selectedProfileAvatar = ev.target.result;
+          grid.querySelectorAll('.profile-avatar-option').forEach(o => o.classList.remove('selected'));
+          const heroAvatar = document.getElementById('profile-hero-avatar');
+          if (heroAvatar) heroAvatar.src = selectedProfileAvatar;
+          const uploadStatus = document.getElementById('profile-upload-status');
+          if (uploadStatus) uploadStatus.textContent = `Selected: ${file.name.slice(0, 15)}...`;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // Form submit handler
+    const form = document.getElementById('profile-edit-form');
+    if (form && !form.dataset.bound) {
+      form.dataset.bound = 'true';
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const newName = (nameInput.value || '').trim();
+        const alertBox = document.getElementById('profile-edit-alert');
+        if (!newName) {
+          if (alertBox) {
+            alertBox.style.display = 'block';
+            alertBox.style.background = 'rgba(239, 68, 68, 0.2)';
+            alertBox.style.color = '#fca5a5';
+            alertBox.style.border = '1px solid rgba(239, 68, 68, 0.4)';
+            alertBox.textContent = 'Name cannot be empty.';
+          }
+          return;
+        }
+
+        saveUserProfile({
+          name: newName,
+          avatar: selectedProfileAvatar
+        });
+
+        if (alertBox) {
+          alertBox.style.display = 'block';
+          alertBox.style.background = 'rgba(30, 215, 96, 0.2)';
+          alertBox.style.color = '#1ed760';
+          alertBox.style.border = '1px solid rgba(30, 215, 96, 0.4)';
+          alertBox.textContent = '✓ Profile saved successfully!';
+        }
+
+        if (window.showToast) window.showToast('Profile updated!');
+
+        setTimeout(() => {
+          if (alertBox) alertBox.style.display = 'none';
+          setProfileSubTab('overview');
+          renderProfileScreen();
+        }, 1200);
+      });
+    }
+
+    // Cancel button
+    const cancelBtn = document.getElementById('btn-profile-edit-cancel');
+    if (cancelBtn && !cancelBtn.dataset.bound) {
+      cancelBtn.dataset.bound = 'true';
+      cancelBtn.addEventListener('click', () => {
+        setProfileSubTab('overview');
+      });
+    }
+  }
+
+  function renderProfileScreen() {
+    const user = getUserProfile();
+
+    // Sync header avatar
+    const topAvatar = document.querySelector('#top-profile-btn img');
+    if (topAvatar) topAvatar.src = user.avatar || '/avatars/p2.jpg';
+
+    // Hero card data
+    const heroAvatar = document.getElementById('profile-hero-avatar');
+    if (heroAvatar) heroAvatar.src = user.avatar || '/avatars/p2.jpg';
+    const heroName = document.getElementById('profile-hero-name');
+    if (heroName) heroName.textContent = user.name || 'Listener';
+    const heroEmail = document.getElementById('profile-hero-email');
+    if (heroEmail) heroEmail.textContent = user.email || 'listener@nonstopmusic.app';
+    const likedCount = document.getElementById('profile-liked-count');
+    if (likedCount) likedCount.textContent = `${state.likedSongs ? state.likedSongs.length : 0} Liked Songs`;
+    const plCount = document.getElementById('profile-playlists-count');
+    if (plCount) plCount.textContent = `${state.playlists ? state.playlists.length : 0} Playlists`;
+
+    // Overview Liked Songs list
+    const likedContainer = document.getElementById('profile-liked-songs-list');
+    if (likedContainer) {
+      likedContainer.innerHTML = '';
+      const songs = (state.likedSongs || []).slice(0, 8);
+      if (songs.length === 0) {
+        likedContainer.innerHTML = `
+          <div style="grid-column: 1 / -1; padding: 24px; text-align: center; color: #727272; font-size: 0.85rem; background: #181818; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05);">
+            No liked songs yet. Tap the heart icon on any song to save it here!
+          </div>
+        `;
+      } else {
+        songs.forEach(s => {
+          const sTitle = s.name || s.title || 'Track';
+          const sArtist = s.artist || s.singers || 'Artist';
+          const sImage = s.image || s.cover || s.thumbnail || '/spiderman-logo.png';
+          const item = document.createElement('div');
+          item.style.cssText = 'display:flex; align-items:center; gap:12px; background:#181818; padding:10px 14px; border-radius:10px; cursor:pointer; transition:background 0.15s; border:1px solid rgba(255,255,255,0.05);';
+          item.onmouseover = () => item.style.background = '#282828';
+          item.onmouseout = () => item.style.background = '#181818';
+          item.innerHTML = `
+            <img src="${sImage}" alt="" style="width:44px; height:44px; border-radius:6px; object-fit:cover; flex-shrink:0;" onerror="this.src='/spiderman-logo.png'" />
+            <div style="flex:1; min-width:0;">
+              <div style="font-size:0.85rem; font-weight:700; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${sTitle}</div>
+              <div style="font-size:0.75rem; color:#b3b3b3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${sArtist}</div>
+            </div>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="#1ed760"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+          `;
+          item.addEventListener('click', () => {
+            playSong(s, state.likedSongs);
+          });
+          likedContainer.appendChild(item);
+        });
+      }
+    }
+
+    // Overview Playlists
+    const plContainer = document.getElementById('profile-playlists-list');
+    if (plContainer) {
+      plContainer.innerHTML = `
+        <div style="grid-column: 1 / -1; padding: 24px; text-align: center; color: #727272; font-size: 0.85rem; background: #181818; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05);">
+          No custom playlists created yet.
+        </div>
+      `;
+    }
+
+    // Wire buttons in profile hero
+    const quickEditBtn = document.getElementById('btn-profile-tab-edit-quick');
+    if (quickEditBtn && !quickEditBtn.dataset.bound) {
+      quickEditBtn.dataset.bound = 'true';
+      quickEditBtn.addEventListener('click', () => setProfileSubTab('edit'));
+    }
+    const avatarEditBtn = document.getElementById('profile-hero-avatar-edit-btn');
+    if (avatarEditBtn && !avatarEditBtn.dataset.bound) {
+      avatarEditBtn.dataset.bound = 'true';
+      avatarEditBtn.addEventListener('click', () => setProfileSubTab('edit'));
+    }
+
+    // Logout button
+    const logoutBtn = document.getElementById('btn-profile-logout');
+    if (logoutBtn && !logoutBtn.dataset.bound) {
+      logoutBtn.dataset.bound = 'true';
+      logoutBtn.addEventListener('click', () => {
+        if (confirm('Log out of this session?')) {
+          localStorage.removeItem('mochy_user');
+          localStorage.removeItem('aura_auth_user');
+          localStorage.removeItem('auramusic_current_user');
+          saveUserProfile({
+            name: 'Listener',
+            avatar: '/avatars/p2.jpg',
+            email: 'listener@nonstopmusic.app'
+          });
+          renderProfileScreen();
+          if (window.showToast) window.showToast('Logged out');
+        }
+      });
+    }
+
+    // Wire subtab navigation buttons
+    document.querySelectorAll('.profile-subtab-btn').forEach(btn => {
+      if (!btn.dataset.bound) {
+        btn.dataset.bound = 'true';
+        btn.addEventListener('click', () => {
+          setProfileSubTab(btn.dataset.subtab);
+        });
+      }
+    });
+  }
+
+  // Sync avatar on load
+  try {
+    const initUser = getUserProfile();
+    if (initUser && initUser.avatar) {
+      const topAvatar = document.querySelector('#top-profile-btn img');
+      if (topAvatar) topAvatar.src = initUser.avatar;
+    }
+  } catch (e) {}
+
   // Setup Event Listeners
   function setupEvents() {
     // Navigation items
@@ -1070,15 +1369,11 @@
     const topLogo = document.getElementById('top-mochy-logo');
     if (topLogo) topLogo.addEventListener('click', () => switchScreen('home'));
 
-    // Top profile button -> Open OTP auth modal
+    // Top profile button -> Open Profile & Edit screen
     const topProfile = document.getElementById('top-profile-btn');
     if (topProfile) {
       topProfile.addEventListener('click', () => {
-        if (typeof window.openAuraOtpModal === 'function') {
-          window.openAuraOtpModal();
-        } else if (typeof window.openAuraLogin === 'function') {
-          window.openAuraLogin();
-        }
+        switchScreen('profile');
       });
     }
 

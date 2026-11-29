@@ -3,9 +3,37 @@
   let deferredPrompt = null;
   const APK_DOWNLOAD_URL = 'https://github.com/fixerror276-prog/auramusic/releases/download/apk-latest/AuraMusic.apk';
 
+  // Standalone PWA / WebAPK Detection
+  function isStandaloneMode() {
+    return (
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.matchMedia('(display-mode: fullscreen)').matches ||
+      window.matchMedia('(display-mode: minimal-ui)').matches ||
+      window.navigator.standalone === true ||
+      document.referrer.includes('android-app://') ||
+      window.location.search.includes('mode=standalone') ||
+      localStorage.getItem('nonstop_pwa_installed') === 'true'
+    );
+  }
+
+  function applyStandaloneUI() {
+    if (isStandaloneMode()) {
+      document.body.classList.add('is-standalone-pwa');
+      const stadiumBtn = document.getElementById('btn-stadium-install');
+      if (stadiumBtn) stadiumBtn.style.display = 'none';
+      const headerBtn = document.getElementById('aura-header-install-btn');
+      if (headerBtn) headerBtn.style.display = 'none';
+      console.log('📱 [WebAPK] App running in installed standalone mode - Install buttons hidden.');
+    }
+  }
+
+  // Run detection immediately and on load
+  applyStandaloneUI();
+
   // 1. Register Service Worker for full PWA / WebAPK support
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
+      applyStandaloneUI();
       navigator.serviceWorker.register('/sw.js')
         .then((reg) => {
           console.log('✅ [WebAPK] Service Worker registered:', reg.scope);
@@ -21,25 +49,21 @@
     e.preventDefault();
     deferredPrompt = e;
     console.log('📱 [WebAPK] Native install prompt captured!');
-    const btn = document.getElementById('aura-header-install-btn');
+    const btn = document.getElementById('btn-stadium-install') || document.getElementById('aura-header-install-btn');
     if (btn) {
       btn.classList.add('ready-prompt');
     }
   });
 
   window.addEventListener('appinstalled', () => {
-    console.log('🎉 [WebAPK] AuraMusic successfully installed as native WebAPK!');
+    console.log('🎉 [WebAPK] Non Stop Music successfully installed as native WebAPK!');
+    localStorage.setItem('nonstop_pwa_installed', 'true');
     deferredPrompt = null;
-    const btn = document.getElementById('aura-header-install-btn');
-    if (btn) {
-      btn.innerHTML = `
-        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M20 6L9 17l-5-5"/>
-        </svg>
-        <span>Installed</span>
-      `;
-      btn.style.opacity = '0.7';
-    }
+    document.body.classList.add('is-standalone-pwa');
+    const stadiumBtn = document.getElementById('btn-stadium-install');
+    if (stadiumBtn) stadiumBtn.style.display = 'none';
+    const headerBtn = document.getElementById('aura-header-install-btn');
+    if (headerBtn) headerBtn.style.display = 'none';
   });
 
   // 3. Show App Feature & Install Modal
@@ -121,23 +145,32 @@
     }
   }
 
-  // 4. Attach click listener to top bar install button
+  // 4. Attach click listener to stadium bottom bar install button
   function initInstallButton() {
-    const installBtn = document.getElementById('aura-header-install-btn');
-    if (!installBtn) return;
+    applyStandaloneUI();
+    const installBtns = [
+      document.getElementById('btn-stadium-install'),
+      document.getElementById('aura-header-install-btn')
+    ].filter(Boolean);
 
-    installBtn.onclick = async function(e) {
-      e.preventDefault();
-      e.stopPropagation();
-      if (deferredPrompt) {
-        deferredPrompt.prompt();
-        const { outcome } = await deferredPrompt.userChoice;
-        console.log('[WebAPK] User response:', outcome);
-        deferredPrompt = null;
-      } else {
-        showAppInstallModal();
-      }
-    };
+    installBtns.forEach(btn => {
+      btn.onclick = async function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (deferredPrompt) {
+          deferredPrompt.prompt();
+          const { outcome } = await deferredPrompt.userChoice;
+          console.log('[WebAPK] User response:', outcome);
+          if (outcome === 'accepted') {
+            localStorage.setItem('nonstop_pwa_installed', 'true');
+            applyStandaloneUI();
+          }
+          deferredPrompt = null;
+        } else {
+          showAppInstallModal();
+        }
+      };
+    });
   }
 
   // Expose globally
