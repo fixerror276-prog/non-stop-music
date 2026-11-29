@@ -135,6 +135,10 @@
     el.pillSongCount = document.getElementById('pill-song-count');
     el.recentChips = document.getElementById('recent-chips-container');
     el.btnClearRecent = document.getElementById('btn-clear-recent');
+    el.hubRecentChips = document.getElementById('hub-recent-chips');
+    el.hubTrendingChips = document.getElementById('hub-trending-chips');
+    el.hubSuggestedPlaylists = document.getElementById('hub-suggested-playlists');
+    el.hubRecentSection = document.getElementById('hub-recent-section');
 
     // Library
     el.libraryList = document.getElementById('library-list-container');
@@ -517,69 +521,113 @@
   }
 
   // Suggested playlists for your taste
+  // Suggested playlists for your taste (Snow-Capped Style matching AuraMusic 1:1)
   const SUGGESTED_PLAYLISTS = [
     {
-      title: 'Bollywood Romance 2026',
-      description: '50 Songs • Pritam & Arijit',
-      query: 'Bollywood Romance Songs',
+      title: 'Tu Mi Ani Chaha',
+      caption: 'Chaha Ani Chill',
+      lang: 'मराठी',
+      songsCount: '25 songs',
+      query: 'Tu Mi Ani Chaha Marathi Romantic Songs',
+      thumbnail: 'https://c.saavncdn.com/679/Rimjhim-Romance-Marathi-2026-20260630213635-500x500.jpg'
+    },
+    {
+      title: 'Tu Mi Ani Lunch',
+      caption: 'Tu Mi Ani Lunch',
+      lang: 'मराठी',
+      songsCount: '25 songs',
+      query: 'Tu Mi Ani Coffee Marathi Songs',
+      thumbnail: 'https://c.saavncdn.com/175/Romance-with-Prashant-Nakti-Marathi-2026-20260629134803-500x500.jpg'
+    },
+    {
+      title: 'Valentine Mashup 2026',
+      caption: 'Valentine Mashup',
+      lang: 'Hindi',
+      songsCount: '30 songs',
+      query: 'Valentine Mashup 2026 Dynameets Pritam',
       thumbnail: 'https://c.saavncdn.com/030/Valentine-Mashup-2026-Hindi-2026-20260213171140-500x500.jpg'
     },
     {
-      title: 'Punjabi Drip & Hype',
-      description: '40 Songs • Karan Aujla, Diljit',
-      query: 'Punjabi Party Hype Songs',
+      title: 'Romance Reloaded',
+      caption: 'Romance Reloaded',
+      lang: 'Hindi',
+      songsCount: '40 songs',
+      query: 'Tu Hi Disda Romance Reloaded Arijit Singh',
+      thumbnail: 'https://c.saavncdn.com/631/Romance-Assamese-2026-20261029132402-500x500.jpg'
+    },
+    {
+      title: 'Midnight Romance',
+      caption: 'Midnight Romance',
+      lang: 'Hindi',
+      songsCount: '35 songs',
+      query: 'Dil Hi Toh Hai Midnight Romance Bollywood',
+      thumbnail: 'https://c.saavncdn.com/346/Dilfek-Hindi-2026-20261005193449-500x500.jpg'
+    },
+    {
+      title: 'Punjabi Party Hits',
+      caption: 'Punjabi Party',
+      lang: 'Punjabi',
+      songsCount: '45 songs',
+      query: 'Punjabi Party Hype Songs Karan Aujla Diljit',
       thumbnail: 'https://c.saavncdn.com/992/Bad-Newz-Hindi-2024-20250730113701-500x500.jpg'
     },
     {
       title: 'Late Night Lo-Fi Chill',
-      description: '35 Songs • Slowed & Reverb',
-      query: 'Lo-Fi Chill Hindi',
+      caption: 'Chill Lo-Fi',
+      lang: 'Hindi',
+      songsCount: '35 songs',
+      query: 'Lo-Fi Chill Hindi Slowed Reverb',
       thumbnail: 'https://c.saavncdn.com/262/Kebe-Aasi-Tu-Lo-Fi--Oriya-2021-20211213104926-500x500.jpg'
     },
     {
-      title: 'High-Energy Gym Beats',
-      description: '45 Songs • Animal, Kabir Singh',
-      query: 'Gym Workout Hindi Punjabi',
-      thumbnail: 'https://c.saavncdn.com/092/ANIMAL-Hindi-2023-20260724191152-500x500.jpg'
-    },
-    {
-      title: '90s Golden Nostalgia',
-      description: '60 Songs • Kumar Sanu & Alka',
-      query: '90s Bollywood Hits Kumar Sanu',
-      thumbnail: 'https://c.saavncdn.com/artists/Kumar_Sanu_500x500.jpg'
-    },
-    {
       title: 'Soulful Acoustic Cafe',
-      description: '30 Songs • Unplugged Coffeehouse',
+      caption: 'Acoustic Sessions',
+      lang: 'Hindi',
+      songsCount: '28 songs',
       query: 'Bollywood Acoustic Unplugged',
       thumbnail: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg'
     }
   ];
 
-  function loadSuggestedPlaylists() {
-    if (!el.rowSuggestedPlaylists) return;
-    el.rowSuggestedPlaylists.innerHTML = '';
-    SUGGESTED_PLAYLISTS.forEach(pl => {
-      const card = document.createElement('div');
-      card.className = 'mochy-square-card playlist-card';
-      card.innerHTML = `
-        <div class="card-poster-wrap">
-          <img class="card-poster-img" src="${pl.thumbnail}" alt="${pl.title}" loading="lazy" />
-          <div class="card-play-overlay">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="#ffffff"><polygon points="8 5 19 12 8 19 8 5"></polygon></svg>
-          </div>
-        </div>
-        <div class="card-title-text">${pl.title}</div>
-        <div class="card-artist-text">${pl.description}</div>
-      `;
-      card.addEventListener('click', async () => {
-        const songs = await searchSongs(pl.query);
-        if (songs.length > 0) {
-          playSong(songs[0], songs);
-        }
-      });
-      el.rowSuggestedPlaylists.appendChild(card);
+  function createTastePlaylistCard(pl) {
+    const card = document.createElement('div');
+    card.className = 'aura-taste-playlist-card';
+    card.dataset.q = pl.query;
+    card.innerHTML = `
+      <svg class="snow-cap-drips" viewBox="0 0 100 16" preserveAspectRatio="none">
+        <path d="M0,0 L100,0 L100,5 Q90,12 80,5 Q70,16 60,7 Q50,13 40,5 Q30,15 20,5 Q10,12 0,4 Z"></path>
+      </svg>
+      <div class="aura-taste-art-wrap">
+        <span class="aura-taste-badge-left">Playlist</span>
+        <span class="aura-taste-badge-right">${pl.lang || 'Hindi'}</span>
+        <img class="aura-taste-art-img" src="${pl.thumbnail}" alt="${pl.title}" loading="lazy" />
+        <div class="aura-taste-art-caption">${pl.caption || pl.title}</div>
+      </div>
+      <div class="aura-taste-card-title">${pl.title}</div>
+      <div class="aura-taste-card-songs">${pl.songsCount || '25 songs'}</div>
+    `;
+    card.addEventListener('click', async () => {
+      triggerSearch(pl.query, true);
+      switchScreen('search');
     });
+    return card;
+  }
+
+  function loadSuggestedPlaylists() {
+    // 1. Home screen scroller
+    if (el.rowSuggestedPlaylists) {
+      el.rowSuggestedPlaylists.innerHTML = '';
+      SUGGESTED_PLAYLISTS.forEach(pl => {
+        el.rowSuggestedPlaylists.appendChild(createTastePlaylistCard(pl));
+      });
+    }
+    // 2. Search hub screen scroller
+    if (el.hubSuggestedPlaylists) {
+      el.hubSuggestedPlaylists.innerHTML = '';
+      SUGGESTED_PLAYLISTS.forEach(pl => {
+        el.hubSuggestedPlaylists.appendChild(createTastePlaylistCard(pl));
+      });
+    }
   }
 
   // Load Home Content
@@ -968,52 +1016,90 @@
     // ========================================================================
     // SEARCH HUB (Recent Searches, Trending Searches & Categories)
     // ========================================================================
+    const DEFAULT_RECENT_SEARCHES = ["Tu", "tu chahiye", "Tu chaiy", "Tu ch", "90s Bollywood Hits", "Tum ho", "Tum", "Tum se hi"];
+    const TRENDING_SEARCHES = ["Arijit Singh", "Karan Aujla", "Diljit Dosanjh", "Saiyaara", "Bollywood Workout", "Hindi Sad Songs", "Punjabi Party", "Chill Lo-Fi", "90s Bollywood"];
+
     function getRecentSearches() {
       try {
-        return JSON.parse(localStorage.getItem('mochy_recent_searches')) || ["Kesariya", "Arijit Singh", "Taylor Swift", "Karan Aujla", "Diljit Dosanjh"];
+        const stored = JSON.parse(localStorage.getItem('mochy_recent_searches'));
+        if (Array.isArray(stored) && stored.length > 0) return stored;
+        return DEFAULT_RECENT_SEARCHES;
       } catch (e) {
-        return ["Kesariya", "Arijit Singh", "Taylor Swift", "Karan Aujla", "Diljit Dosanjh"];
+        return DEFAULT_RECENT_SEARCHES;
       }
     }
 
     function saveRecentSearch(q) {
-      if (!q) return;
-      let list = getRecentSearches().filter(item => item.toLowerCase() !== q.toLowerCase());
-      list.unshift(q);
-      if (list.length > 8) list.pop();
-      localStorage.setItem('mochy_recent_searches', JSON.stringify(list));
+      if (!q || !q.trim()) return;
+      const clean = q.trim();
+      let list = getRecentSearches().filter(item => item.toLowerCase() !== clean.toLowerCase());
+      list.unshift(clean);
+      if (list.length > 10) list.pop();
+      try {
+        localStorage.setItem('mochy_recent_searches', JSON.stringify(list));
+      } catch (e) {}
       renderRecentSearches();
     }
 
     function renderRecentSearches() {
-      if (!el.recentChips) return;
       const list = getRecentSearches();
-      el.recentChips.innerHTML = '';
-      list.forEach(item => {
-        const chip = document.createElement('span');
-        chip.className = 'search-chip';
-        chip.dataset.q = item;
-        chip.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>${item}`;
-        chip.addEventListener('click', () => {
-          triggerSearch(item);
+      if (el.hubRecentChips) {
+        el.hubRecentChips.innerHTML = '';
+        list.forEach(item => {
+          const chip = document.createElement('div');
+          chip.className = 'hub-chip';
+          chip.dataset.q = item;
+          chip.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg><span>${item}</span>`;
+          chip.addEventListener('click', () => {
+            triggerSearch(item, true);
+          });
+          el.hubRecentChips.appendChild(chip);
         });
-        el.recentChips.appendChild(chip);
+      }
+      if (el.recentChips) {
+        el.recentChips.innerHTML = '';
+        list.forEach(item => {
+          const chip = document.createElement('span');
+          chip.className = 'search-chip';
+          chip.dataset.q = item;
+          chip.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>${item}`;
+          chip.addEventListener('click', () => {
+            triggerSearch(item, true);
+          });
+          el.recentChips.appendChild(chip);
+        });
+      }
+    }
+
+    function renderTrendingSearches() {
+      if (!el.hubTrendingChips) return;
+      el.hubTrendingChips.innerHTML = '';
+      TRENDING_SEARCHES.forEach(item => {
+        const chip = document.createElement('div');
+        chip.className = 'hub-chip';
+        chip.dataset.q = item;
+        chip.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg><span>${item}</span>`;
+        chip.addEventListener('click', () => {
+          triggerSearch(item, true);
+        });
+        el.hubTrendingChips.appendChild(chip);
       });
     }
 
     function renderSuggestions(query) {
       if (!el.suggestionsRow) return;
-      if (!query) {
+      if (!query || !query.trim()) {
         el.suggestionsRow.style.display = 'none';
         el.suggestionsRow.innerHTML = '';
         return;
       }
+      const q = query.trim();
       const suggestions = [
-        query,
-        `${query} song`,
-        `${query} remix`,
-        `${query} status`,
-        `${query} lyrics`
+        q,
+        `${q} song`,
+        `${q} tu chahiye shamo subah tu chahiye status`,
+        `${q} mujhe`,
+        `${q} lyrics`
       ];
       el.suggestionsRow.innerHTML = suggestions.map(s => `
         <div class="aura-suggestion-chip" data-q="${s}">
@@ -1025,14 +1111,16 @@
 
       el.suggestionsRow.querySelectorAll('.aura-suggestion-chip').forEach(chip => {
         chip.addEventListener('click', () => {
-          triggerSearch(chip.dataset.q);
+          triggerSearch(chip.dataset.q, true);
         });
       });
     }
 
-    async function triggerSearch(query) {
+    async function triggerSearch(query, updateInput = false) {
       if (!el.searchInput) return;
-      el.searchInput.value = query;
+      if (updateInput && el.searchInput.value !== query) {
+        el.searchInput.value = query;
+      }
       if (el.searchClearBtn) el.searchClearBtn.style.display = 'block';
       if (el.searchHub) el.searchHub.style.display = 'none';
       if (el.searchResultsContainer) el.searchResultsContainer.style.display = 'block';
@@ -1107,8 +1195,9 @@
       }
     }
 
-    // Initialize Recent Searches
+    // Initialize Recent & Trending Searches
     renderRecentSearches();
+    renderTrendingSearches();
 
     // Back button listener in search
     if (el.searchBackBtn) {
@@ -1131,26 +1220,29 @@
         document.querySelectorAll('.aura-filter-pill').forEach(p => p.classList.remove('active'));
         pill.classList.add('active');
         const q = el.searchInput ? el.searchInput.value.trim() : '';
-        if (q) triggerSearch(q);
+        if (q) triggerSearch(q, false);
       });
     });
 
-    // Search Input Listener
+    // Search Input Listener (PREVENTS SPACEBAR DELETION / OVERWRITE)
     let searchTimer = null;
     if (el.searchInput) {
       el.searchInput.addEventListener('input', (e) => {
-        const q = e.target.value.trim();
+        const raw = e.target.value;
+        const q = raw.trim();
         clearTimeout(searchTimer);
-        if (el.searchClearBtn) el.searchClearBtn.style.display = q ? 'block' : 'none';
-        if (!q) {
+        if (el.searchClearBtn) el.searchClearBtn.style.display = raw ? 'block' : 'none';
+        if (!raw) {
           if (el.searchResultsContainer) el.searchResultsContainer.style.display = 'none';
           if (el.suggestionsRow) el.suggestionsRow.style.display = 'none';
           if (el.searchHub) el.searchHub.style.display = 'block';
           return;
         }
+        if (!q) return; // user typed spaces only, don't trigger backend search yet
         renderSuggestions(q);
         searchTimer = setTimeout(() => {
-          triggerSearch(q);
+          // Pass updateInput = false so the user's typing (including spaces) is NEVER overwritten!
+          triggerSearch(q, false);
         }, 220);
       });
     }
@@ -1177,7 +1269,7 @@
     // Browse Category Cards & Quick Chips Click Listeners
     document.querySelectorAll('.browse-cat-card, .browse-quick-chip').forEach(card => {
       card.addEventListener('click', () => {
-        triggerSearch(card.dataset.q);
+        triggerSearch(card.dataset.q, true);
       });
     });
 

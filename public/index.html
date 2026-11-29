@@ -199,12 +199,13 @@
 
       <!-- Section: Suggested playlists for your taste -->
       <section class="home-section" id="section-suggested-playlists">
-        <div class="home-section-header">
+        <div class="home-section-header" style="display: flex; align-items: center; justify-content: space-between;">
           <h2 class="home-section-title">
             Suggested playlists for your taste <span class="chevron">›</span>
           </h2>
+          <span class="taste-badge-pill" id="home-taste-pill">✨ Tu</span>
         </div>
-        <div class="carousel-scroll-row" id="row-suggested-playlists"></div>
+        <div class="carousel-scroll-row" id="row-suggested-playlists" style="padding-top: 10px; padding-bottom: 8px;"></div>
       </section>
 
       <!-- Section: Trending Now > -->
@@ -297,14 +298,50 @@
 
       <!-- Browse Mode Hub (When search box is empty) -->
       <div id="search-hub-container">
-        <!-- Quick Genre Pills Row -->
-        <div class="aura-suggestions-row" style="margin-bottom: 18px;">
+        <!-- Quick Genre Pills Row (Top) -->
+        <div class="aura-suggestions-row" style="margin-bottom: 22px;">
+          <div class="aura-suggestion-chip browse-quick-chip" data-q="Bollywood Workout">Bollywood Workout</div>
+          <div class="aura-suggestion-chip browse-quick-chip" data-q="Romantic Hindi">Romantic Hindi</div>
+          <div class="aura-suggestion-chip browse-quick-chip" data-q="Hindi Sad Songs">Hindi Sad Songs</div>
           <div class="aura-suggestion-chip browse-quick-chip" data-q="Punjabi Party">Punjabi Party</div>
-          <div class="aura-suggestion-chip browse-quick-chip" data-q="Chill Lo-Fi">Chill Lo-Fi</div>
-          <div class="aura-suggestion-chip browse-quick-chip" data-q="90s Bollywood">90s Bollywood</div>
         </div>
 
-        <h2 style="font-size: 1.35rem; font-weight: 800; color: #ffffff; margin-bottom: 14px; letter-spacing: -0.02em;">Browse all categories</h2>
+        <!-- 1. YOUR RECENT SEARCHES (with Green Clock Icon) -->
+        <div class="search-hub-section" id="hub-recent-section">
+          <div class="search-hub-section-title">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            <span>YOUR RECENT SEARCHES</span>
+          </div>
+          <div class="hub-chips-wrap" id="hub-recent-chips">
+            <!-- Dynamically populated or saved in localStorage -->
+          </div>
+        </div>
+
+        <!-- 2. TRENDING SEARCHES (with Green Trend Up Icon) -->
+        <div class="search-hub-section" id="hub-trending-section">
+          <div class="search-hub-section-title">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
+            <span>TRENDING SEARCHES</span>
+          </div>
+          <div class="hub-chips-wrap" id="hub-trending-chips">
+            <!-- Dynamically populated chips -->
+          </div>
+        </div>
+
+        <!-- 3. SUGGESTED PLAYLISTS FOR YOUR TASTE (with Playlist Icon & ✨ Tu badge) -->
+        <div class="search-hub-section" style="margin-top: 24px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#1ed760" stroke-width="2.5"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+              <h2 style="font-size: 1.18rem; font-weight: 800; color: #ffffff; letter-spacing: -0.01em; margin: 0;">Suggested Playlists For Your Taste</h2>
+            </div>
+            <span class="taste-badge-pill" id="hub-taste-pill">✨ Tu</span>
+          </div>
+          <div class="carousel-scroll-row" id="hub-suggested-playlists" style="padding-top: 10px; padding-bottom: 8px;"></div>
+        </div>
+
+        <!-- 4. Browse all categories (16 3D Cards) -->
+        <h2 style="font-size: 1.35rem; font-weight: 800; color: #ffffff; margin-top: 26px; margin-bottom: 14px; letter-spacing: -0.02em;">Browse all categories</h2>
         
         <!-- 16 AuraMusic Category Cards with Snow Cap SVG & Angled 3D Artwork -->
         <div class="aura-categories-grid">

@@ -1207,6 +1207,186 @@ button, a, input, [role="button"],
   transform: scale(0.97);
 }
 
+/* ==========================================================================
+   SEARCH HUB: RECENT SEARCHES, TRENDING SEARCHES & PLAYLISTS (AuraMusic 1:1)
+   ========================================================================== */
+.search-hub-section {
+  margin-bottom: 22px;
+}
+
+.search-hub-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #71717a;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+
+.search-hub-section-title svg {
+  color: #1ed760;
+  stroke: #1ed760;
+}
+
+.hub-chips-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hub-chip {
+  padding: 8px 14px;
+  border-radius: 9999px;
+  background: #18181c;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #d4d4d8;
+  font-size: 0.84rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.hub-chip:active {
+  background: #27272a;
+  transform: scale(0.97);
+}
+
+.hub-chip svg {
+  color: #1ed760;
+  stroke: #1ed760;
+  flex-shrink: 0;
+}
+
+/* Taste Badge Pill */
+.taste-badge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(30, 215, 96, 0.18);
+  border: 1px solid rgba(30, 215, 96, 0.45);
+  color: #1ed760;
+  padding: 4px 11px;
+  border-radius: 9999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+/* Suggested Playlists For Your Taste (Exact Snow-capped Card Style) */
+.aura-taste-playlist-card {
+  position: relative;
+  flex: 0 0 170px;
+  width: 170px;
+  background: #18181c;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  padding: 10px;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  display: flex;
+  flex-direction: column;
+}
+
+.aura-taste-playlist-card:active {
+  transform: scale(0.96);
+}
+
+.aura-taste-playlist-card .snow-cap-drips {
+  position: absolute;
+  top: -5px;
+  left: 0;
+  right: 0;
+  width: 100%;
+  height: 12px;
+  z-index: 10;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgba(255, 255, 255, 0.5));
+}
+
+.aura-taste-art-wrap {
+  position: relative;
+  width: 100%;
+  height: 145px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0f0f13;
+  margin-bottom: 10px;
+}
+
+.aura-taste-art-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.4s ease;
+}
+
+.aura-taste-badge-left {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(8px);
+  color: #1ed760;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 9999px;
+  letter-spacing: 0.03em;
+  z-index: 2;
+  border: 1px solid rgba(30, 215, 96, 0.3);
+}
+
+.aura-taste-badge-right {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: #be185d;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 6px;
+  letter-spacing: 0.03em;
+  z-index: 2;
+}
+
+.aura-taste-art-caption {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 16px 8px 6px;
+  background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, transparent 100%);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  z-index: 2;
+}
+
+.aura-taste-card-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 3px;
+}
+
+.aura-taste-card-songs {
+  font-size: 0.76rem;
+  color: #a1a1aa;
+}
+
 /* 5. Top Result Card (with Snow Cap) */
 .aura-top-result-card {
   position: relative;
