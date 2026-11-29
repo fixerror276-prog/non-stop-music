@@ -78,9 +78,20 @@
     storedHistory = [...DEFAULT_FALLBACK_SONGS];
   }
 
+  // Restore last played track and queue from localStorage
+  let lastPlayedSong = null;
+  try {
+    lastPlayedSong = JSON.parse(localStorage.getItem('mochy_last_played'));
+  } catch (e) {}
+
+  let lastQueue = null;
+  try {
+    lastQueue = JSON.parse(localStorage.getItem('mochy_last_queue'));
+  } catch (e) {}
+
   const state = {
     currentScreen: 'home',
-    queue: [...DEFAULT_FALLBACK_SONGS],
+    queue: (Array.isArray(lastQueue) && lastQueue.length > 0) ? lastQueue : (lastPlayedSong ? [lastPlayedSong] : [...DEFAULT_FALLBACK_SONGS]),
     queueIndex: 0,
     likedSongs: storedLiked,
     history: storedHistory,
@@ -90,6 +101,14 @@
     playerModalOpen: false,
     playerTab: 'cover'
   };
+
+  if (lastPlayedSong) {
+    state.queueIndex = state.queue.findIndex(s => s.id === lastPlayedSong.id);
+    if (state.queueIndex === -1) {
+      state.queue.unshift(lastPlayedSong);
+      state.queueIndex = 0;
+    }
+  }
 
   const el = {};
 
@@ -135,6 +154,7 @@
     el.pillSongCount = document.getElementById('pill-song-count');
     el.recentChips = document.getElementById('recent-chips-container');
     el.btnClearRecent = document.getElementById('btn-clear-recent');
+    el.btnClearHubRecent = document.getElementById('btn-clear-hub-recent');
     el.hubRecentChips = document.getElementById('hub-recent-chips');
     el.hubTrendingChips = document.getElementById('hub-trending-chips');
     el.hubSuggestedPlaylists = document.getElementById('hub-suggested-playlists');
@@ -149,6 +169,7 @@
     el.miniPlayerBar = document.getElementById('mini-player-bar');
     el.miniPlayerCover = document.getElementById('mini-player-cover');
     el.miniCoverClick = document.getElementById('mini-cover-click');
+    el.miniPlayerInfo = document.getElementById('mini-player-info');
     el.miniPlayerTitle = document.getElementById('mini-player-title');
     el.miniPlayerArtist = document.getElementById('mini-player-artist');
     el.miniLikeBtn = document.getElementById('mini-like-btn');
@@ -212,6 +233,7 @@
   }
 
   window.switchScreen = switchScreen;
+  window.playSong = playSong;
 
   // Normalize song object from any backend format
   function normalizeSong(s) {
@@ -281,11 +303,15 @@
       }
     }
 
-    // Save to history
+    // Save to history & last played
     state.history = state.history.filter(s => s.id !== song.id);
     state.history.unshift(song);
     if (state.history.length > 50) state.history.pop();
-    localStorage.setItem('mochy_history', JSON.stringify(state.history));
+    try {
+      localStorage.setItem('mochy_history', JSON.stringify(state.history));
+      localStorage.setItem('mochy_last_played', JSON.stringify(song));
+      localStorage.setItem('mochy_last_queue', JSON.stringify(state.queue));
+    } catch (e) {}
 
     // Update Mini Player UI
     if (el.miniPlayerBar) el.miniPlayerBar.style.display = 'flex';
@@ -662,15 +688,19 @@
       // 5. Hero Carousel Setup
       initHeroCarousel();
 
-      // Preload initial track metadata into mini player
-      if (state.queue.length > 0 && el.miniPlayerBar) {
-        const initSong = state.queue[0];
+      // Preload initial track metadata into mini player & full modal
+      const initSong = lastPlayedSong || (state.queue.length > 0 ? state.queue[state.queueIndex || 0] : null);
+      if (initSong && el.miniPlayerBar) {
         if (el.miniPlayerCover) {
           el.miniPlayerCover.src = initSong.thumbnail;
           el.miniPlayerCover.style.display = 'block';
         }
         if (el.miniPlayerTitle) el.miniPlayerTitle.textContent = initSong.title;
         if (el.miniPlayerArtist) el.miniPlayerArtist.textContent = initSong.artist;
+        if (el.playerFullTitle) el.playerFullTitle.textContent = initSong.title;
+        if (el.playerFullArtist) el.playerFullArtist.textContent = initSong.artist;
+        if (el.playerModalImg) el.playerModalImg.src = initSong.thumbnail;
+        if (el.playerBlurBackdrop) el.playerBlurBackdrop.style.backgroundImage = `url(${initSong.thumbnail})`;
         updateLikeStatus(initSong.id);
       }
 
@@ -938,18 +968,42 @@
       });
     }
 
-    // Mini Cover Click
+    function openPlayerModal() {
+      state.playerModalOpen = true;
+      if (el.fullscreenPlayer) el.fullscreenPlayer.classList.add('open');
+      document.body.classList.add('player-open');
+      if (el.miniPlayerBar) el.miniPlayerBar.style.display = 'none';
+      const nav = document.querySelector('.stadium-bottom-bar');
+      if (nav) nav.style.display = 'none';
+    }
+
+    function closePlayerModal() {
+      state.playerModalOpen = false;
+      if (el.fullscreenPlayer) el.fullscreenPlayer.classList.remove('open');
+      document.body.classList.remove('player-open');
+      if (el.miniPlayerBar) el.miniPlayerBar.style.display = 'flex';
+      const nav = document.querySelector('.stadium-bottom-bar');
+      if (nav) nav.style.display = 'flex';
+    }
+
+    // Mini Cover & Info Click to open Full Player
     if (el.miniCoverClick) {
       el.miniCoverClick.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (el.fullscreenPlayer) el.fullscreenPlayer.classList.add('open');
+        openPlayerModal();
+      });
+    }
+    if (el.miniPlayerInfo) {
+      el.miniPlayerInfo.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openPlayerModal();
       });
     }
 
     // Player Modal Minimize
     if (el.playerMinimizeBtn) {
       el.playerMinimizeBtn.addEventListener('click', () => {
-        if (el.fullscreenPlayer) el.fullscreenPlayer.classList.remove('open');
+        closePlayerModal();
       });
     }
 
@@ -1016,13 +1070,13 @@
     // ========================================================================
     // SEARCH HUB (Recent Searches, Trending Searches & Categories)
     // ========================================================================
-    const DEFAULT_RECENT_SEARCHES = ["Tu", "tu chahiye", "Tu chaiy", "Tu ch", "90s Bollywood Hits", "Tum ho", "Tum", "Tum se hi"];
+    const DEFAULT_RECENT_SEARCHES = ["Arijit Singh", "Tu Chahiye", "Tum Ho", "Karan Aujla", "Diljit Dosanjh"];
     const TRENDING_SEARCHES = ["Arijit Singh", "Karan Aujla", "Diljit Dosanjh", "Saiyaara", "Bollywood Workout", "Hindi Sad Songs", "Punjabi Party", "Chill Lo-Fi", "90s Bollywood"];
 
     function getRecentSearches() {
       try {
         const stored = JSON.parse(localStorage.getItem('mochy_recent_searches'));
-        if (Array.isArray(stored) && stored.length > 0) return stored;
+        if (Array.isArray(stored)) return stored;
         return DEFAULT_RECENT_SEARCHES;
       } catch (e) {
         return DEFAULT_RECENT_SEARCHES;
@@ -1034,7 +1088,7 @@
       const clean = q.trim();
       let list = getRecentSearches().filter(item => item.toLowerCase() !== clean.toLowerCase());
       list.unshift(clean);
-      if (list.length > 10) list.pop();
+      if (list.length > 5) list.pop(); // Keep 4-5 recent items max, changing dynamically!
       try {
         localStorage.setItem('mochy_recent_searches', JSON.stringify(list));
       } catch (e) {}
@@ -1045,16 +1099,20 @@
       const list = getRecentSearches();
       if (el.hubRecentChips) {
         el.hubRecentChips.innerHTML = '';
-        list.forEach(item => {
-          const chip = document.createElement('div');
-          chip.className = 'hub-chip';
-          chip.dataset.q = item;
-          chip.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg><span>${item}</span>`;
-          chip.addEventListener('click', () => {
-            triggerSearch(item, true);
+        if (list.length === 0) {
+          el.hubRecentChips.innerHTML = '<span style="font-size:0.8rem; color:#71717a; padding:6px 2px;">No recent searches</span>';
+        } else {
+          list.forEach(item => {
+            const chip = document.createElement('div');
+            chip.className = 'hub-chip';
+            chip.dataset.q = item;
+            chip.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg><span>${item}</span>`;
+            chip.addEventListener('click', () => {
+              triggerSearch(item, true);
+            });
+            el.hubRecentChips.appendChild(chip);
           });
-          el.hubRecentChips.appendChild(chip);
-        });
+        }
       }
       if (el.recentChips) {
         el.recentChips.innerHTML = '';
@@ -1097,9 +1155,10 @@
       const suggestions = [
         q,
         `${q} song`,
-        `${q} tu chahiye shamo subah tu chahiye status`,
-        `${q} mujhe`,
-        `${q} lyrics`
+        `${q} full song`,
+        `${q} lyrics`,
+        `${q} remix`,
+        `${q} status`
       ];
       el.suggestionsRow.innerHTML = suggestions.map(s => `
         <div class="aura-suggestion-chip" data-q="${s}">
@@ -1259,12 +1318,14 @@
     }
 
     // Clear All Recent Searches
-    if (el.btnClearRecent) {
-      el.btnClearRecent.addEventListener('click', () => {
+    const clearSearchesHandler = () => {
+      try {
         localStorage.setItem('mochy_recent_searches', '[]');
-        renderRecentSearches();
-      });
-    }
+      } catch (e) {}
+      renderRecentSearches();
+    };
+    if (el.btnClearRecent) el.btnClearRecent.addEventListener('click', clearSearchesHandler);
+    if (el.btnClearHubRecent) el.btnClearHubRecent.addEventListener('click', clearSearchesHandler);
 
     // Browse Category Cards & Quick Chips Click Listeners
     document.querySelectorAll('.browse-cat-card, .browse-quick-chip').forEach(card => {

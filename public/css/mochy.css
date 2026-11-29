@@ -783,7 +783,7 @@ button, a, input, [role="button"],
   position: fixed;
   inset: 0;
   background: #000000;
-  z-index: 1000;
+  z-index: 9999999 !important;
   display: flex;
   flex-direction: column;
   transform: translateY(100%);
@@ -793,6 +793,34 @@ button, a, input, [role="button"],
 
 .fullscreen-player-modal.open {
   transform: translateY(0);
+}
+
+/* Hide mini player & bottom stadium bar when full player modal is open */
+body.player-open .floating-mini-player,
+body.player-open .stadium-bottom-bar {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* Clear button in Search Hub */
+.hub-clear-btn {
+  background: rgba(254, 69, 89, 0.12);
+  border: 1px solid rgba(254, 69, 89, 0.25);
+  color: #fe4559;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  transition: all 0.15s ease;
+}
+
+.hub-clear-btn:active {
+  background: rgba(254, 69, 89, 0.3);
+  transform: scale(0.95);
 }
 
 .player-bg-artwork {

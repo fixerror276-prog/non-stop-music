@@ -17,6 +17,30 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
   <link rel="stylesheet" href="/css/mochy.css" />
+  <script>
+    // Fast initial restoration of last played track to prevent UI flash
+    try {
+      const lp = JSON.parse(localStorage.getItem('mochy_last_played'));
+      if (lp) {
+        document.addEventListener('DOMContentLoaded', () => {
+          const c = document.getElementById('mini-player-cover');
+          const t = document.getElementById('mini-player-title');
+          const a = document.getElementById('mini-player-artist');
+          const ft = document.getElementById('player-full-title');
+          const fa = document.getElementById('player-full-artist');
+          const fi = document.getElementById('player-modal-img');
+          const fb = document.getElementById('player-blur-backdrop');
+          if (c && lp.thumbnail) c.src = lp.thumbnail;
+          if (t && lp.title) t.textContent = lp.title;
+          if (a && lp.artist) a.textContent = lp.artist;
+          if (ft && lp.title) ft.textContent = lp.title;
+          if (fa && lp.artist) fa.textContent = lp.artist;
+          if (fi && lp.thumbnail) fi.src = lp.thumbnail;
+          if (fb && lp.thumbnail) fb.style.backgroundImage = 'url(' + lp.thumbnail + ')';
+        });
+      }
+    } catch(e) {}
+  </script>
 </head>
 <body>
 
@@ -306,11 +330,14 @@
           <div class="aura-suggestion-chip browse-quick-chip" data-q="Punjabi Party">Punjabi Party</div>
         </div>
 
-        <!-- 1. YOUR RECENT SEARCHES (with Green Clock Icon) -->
+        <!-- 1. YOUR RECENT SEARCHES (with Green Clock Icon & Clear Button) -->
         <div class="search-hub-section" id="hub-recent-section">
-          <div class="search-hub-section-title">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-            <span>YOUR RECENT SEARCHES</span>
+          <div class="search-hub-section-title" style="display: flex; justify-content: space-between; align-items: center;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+              <span>YOUR RECENT SEARCHES</span>
+            </div>
+            <button id="btn-clear-hub-recent" class="hub-clear-btn" title="Clear Recent Searches">Clear</button>
           </div>
           <div class="hub-chips-wrap" id="hub-recent-chips">
             <!-- Dynamically populated or saved in localStorage -->
