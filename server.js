@@ -550,6 +550,74 @@ app.post('/api/v1/likes/toggle', (req, res) => {
   res.json({ status: 'success', liked: !isLiked, count: likedTrackIds.size });
 });
 
+// --- Mochy Music Compatibility APIs ---
+app.get('/api/search', async (req, res) => {
+  const q = (req.query.q || '').trim();
+  if (!q) return res.json({ results: [] });
+
+  try {
+    const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(q)}&n=20&p=1`;
+    const apiRes = await fetch(saavnUrl, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const json = await apiRes.json();
+    const results = (json.results || []).map(item => {
+      let img = item.image || '';
+      img = img.replace(/150x150/, '500x500');
+      const songTitle = (item.song || item.title || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;/g, "'");
+      return {
+        id: item.id,
+        title: songTitle,
+        name: songTitle,
+        artists: (item.primary_artists || item.singers || '').split(', ').map(n => ({ name: n.trim() })),
+        artist: item.primary_artists || item.singers || 'Artist',
+        album: (item.album || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&'),
+        duration: parseInt(item.duration, 10) || 180,
+        thumbnail: img,
+        image: img,
+        encrypted_media_url: item.encrypted_media_url
+      };
+    });
+    return res.json({ results, songs: results });
+  } catch (e) {
+    res.json({ results: [] });
+  }
+});
+
+app.get('/api/song/:id/stream', async (req, res) => {
+  const id = req.params.id;
+  try {
+    const url = `https://www.jiosaavn.com/api.php?__call=song.getDetails&cc=in&_marker=0%3F_marker%3D0&_format=json&pids=${encodeURIComponent(id)}`;
+    const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const json = await r.json();
+    const song = json[id];
+    if (song && song.encrypted_media_url) {
+      const streamUrl = decryptSaavnMedia(song.encrypted_media_url);
+      if (streamUrl) return res.json({ status: 'success', streamUrl });
+    }
+  } catch (e) {}
+
+  try {
+    const apiRes = await fetch(`https://mochy-music-api.vercel.app/api/song/${encodeURIComponent(id)}/stream`);
+    if (apiRes.ok) {
+      const d = await apiRes.json();
+      if (d.streamUrl) return res.json(d);
+    }
+  } catch (e) {}
+
+  res.json({ status: 'error', message: 'Stream not found' });
+});
+
+app.get('/api/yt/stream', async (req, res) => {
+  const id = req.query.id;
+  try {
+    const apiRes = await fetch(`https://mochy-music-api.vercel.app/api/song/${encodeURIComponent(id)}/stream`);
+    if (apiRes.ok) {
+      const d = await apiRes.json();
+      if (d.streamUrl) return res.redirect(d.streamUrl);
+    }
+  } catch (e) {}
+  res.status(404).send('Not found');
+});
+
 // Fallback to index.html for SPA routes
 app.use((req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
