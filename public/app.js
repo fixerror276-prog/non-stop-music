@@ -555,7 +555,7 @@
       <section class="hero-banner">
         <div class="hero-text">
           <h1>Listen to music for free</h1>
-          <p>Find and listen to millions of songs, albums and artists, completely free with no audio ads on Freefy.</p>
+          <p>Find and listen to millions of songs, albums and artists, completely free with no audio ads on Non Stop Music.</p>
         </div>
         <div class="hero-cta">
           <button class="btn-primary" id="hero-play-all-btn">▶ Play Top Hits</button>
@@ -1058,7 +1058,6 @@
           });
         }
       });
-  }
   }
 
   // 3. Liked Songs View
@@ -1818,7 +1817,7 @@
       })
       .catch(err => {
         console.error('Failed to load catalog:', err);
-        contentArea.innerHTML = '<div style="color: red; padding: 20px;">Failed to connect to local Freefy server.</div>';
+        contentArea.innerHTML = '<div style="color: red; padding: 20px;">Failed to connect to music server.</div>';
       });
   }
 
