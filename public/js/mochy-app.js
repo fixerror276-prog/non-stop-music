@@ -396,6 +396,37 @@
     } catch (e) {}
   }
 
+  // Dynamic Play / Pause State Synchronizers for Search Page
+  function updateTopCardPlayState() {
+    if (!el.btnTopCardPlay || !state.topResultSong) return;
+    const isThis = state.currentTrack && (String(state.currentTrack.id) === String(state.topResultSong.id) || state.currentTrack.title === state.topResultSong.title);
+    if (isThis && state.isPlaying) {
+      el.btnTopCardPlay.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="#000000"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>`;
+      el.btnTopCardPlay.title = 'Pause';
+    } else {
+      el.btnTopCardPlay.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="#000000"><polygon points="7 4 19 12 7 20 7 4"></polygon></svg>`;
+      el.btnTopCardPlay.title = 'Play';
+    }
+  }
+
+  function updateSearchRowsPlayState() {
+    document.querySelectorAll('.aura-song-row').forEach(r => {
+      const isThis = state.currentTrack && (r.dataset.id === String(state.currentTrack.id) || r.dataset.title === state.currentTrack.title);
+      const isPlaying = isThis && state.isPlaying;
+      r.classList.toggle('playing', !!isPlaying);
+      r.classList.toggle('is-active', !!isThis);
+
+      const overlay = r.querySelector('.aura-song-play-overlay');
+      if (overlay) {
+        if (isPlaying) {
+          overlay.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" fill="#1ed760"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>`;
+        } else {
+          overlay.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" fill="#ffffff"><polygon points="8 5 19 12 8 19 8 5"></polygon></svg>`;
+        }
+      }
+    });
+  }
+
   // Play a song
   async function playSong(song, newQueue = null, isCuratedQueue = false) {
     if (!song) return;
@@ -416,6 +447,7 @@
     }
 
     // Save to history & last played
+    state.currentTrack = song;
     state.history = state.history.filter(s => s.id !== song.id);
     state.history.unshift(song);
     if (state.history.length > 50) state.history.pop();
@@ -442,11 +474,8 @@
     updateTasteBadges(song.title);
 
     // Update active row highlighting across search list
-    document.querySelectorAll('.aura-song-row').forEach(r => {
-      const isThis = r.dataset.id === String(song.id) || r.dataset.title === song.title;
-      r.classList.toggle('playing', isThis);
-      r.classList.toggle('is-active', isThis);
-    });
+    updateSearchRowsPlayState();
+    updateTopCardPlayState();
 
     // Audio Playback
     await window.MochyAudio.playTrack(song);
@@ -567,8 +596,9 @@
   // Create Song Row Item (AuraMusic Style with Thumbnail, Title, Artist & Duration)
   function createSongRow(song, songList) {
     const row = document.createElement('div');
-    const isPlaying = state.currentTrack && (String(state.currentTrack.id) === String(song.id) || state.currentTrack.title === song.title);
-    row.className = `aura-song-row song-row-item ${isPlaying ? 'playing is-active' : ''}`;
+    const isThis = state.currentTrack && (String(state.currentTrack.id) === String(song.id) || state.currentTrack.title === song.title);
+    const isPlaying = isThis && state.isPlaying;
+    row.className = `aura-song-row song-row-item ${isThis ? 'is-active' : ''} ${isPlaying ? 'playing' : ''}`;
     row.dataset.id = song.id;
     row.dataset.title = song.title;
 
@@ -579,7 +609,10 @@
       <div class="aura-song-thumb-wrap">
         <img class="aura-song-thumb" src="${thumb}" alt="${song.title}" loading="lazy" />
         <div class="aura-song-play-overlay">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="#ffffff"><polygon points="8 5 19 12 8 19 8 5"></polygon></svg>
+          ${isPlaying
+            ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="#1ed760"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>'
+            : '<svg viewBox="0 0 24 24" width="16" height="16" fill="#ffffff"><polygon points="8 5 19 12 8 19 8 5"></polygon></svg>'
+          }
         </div>
       </div>
       <div class="aura-song-meta">
@@ -599,7 +632,12 @@
 
     row.addEventListener('click', (e) => {
       if (e.target.closest('.aura-action-btn')) return;
-      playSong(song, songList);
+      const current = state.currentTrack && (String(state.currentTrack.id) === String(song.id) || state.currentTrack.title === song.title);
+      if (current) {
+        window.MochyAudio.togglePlay();
+      } else {
+        playSong(song, songList);
+      }
     });
 
     const likeBtn = row.querySelector('.btn-like-song');
@@ -842,8 +880,8 @@
         trending.forEach(s => el.rowTrendingHits.appendChild(createMochyCard(s, trending)));
       }
 
-      // 5. Hero Carousel Setup
-      initHeroCarousel();
+      // 5. Hero Carousel Setup by Mood (Auto time-of-day or custom selection)
+      refreshHeroByMood('auto');
 
       // Preload initial track metadata into mini player & full modal
       const initSong = lastPlayedSong || (state.queue.length > 0 ? state.queue[state.queueIndex || 0] : null);
@@ -868,6 +906,196 @@
     } catch (e) {
       console.warn('Error loading home data:', e);
     }
+  }
+
+  // ==========================================================================
+  // DYNAMIC MOOD HERO BANNER ARCHITECTURE (Adapts to Listening Mood & Time of Day)
+  // ==========================================================================
+  const MOOD_HERO_PRESETS = {
+    romantic: [
+      {
+        query: 'Valentine Mashup 2026 Pritam',
+        title: 'Valentine Mashup 2026 (Remix By Dynameets) | Pritam',
+        subtitle: 'Because you love romantic melodies',
+        artistName: 'Pritam',
+        artistAvatar: 'https://c.saavncdn.com/artists/Pritam_500x500.jpg',
+        img: 'https://c.saavncdn.com/030/Valentine-Mashup-2026-Hindi-2026-20260213171140-500x500.jpg'
+      },
+      {
+        query: 'Arijit Singh Best Romantic Songs',
+        title: 'Arijit Singh • All Time Greatest Romance Hits',
+        subtitle: 'Soulful Voice of India',
+        artistName: 'Arijit Singh',
+        artistAvatar: 'https://c.saavncdn.com/artists/Arijit_Singh_500x500.jpg',
+        img: 'https://c.saavncdn.com/047/Jawan-Hindi-2023-20230921190854-500x500.jpg'
+      },
+      {
+        query: 'Tu Chahiye Atif Aslam Bajrangi Bhaijaan',
+        title: 'Tu Chahiye • Atif Aslam & Pritam (Lossless HD)',
+        subtitle: 'Pure Romance Blockbuster',
+        artistName: 'Atif Aslam',
+        artistAvatar: 'https://c.saavncdn.com/artists/Atif_Aslam_500x500.jpg',
+        img: 'https://c.saavncdn.com/128/Bajrangi-Bhaijaan-Hindi-2015-20260724191009-500x500.jpg'
+      },
+      {
+        query: 'Shreya Ghoshal Romantic Hits',
+        title: 'Shreya Ghoshal • Soul Stirring Melodies',
+        subtitle: 'Golden Voice Romance Special',
+        artistName: 'Shreya Ghoshal',
+        artistAvatar: 'https://c.saavncdn.com/artists/Shreya_Ghoshal_500x500.jpg',
+        img: 'https://c.saavncdn.com/565/Sita-Ramam-Hindi-Hindi-2022-20220902161244-500x500.jpg'
+      }
+    ],
+    party: [
+      {
+        query: 'Tauba Tauba Karan Aujla',
+        title: 'Tauba Tauba & Bad Newz • High Octane Club Fire',
+        subtitle: 'India Top Trending Party',
+        artistName: 'Karan Aujla',
+        artistAvatar: 'https://c.saavncdn.com/artists/Karan_Aujla_500x500.jpg',
+        img: 'https://c.saavncdn.com/992/Bad-Newz-Hindi-2024-20250730113701-500x500.jpg'
+      },
+      {
+        query: 'Diljit Dosanjh Party Bangers',
+        title: 'Diljit Dosanjh • Punjabi Global Wave',
+        subtitle: 'Non-stop Dance Floor Madness',
+        artistName: 'Diljit Dosanjh',
+        artistAvatar: 'https://c.saavncdn.com/artists/Diljit_Dosanjh_500x500.jpg',
+        img: 'https://c.saavncdn.com/707/Ghost-Punjabi-2023-20230928063004-500x500.jpg'
+      },
+      {
+        query: 'Animal Movie Songs B Praak',
+        title: 'Animal & Kabir Singh • Raw & Unstoppable Fire',
+        subtitle: 'High-Energy Soundtracks',
+        artistName: 'Ranbir Kapoor & B Praak',
+        artistAvatar: 'https://c.saavncdn.com/artists/B_Praak_500x500.jpg',
+        img: 'https://c.saavncdn.com/092/ANIMAL-Hindi-2023-20260724191152-500x500.jpg'
+      },
+      {
+        query: 'Bollywood Party Hits 2026 Badshah',
+        title: 'Bollywood Club Mania 2026 • Bass Boosted',
+        subtitle: 'Weekend Party Anthems',
+        artistName: 'Badshah & Honey Singh',
+        artistAvatar: 'https://c.saavncdn.com/artists/Badshah_500x500.jpg',
+        img: 'https://c.saavncdn.com/346/Dilfek-Hindi-2026-20261005193449-500x500.jpg'
+      }
+    ],
+    night: [
+      {
+        query: 'Tum Ho Rockstar Mohit Chauhan',
+        title: 'Tum Ho • Late Night Soul & Nostalgia',
+        subtitle: 'Because you listen late at night',
+        artistName: 'A.R. Rahman & Mohit Chauhan',
+        artistAvatar: 'https://c.saavncdn.com/artists/Mohit_Chauhan_500x500.jpg',
+        img: 'https://c.saavncdn.com/152/Rockstar-Hindi-2011-20221212022139-500x500.jpg'
+      },
+      {
+        query: 'Late Night Hindi Lo-Fi Chill',
+        title: 'Midnight Lo-Fi Echoes • Slowed & Reverb',
+        subtitle: 'Deep Sleep & Relaxing Beats',
+        artistName: 'Aura Lo-Fi Collective',
+        artistAvatar: 'https://c.saavncdn.com/artists/Prateek_Kuhad_500x500.jpg',
+        img: 'https://c.saavncdn.com/262/Kebe-Aasi-Tu-Lo-Fi--Oriya-2021-20211213104926-500x500.jpg'
+      },
+      {
+        query: 'Anuv Jain Acoustic Midnight',
+        title: 'Anuv Jain & Prateek Kuhad • Stargazing Indie',
+        subtitle: 'Acoustic Guitar Whispers',
+        artistName: 'Anuv Jain',
+        artistAvatar: 'https://c.saavncdn.com/artists/Anuv_Jain_500x500.jpg',
+        img: 'https://c.saavncdn.com/artists/Prateek_Kuhad_500x500.jpg'
+      },
+      {
+        query: 'Sad Hindi Songs Soulful Night',
+        title: 'Midnight Heartstrings • Deep Sad Classics',
+        subtitle: 'Emotional Healing Favourites',
+        artistName: 'Arijit Singh & KK',
+        artistAvatar: 'https://c.saavncdn.com/artists/KK_500x500.jpg',
+        img: 'https://c.saavncdn.com/631/Romance-Assamese-2026-20261029132402-500x500.jpg'
+      }
+    ],
+    morning: [
+      {
+        query: 'Morning Hindi Acoustic Chai Chill',
+        title: 'Morning Chai & Soulful Acoustic Warmth',
+        subtitle: 'Start your morning with peace',
+        artistName: 'Arijit Singh & Jasleen Royal',
+        artistAvatar: 'https://c.saavncdn.com/artists/Jasleen_Royal_500x500.jpg',
+        img: 'https://c.saavncdn.com/464/Heeriye-feat-Arijit-Singh-Hindi-2023-20230928050405-500x500.jpg'
+      },
+      {
+        query: '90s Melodies Golden Classics Morning',
+        title: '90s Nostalgia Dawn • Timeless Golden Hits',
+        subtitle: 'Evergreen Morning Radio',
+        artistName: 'Kumar Sanu & Alka Yagnik',
+        artistAvatar: 'https://c.saavncdn.com/artists/Kumar_Sanu_500x500.jpg',
+        img: 'https://c.saavncdn.com/137/Guzarish-Punjabi-2026-20260928151003-500x500.jpg'
+      },
+      {
+        query: 'Prateek Kuhad Chill Coffee',
+        title: 'Fresh Coffee Beats • Soft Indie Vibe',
+        subtitle: 'Positive Morning Focus',
+        artistName: 'Prateek Kuhad',
+        artistAvatar: 'https://c.saavncdn.com/artists/Prateek_Kuhad_500x500.jpg',
+        img: 'https://c.saavncdn.com/artists/Prateek_Kuhad_500x500.jpg'
+      },
+      {
+        query: 'Spiritual Sufi Morning Peace',
+        title: 'Soulful Sufi & Calm Morning Chants',
+        subtitle: 'Peaceful Energy for the Day',
+        artistName: 'Nusrat Fateh Ali Khan & Rahat',
+        artistAvatar: 'https://c.saavncdn.com/artists/Rahat_Fateh_Ali_Khan_500x500.jpg',
+        img: 'https://c.saavncdn.com/artists/Nusrat_Fateh_Ali_Khan_500x500.jpg'
+      }
+    ]
+  };
+
+  function getAutoMood() {
+    const hr = new Date().getHours();
+    if (hr >= 5 && hr < 12) return 'morning';
+    if (hr >= 12 && hr < 18) return 'romantic';
+    if (hr >= 18 && hr < 23) return 'party';
+    return 'night';
+  }
+
+  function refreshHeroByMood(requestedMood = 'auto') {
+    const activeMood = (requestedMood === 'auto') ? getAutoMood() : requestedMood;
+    const slides = MOOD_HERO_PRESETS[activeMood] || MOOD_HERO_PRESETS.romantic;
+
+    if (!el.heroCarouselSlider) return;
+    el.heroCarouselSlider.innerHTML = '';
+
+    slides.forEach((slide, idx) => {
+      const slideDiv = document.createElement('div');
+      slideDiv.className = `hero-slide ${idx === 0 ? 'active' : ''}`;
+      slideDiv.dataset.index = idx;
+      slideDiv.dataset.query = slide.query;
+      slideDiv.innerHTML = `
+        <div class="hero-bg-single-wrap">
+          <img class="hero-bg-single" src="${slide.img}" alt="${slide.title}" />
+        </div>
+        <div class="hero-vignette-overlay"></div>
+        <div class="hero-content">
+          <div class="hero-recommendation-tag">
+            <span>${slide.subtitle}</span>
+            <img class="hero-artist-avatar" src="${slide.artistAvatar}" alt="${slide.artistName}" onerror="this.src='/spiderman-logo.png'" />
+            <span class="hero-artist-name">${slide.artistName}</span>
+          </div>
+          <h1 class="hero-title">${slide.title}</h1>
+          <button class="hero-view-btn" data-query="${slide.query}">
+            <span>View</span>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+          </button>
+        </div>
+      `;
+      el.heroCarouselSlider.appendChild(slideDiv);
+    });
+
+    document.querySelectorAll('.home-mood-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.mood === requestedMood);
+    });
+
+    initHeroCarousel();
   }
 
   // ==========================================================================
@@ -1076,6 +1304,19 @@
 
   let selectedProfileAvatar = '/avatars/p2.jpg';
 
+  function isUserSignedIn() {
+    try {
+      const raw = localStorage.getItem('mochy_user') || localStorage.getItem('aura_auth_user') || localStorage.getItem('auramusic_current_user');
+      if (raw) {
+        const u = JSON.parse(raw);
+        if (u && (u.isSignedIn || u.isCustomized || (u.email && u.email !== 'listener@nonstopmusic.app' && u.email !== '') || u.phone)) {
+          return true;
+        }
+      }
+    } catch (e) {}
+    return false;
+  }
+
   function getUserProfile() {
     try {
       const raw = localStorage.getItem('mochy_user') || localStorage.getItem('aura_auth_user') || localStorage.getItem('auramusic_current_user');
@@ -1085,27 +1326,48 @@
       }
     } catch (e) {}
     return {
-      id: 'listener_1',
-      name: 'Listener',
-      email: 'listener@nonstopmusic.app',
-      avatar: '/avatars/p2.jpg',
-      joinedDate: '2026-11-01T00:00:00.000Z'
+      id: 'guest',
+      name: 'Guest Listener',
+      email: '',
+      avatar: '',
+      isGuest: true
     };
+  }
+
+  function updateTopBarAvatar() {
+    const guestIcon = document.getElementById('top-profile-guest-icon');
+    const userImg = document.getElementById('top-profile-img');
+    const signedIn = isUserSignedIn();
+    const user = getUserProfile();
+
+    if (signedIn && user.avatar) {
+      if (guestIcon) guestIcon.style.display = 'none';
+      if (userImg) {
+        userImg.src = user.avatar;
+        userImg.style.display = 'block';
+      }
+    } else {
+      if (guestIcon) guestIcon.style.display = 'block';
+      if (userImg) {
+        userImg.src = '';
+        userImg.style.display = 'none';
+      }
+    }
   }
 
   function saveUserProfile(newData) {
     const current = getUserProfile();
-    const updated = { ...current, ...newData };
+    const updated = { ...current, ...newData, isCustomized: true, isSignedIn: true };
     try {
       localStorage.setItem('mochy_user', JSON.stringify(updated));
       localStorage.setItem('aura_auth_user', JSON.stringify(updated));
       localStorage.setItem('auramusic_current_user', JSON.stringify(updated));
     } catch (e) {}
 
-    // Synchronize all avatars
-    document.querySelectorAll('#top-profile-btn img, #profile-hero-avatar, .user-avatar-sync').forEach(img => {
-      img.src = updated.avatar;
-    });
+    updateTopBarAvatar();
+
+    const heroAvatar = document.getElementById('profile-hero-avatar');
+    if (heroAvatar) heroAvatar.src = updated.avatar;
     const heroName = document.getElementById('profile-hero-name');
     if (heroName) heroName.textContent = updated.name;
     const heroEmail = document.getElementById('profile-hero-email');
@@ -1243,18 +1505,53 @@
 
   function renderProfileScreen() {
     const user = getUserProfile();
+    const signedIn = isUserSignedIn();
 
     // Sync header avatar
-    const topAvatar = document.querySelector('#top-profile-btn img');
-    if (topAvatar) topAvatar.src = user.avatar || '/avatars/p2.jpg';
+    updateTopBarAvatar();
 
     // Hero card data
+    const heroGuestIcon = document.getElementById('profile-hero-guest-icon');
     const heroAvatar = document.getElementById('profile-hero-avatar');
-    if (heroAvatar) heroAvatar.src = user.avatar || '/avatars/p2.jpg';
     const heroName = document.getElementById('profile-hero-name');
-    if (heroName) heroName.textContent = user.name || 'Listener';
     const heroEmail = document.getElementById('profile-hero-email');
-    if (heroEmail) heroEmail.textContent = user.email || 'listener@nonstopmusic.app';
+    const loginBtn = document.getElementById('btn-profile-login');
+    const logoutBtn = document.getElementById('btn-profile-logout');
+
+    if (signedIn && user.avatar) {
+      if (heroGuestIcon) heroGuestIcon.style.display = 'none';
+      if (heroAvatar) {
+        heroAvatar.src = user.avatar;
+        heroAvatar.style.display = 'block';
+      }
+      if (heroName) heroName.textContent = user.name || 'Listener';
+      if (heroEmail) heroEmail.textContent = user.email || 'Signed In Listener';
+      if (loginBtn) loginBtn.style.display = 'none';
+      if (logoutBtn) logoutBtn.style.display = 'flex';
+    } else {
+      if (heroGuestIcon) heroGuestIcon.style.display = 'block';
+      if (heroAvatar) {
+        heroAvatar.src = '';
+        heroAvatar.style.display = 'none';
+      }
+      if (heroName) heroName.textContent = 'Guest Listener';
+      if (heroEmail) heroEmail.textContent = 'Sign in or edit avatar to customize your profile';
+      if (loginBtn) {
+        loginBtn.style.display = 'inline-flex';
+        if (!loginBtn.dataset.bound) {
+          loginBtn.dataset.bound = 'true';
+          loginBtn.addEventListener('click', () => {
+            if (window.openAuraAuthModal) {
+              window.openAuraAuthModal();
+            } else {
+              setProfileSubTab('edit');
+            }
+          });
+        }
+      }
+      if (logoutBtn) logoutBtn.style.display = 'none';
+    }
+
     const likedCount = document.getElementById('profile-liked-count');
     if (likedCount) likedCount.textContent = `${state.likedSongs ? state.likedSongs.length : 0} Liked Songs`;
     const plCount = document.getElementById('profile-playlists-count');
@@ -1319,7 +1616,6 @@
     }
 
     // Logout button
-    const logoutBtn = document.getElementById('btn-profile-logout');
     if (logoutBtn && !logoutBtn.dataset.bound) {
       logoutBtn.dataset.bound = 'true';
       logoutBtn.addEventListener('click', () => {
@@ -1327,11 +1623,7 @@
           localStorage.removeItem('mochy_user');
           localStorage.removeItem('aura_auth_user');
           localStorage.removeItem('auramusic_current_user');
-          saveUserProfile({
-            name: 'Listener',
-            avatar: '/avatars/p2.jpg',
-            email: 'listener@nonstopmusic.app'
-          });
+          updateTopBarAvatar();
           renderProfileScreen();
           if (window.showToast) window.showToast('Logged out');
         }
@@ -1351,11 +1643,7 @@
 
   // Sync avatar on load
   try {
-    const initUser = getUserProfile();
-    if (initUser && initUser.avatar) {
-      const topAvatar = document.querySelector('#top-profile-btn img');
-      if (topAvatar) topAvatar.src = initUser.avatar;
-    }
+    updateTopBarAvatar();
   } catch (e) {}
 
   // Setup Event Listeners
@@ -1376,6 +1664,13 @@
         switchScreen('profile');
       });
     }
+
+    // Dynamic Home Mood Selector Buttons
+    document.querySelectorAll('.home-mood-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        refreshHeroByMood(btn.dataset.mood);
+      });
+    });
 
     // Hero Action
     if (el.heroPlayAction) {
@@ -1708,20 +2003,36 @@
       // Populate Top Result Card
       if (songs.length > 0) {
         const top = songs[0];
+        state.topResultSong = top;
+        state.currentSearchResults = songs;
         if (el.topResultSpotlight) el.topResultSpotlight.style.display = 'block';
         if (el.topCardThumb) el.topCardThumb.src = top.thumbnail;
         if (el.topCardTitle) el.topCardTitle.textContent = top.title;
         if (el.topCardArtist) el.topCardArtist.innerHTML = `${top.artist} <span class="badge-song">SONG</span>`;
         if (el.auraTopCard) {
-          el.auraTopCard.onclick = () => playSong(top, songs);
+          el.auraTopCard.onclick = () => {
+            const isThis = state.currentTrack && (String(state.currentTrack.id) === String(top.id) || state.currentTrack.title === top.title);
+            if (isThis) {
+              window.MochyAudio.togglePlay();
+            } else {
+              playSong(top, songs);
+            }
+          };
         }
         if (el.btnTopCardPlay) {
           el.btnTopCardPlay.onclick = (e) => {
             e.stopPropagation();
-            playSong(top, songs);
+            const isThis = state.currentTrack && (String(state.currentTrack.id) === String(top.id) || state.currentTrack.title === top.title);
+            if (isThis) {
+              window.MochyAudio.togglePlay();
+            } else {
+              playSong(top, songs);
+            }
           };
         }
+        updateTopCardPlayState();
       } else {
+        state.topResultSong = null;
         if (el.topResultSpotlight) el.topResultSpotlight.style.display = 'none';
       }
 
@@ -1914,11 +2225,15 @@
     };
 
     window.MochyAudio.onStateChangeCallback = (isPlaying) => {
+      state.isPlaying = isPlaying;
       const playIconSvg = `<svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>`;
       const pauseIconSvg = `<svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>`;
 
       if (el.miniIconState) el.miniIconState.innerHTML = isPlaying ? pauseIconSvg : playIconSvg;
       if (el.playerModalPlayIcon) el.playerModalPlayIcon.innerHTML = isPlaying ? pauseIconSvg : playIconSvg;
+
+      updateTopCardPlayState();
+      updateSearchRowsPlayState();
     };
 
     window.MochyAudio.onTrackEndedCallback = () => {

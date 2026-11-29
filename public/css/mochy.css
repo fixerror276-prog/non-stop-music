@@ -1784,11 +1784,65 @@ body.screen-is-search .mochy-top-bar {
 }
 
 #search-list-container .aura-song-play-overlay {
-  display: none !important;
+  display: flex !important;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+#search-list-container .aura-song-row.is-active .aura-song-play-overlay,
+#search-list-container .aura-song-row.playing .aura-song-play-overlay,
+#search-list-container .aura-song-row:hover .aura-song-play-overlay {
+  opacity: 1 !important;
+}
+
+#search-list-container .aura-song-row.is-active {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-radius: 8px;
 }
 
 #search-list-container .aura-action-btn {
   display: none !important;
+}
+
+/* Home Mood Selector Bar */
+.home-mood-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 10px 16px 6px 16px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.home-mood-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.home-mood-btn {
+  padding: 6px 14px;
+  border-radius: 9999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #b3b3b3;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.home-mood-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.home-mood-btn.active {
+  background: #ffffff !important;
+  color: #000000 !important;
+  border-color: #ffffff !important;
+  box-shadow: 0 2px 10px rgba(255, 255, 255, 0.25);
 }
 
 .aura-song-thumb-wrap {
