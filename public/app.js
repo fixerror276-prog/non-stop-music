@@ -689,7 +689,7 @@
             <td class="track-cell-num">${idx + 1}</td>
             <td>
               <div class="track-cell-main">
-                <img src="${img}" class="track-thumb" alt="">
+                <img src="${img}" class="track-thumb" alt="" onerror="this.src='https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=100'">
                 <div>
                   <div class="track-cell-title">${track.name}</div>
                   <div class="track-cell-artist">${artist}</div>
@@ -740,7 +740,7 @@
 
           card.innerHTML = `
             <div class="card-img-wrapper">
-              <img src="${img}" class="card-img ${isArtist ? 'artist-circle' : ''}" alt="${title}">
+              <img src="${img}" class="card-img ${isArtist ? 'artist-circle' : ''}" alt="${title}" onerror="this.src='https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300'">
               <button class="card-play-btn" title="Play">
                 <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
                   <path d="M8 5v14l11-7z"/>
