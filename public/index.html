@@ -65,31 +65,122 @@
          SCREEN 1: HOME (Matching User Screenshot 1:1)
          ========================================================================== -->
     <main id="screen-home" style="display: block;">
-      <!-- Hero Carousel (58vh) -->
+      <!-- Hero Carousel (58vh Multi-Slide Swiper / Horizontal Scroll) -->
       <section class="hero-section" id="hero-banner">
-        <!-- 2-Grid Background Collage (Clean full-height split without vertical seam cuts) -->
-        <div class="hero-background-collage">
-          <img class="hero-bg-cell" id="hero-cell-1" src="https://c.saavncdn.com/030/Valentine-Mashup-2026-Hindi-2026-20260213171140-500x500.jpg" alt="Valentine Mashup 2026" />
-          <img class="hero-bg-cell" id="hero-cell-2" src="https://c.saavncdn.com/608/Ae-Dil-Hai-Mushkil-Deluxe-Edition-Hindi-2016-500x500.jpg" alt="Ae Dil Hai Mushkil" />
-        </div>
-        <div class="hero-vignette-overlay"></div>
-
-        <!-- Hero Text Content -->
-        <div class="hero-content">
-          <div class="hero-recommendation-tag">
-            <span>Because you listen to</span>
-            <img class="hero-artist-avatar" src="https://c.saavncdn.com/artists/Pritam_500x500.jpg" alt="Pritam" />
-            <span class="hero-artist-name">Pritam</span>
+        <div class="hero-carousel-slider" id="hero-carousel-slider">
+          <!-- Slide 1: Valentine Mashup 2026 -->
+          <div class="hero-slide active" data-index="0" data-query="Valentine Mashup 2026 Pritam">
+            <div class="hero-background-collage">
+              <img class="hero-bg-cell" src="https://c.saavncdn.com/030/Valentine-Mashup-2026-Hindi-2026-20260213171140-500x500.jpg" alt="Valentine Mashup 2026" />
+              <img class="hero-bg-cell" src="https://c.saavncdn.com/608/Ae-Dil-Hai-Mushkil-Deluxe-Edition-Hindi-2016-500x500.jpg" alt="Ae Dil Hai Mushkil" />
+            </div>
+            <div class="hero-vignette-overlay"></div>
+            <div class="hero-content">
+              <div class="hero-recommendation-tag">
+                <span>Because you listen to</span>
+                <img class="hero-artist-avatar" src="https://c.saavncdn.com/artists/Pritam_500x500.jpg" alt="Pritam" />
+                <span class="hero-artist-name">Pritam</span>
+              </div>
+              <h1 class="hero-title">Valentine Mashup 2026(Remix By Dynameets) | Pritam</h1>
+              <button class="hero-view-btn" data-query="Valentine Mashup 2026 Pritam">
+                <span>View</span>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+              </button>
+            </div>
           </div>
 
-          <h1 class="hero-title" id="hero-main-title">
-            Valentine Mashup 2026(Remix By Dynameets) | Pritam
-          </h1>
+          <!-- Slide 2: Arijit Singh Romance Essentials -->
+          <div class="hero-slide" data-index="1" data-query="Arijit Singh Best Songs">
+            <div class="hero-background-collage">
+              <img class="hero-bg-cell" src="https://c.saavncdn.com/871/Brahmastra-Original-Motion-Picture-Soundtrack-Hindi-2022-20221006155213-500x500.jpg" alt="Kesariya Brahmastra" />
+              <img class="hero-bg-cell" src="https://c.saavncdn.com/047/Jawan-Hindi-2023-20230921190854-500x500.jpg" alt="Chaleya Jawan" />
+            </div>
+            <div class="hero-vignette-overlay"></div>
+            <div class="hero-content">
+              <div class="hero-recommendation-tag">
+                <span>Soulful Voice of India</span>
+                <img class="hero-artist-avatar" src="/artists/arijit-singh.jpg" alt="Arijit Singh" />
+                <span class="hero-artist-name">Arijit Singh</span>
+              </div>
+              <h1 class="hero-title">Arijit Singh • All Time Greatest Romance Hits</h1>
+              <button class="hero-view-btn" data-query="Arijit Singh Romantic Hits">
+                <span>View</span>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+              </button>
+            </div>
+          </div>
 
-          <button class="hero-view-btn" id="hero-play-action">
-            <span>View</span>
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
-          </button>
+          <!-- Slide 3: Animal & Kabir Singh Mega Blockbusters -->
+          <div class="hero-slide" data-index="2" data-query="Animal Kabir Singh Songs">
+            <div class="hero-background-collage">
+              <img class="hero-bg-cell" src="https://c.saavncdn.com/092/ANIMAL-Hindi-2023-20260724191152-500x500.jpg" alt="Arjan Vailly Animal" />
+              <img class="hero-bg-cell" src="https://c.saavncdn.com/807/Kabir-Singh-Hindi-2019-20240131131003-500x500.jpg" alt="Bekhayali Kabir Singh" />
+            </div>
+            <div class="hero-vignette-overlay"></div>
+            <div class="hero-content">
+              <div class="hero-recommendation-tag">
+                <span>High-Energy Soundtracks</span>
+                <img class="hero-artist-avatar" src="/artists/atif-aslam.jpg" alt="Atif Aslam" />
+                <span class="hero-artist-name">Ranbir Kapoor & B Praak</span>
+              </div>
+              <h1 class="hero-title">Animal & Kabir Singh • Raw & Unstoppable Fire</h1>
+              <button class="hero-view-btn" data-query="Animal Movie Songs">
+                <span>View</span>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Slide 4: Karan Aujla & Diljit Dosanjh Punjabi Hits -->
+          <div class="hero-slide" data-index="3" data-query="Tauba Tauba Karan Aujla">
+            <div class="hero-background-collage">
+              <img class="hero-bg-cell" src="https://c.saavncdn.com/992/Bad-Newz-Hindi-2024-20250730113701-500x500.jpg" alt="Tauba Tauba" />
+              <img class="hero-bg-cell" src="https://c.saavncdn.com/209/MoonChild-Era-Punjabi-2021-20240715073449-500x500.jpg" alt="Lover Diljit" />
+            </div>
+            <div class="hero-vignette-overlay"></div>
+            <div class="hero-content">
+              <div class="hero-recommendation-tag">
+                <span>Global Punjabi Wave</span>
+                <img class="hero-artist-avatar" src="/artists/karan-aujla.jpg" alt="Karan Aujla" />
+                <span class="hero-artist-name">Karan Aujla & Diljit</span>
+              </div>
+              <h1 class="hero-title">Punjabi Hype 2026 • Chart-Topping Urban Anthems</h1>
+              <button class="hero-view-btn" data-query="Tauba Tauba Karan Aujla">
+                <span>View</span>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Slide 5: Rockstar & A.R. Rahman Masterpieces -->
+          <div class="hero-slide" data-index="4" data-query="Tum Ho Rockstar Mohit Chauhan">
+            <div class="hero-background-collage">
+              <img class="hero-bg-cell" src="https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg" alt="Tum Ho Rockstar" />
+              <img class="hero-bg-cell" src="https://c.saavncdn.com/994/Tamasha-Hindi-2015-500x500.jpg" alt="Agar Tum Saath Ho" />
+            </div>
+            <div class="hero-vignette-overlay"></div>
+            <div class="hero-content">
+              <div class="hero-recommendation-tag">
+                <span>Music Maestro</span>
+                <img class="hero-artist-avatar" src="/artists/arijit-singh.jpg" alt="A.R. Rahman" />
+                <span class="hero-artist-name">A.R. Rahman</span>
+              </div>
+              <h1 class="hero-title">Rockstar & Tamasha • Soulful Journeys & Classics</h1>
+              <button class="hero-view-btn" data-query="Tum Ho Rockstar Mohit Chauhan">
+                <span>View</span>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hero Pagination Indicator Dots -->
+        <div class="hero-pagination-dots" id="hero-dots">
+          <span class="hero-dot active" data-index="0"></span>
+          <span class="hero-dot" data-index="1"></span>
+          <span class="hero-dot" data-index="2"></span>
+          <span class="hero-dot" data-index="3"></span>
+          <span class="hero-dot" data-index="4"></span>
         </div>
       </section>
 
@@ -122,6 +213,15 @@
         </div>
         <div class="carousel-scroll-row" id="row-trending-hits"></div>
       </section>
+
+      <!-- Dynamic Infinite Recommendations Stream Container -->
+      <div id="infinite-recommendations-container"></div>
+
+      <!-- Infinite Scroll Trigger Sentinel & Loading Spinner -->
+      <div id="infinite-scroll-sentinel" class="infinite-section-loader">
+        <div class="infinite-spinner"></div>
+        <span style="font-size:0.78rem; color:#9ca3af; font-weight:600;">Loading fresh recommendations...</span>
+      </div>
     </main>
 
     <!-- ==========================================================================

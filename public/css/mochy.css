@@ -33,12 +33,13 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
-  -webkit-tap-highlight-color: transparent;
+  -webkit-tap-highlight-color: transparent !important;
+  touch-action: manipulation;
 }
 
 html, body {
   width: 100%;
-  height: 100%;
+  min-height: 100%;
   background-color: var(--bg-black);
   color: var(--text-primary);
   font-family: var(--font-family);
@@ -46,7 +47,29 @@ html, body {
   line-height: 1.4;
   overflow-x: hidden;
   user-select: none;
+  -webkit-user-select: none;
   -webkit-font-smoothing: antialiased;
+  touch-action: manipulation;
+}
+
+/* Zero-delay instant tap active responses */
+button, a, input, [role="button"],
+.mochy-square-card, .aura-song-row, .stadium-tab-item,
+.hero-view-btn, .header-install-btn, .ctrl-btn, .play-circle-hero,
+.category-card, .pill-btn, .aura-search-back, .profile-avatar-btn {
+  touch-action: manipulation !important;
+  cursor: pointer;
+}
+
+.mochy-square-card:active,
+.aura-song-row:active,
+.hero-view-btn:active,
+.header-install-btn:active,
+.ctrl-btn:active,
+.stadium-tab-item:active {
+  transform: scale(0.96) !important;
+  opacity: 0.88 !important;
+  transition: transform 0.04s ease, opacity 0.04s ease !important;
 }
 
 /* Custom Scrollbars */
@@ -123,7 +146,7 @@ html, body {
 }
 
 /* ==========================================================================
-   HERO CAROUSEL SECTION (Top 55-60vh)
+   HERO CAROUSEL SECTION (Swipeable / Scrollable Top Posters)
    ========================================================================== */
 .hero-section {
   position: relative;
@@ -133,6 +156,29 @@ html, body {
   max-height: 520px;
   overflow: hidden;
   background: #0d0d10;
+}
+
+.hero-carousel-slider {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.hero-carousel-slider::-webkit-scrollbar {
+  display: none;
+}
+
+.hero-slide {
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  scroll-snap-align: start;
 }
 
 .hero-background-collage {
@@ -168,13 +214,38 @@ html, body {
 
 .hero-content {
   position: absolute;
-  bottom: 18px;
+  bottom: 24px;
   left: 20px;
   right: 20px;
   z-index: 3;
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.hero-pagination-dots {
+  position: absolute;
+  bottom: 8px;
+  left: 20px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  z-index: 10;
+}
+
+.hero-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.35);
+  transition: all 0.25s ease;
+  cursor: pointer;
+}
+
+.hero-dot.active {
+  width: 18px;
+  background: #1ed760;
+  box-shadow: 0 0 8px rgba(30, 215, 96, 0.6);
 }
 
 .hero-recommendation-tag {
@@ -1625,4 +1696,45 @@ html, body {
 .aura-install-btn.secondary:active {
   transform: scale(0.97);
 }
+
+/* ==========================================================================
+   INFINITE RECOMMENDATIONS LOADER & FADE-IN
+   ========================================================================== */
+.infinite-section-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 20px 48px 20px;
+  gap: 10px;
+}
+
+.infinite-spinner {
+  width: 26px;
+  height: 26px;
+  border: 2.5px solid rgba(255, 255, 255, 0.15);
+  border-top-color: #1ed760;
+  border-radius: 50%;
+  animation: infinite-spin 0.75s linear infinite;
+}
+
+@keyframes infinite-spin {
+  to { transform: rotate(360deg); }
+}
+
+.animate-fadeIn {
+  animation: auraRowFadeIn 0.35s ease-out forwards;
+}
+
+@keyframes auraRowFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 

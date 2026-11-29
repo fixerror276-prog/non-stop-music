@@ -1,4 +1,4 @@
-const CACHE_NAME = 'auramusic-webapk-v4.2';
+const CACHE_NAME = 'auramusic-webapk-v5.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -43,7 +43,7 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Fetch: Network first for dynamic APIs & audio streaming, Cache First for app shell
+// Fetch: Network First for fresh updates, Cache Fallback for offline WebAPK support
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
@@ -58,15 +58,14 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).then((res) => {
+    fetch(event.request)
+      .then((res) => {
         if (res.status === 200 && event.request.method === 'GET') {
           const clone = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
         }
         return res;
-      }).catch(() => caches.match('/index.html'));
-    })
+      })
+      .catch(() => caches.match(event.request))
   );
 });

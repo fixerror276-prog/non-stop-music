@@ -30,6 +30,8 @@
 
     // Hero elements
     el.heroBanner = document.getElementById('hero-banner');
+    el.heroCarouselSlider = document.getElementById('hero-carousel-slider');
+    el.heroDots = document.querySelectorAll('.hero-dot');
     el.heroMainTitle = document.getElementById('hero-main-title');
     el.heroPlayAction = document.getElementById('hero-play-action');
     el.heroCell1 = document.getElementById('hero-cell-1');
@@ -39,6 +41,8 @@
     el.rowRecentlyPlayed = document.getElementById('row-recently-played');
     el.rowQuickPicks = document.getElementById('row-quick-picks');
     el.rowTrendingHits = document.getElementById('row-trending-hits');
+    el.infiniteContainer = document.getElementById('infinite-recommendations-container');
+    el.infiniteSentinel = document.getElementById('infinite-scroll-sentinel');
 
     // Search Hub, Suggestions & Aura Elements
     el.searchInput = document.getElementById('mochy-search-input');
@@ -431,18 +435,177 @@
         (trending.length > 0 ? trending.slice(0, 10) : DEFAULT_RECENTLY_PLAYED).forEach(s => el.rowTrendingHits.appendChild(createMochyCard(s, trending)));
       }
 
-      // 4. Hero Section Setup (Keep Valentine Mashup 2026 default)
-      if (!state.activeHeroSong) {
-        state.activeHeroSong = {
-          id: '3IP6a5Tz',
-          title: 'Valentine Mashup 2026(Remix By Dynameets) | Pritam',
-          artist: 'Pritam',
-          thumbnail: 'https://c.saavncdn.com/030/Valentine-Mashup-2026-Hindi-2026-20260213171140-500x500.jpg'
-        };
-      }
+      // 4. Hero Carousel Setup
+      initHeroCarousel();
+
+      // 5. Setup Infinite Scroll & Preload First Dynamic Sections
+      setupInfiniteScroll();
+      await loadNextRecommendationSection();
+      await loadNextRecommendationSection();
     } catch (e) {
       console.warn('Error loading home data:', e);
     }
+  }
+
+  // ==========================================================================
+  // HERO CAROUSEL SWIPER CONTROLLER
+  // ==========================================================================
+  let heroAutoTimer = null;
+
+  function initHeroCarousel() {
+    if (!el.heroCarouselSlider) return;
+
+    const slides = el.heroCarouselSlider.querySelectorAll('.hero-slide');
+    const dots = document.querySelectorAll('.hero-dot');
+
+    function updateActiveDot(idx) {
+      dots.forEach((d, i) => {
+        d.classList.toggle('active', i === idx);
+      });
+    }
+
+    // Scroll-snap detection
+    el.heroCarouselSlider.addEventListener('scroll', () => {
+      const slideWidth = el.heroCarouselSlider.clientWidth || window.innerWidth;
+      const currentIdx = Math.round(el.heroCarouselSlider.scrollLeft / slideWidth);
+      updateActiveDot(currentIdx);
+    }, { passive: true });
+
+    // Click dot to navigate
+    dots.forEach((dot, idx) => {
+      dot.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const slideWidth = el.heroCarouselSlider.clientWidth || window.innerWidth;
+        el.heroCarouselSlider.scrollTo({
+          left: idx * slideWidth,
+          behavior: 'smooth'
+        });
+        updateActiveDot(idx);
+        resetAutoTimer();
+      });
+    });
+
+    // View button on each slide
+    slides.forEach((slide) => {
+      const btn = slide.querySelector('.hero-view-btn');
+      if (btn) {
+        btn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          const query = btn.dataset.query || slide.dataset.query;
+          if (query) {
+            const songs = await searchSongs(query);
+            if (songs.length > 0) {
+              playSong(songs[0], songs);
+            }
+          }
+        });
+      }
+    });
+
+    function resetAutoTimer() {
+      clearInterval(heroAutoTimer);
+      heroAutoTimer = setInterval(() => {
+        if (state.currentScreen !== 'home') return;
+        const slideWidth = el.heroCarouselSlider.clientWidth || window.innerWidth;
+        const currentIdx = Math.round(el.heroCarouselSlider.scrollLeft / slideWidth);
+        const nextIdx = (currentIdx + 1) % slides.length;
+        el.heroCarouselSlider.scrollTo({
+          left: nextIdx * slideWidth,
+          behavior: 'smooth'
+        });
+        updateActiveDot(nextIdx);
+      }, 5500);
+    }
+
+    el.heroCarouselSlider.addEventListener('touchstart', () => clearInterval(heroAutoTimer), { passive: true });
+    el.heroCarouselSlider.addEventListener('touchend', () => resetAutoTimer(), { passive: true });
+
+    resetAutoTimer();
+  }
+
+  // ==========================================================================
+  // DYNAMIC INFINITE RECOMMENDATIONS STREAM
+  // ==========================================================================
+  const INFINITE_THEMES = [
+    { title: 'Top 50 India • Viral Chartbusters', query: 'Top 50 India' },
+    { title: 'Romantic Heartbeats • Dil Ke Paas', query: 'Bollywood Romantic Hits' },
+    { title: 'Punjabi Club & Party Bangers', query: 'Punjabi Party Songs' },
+    { title: 'Late Night Lo-Fi & Chill Sessions', query: 'Lo-Fi Hindi Beats' },
+    { title: '90s Golden Nostalgia (Kumar Sanu, Alka Yagnik)', query: '90s Bollywood Hits' },
+    { title: 'Arijit Singh Soul Hits', query: 'Arijit Singh Romantic Songs' },
+    { title: 'Gym & High-Octane Workout Energy', query: 'Workout Punjabi Hindi' },
+    { title: 'Bollywood Dance Floor Party Mix', query: 'Bollywood Dance Party' },
+    { title: 'Sufi & Ghazal Serenity (Nusrat & Rahat)', query: 'Sufi Rahat Fateh Ali Khan' },
+    { title: 'A.R. Rahman Magic Anthology', query: 'AR Rahman Masterpieces' },
+    { title: 'Acoustic Cafe & Unplugged Sessions', query: 'Bollywood Acoustic Unplugged' },
+    { title: 'Karan Aujla & Sidhu Moose Wala Anthems', query: 'Sidhu Moose Wala Karan Aujla' },
+    { title: 'Monsoon Melodies & Rainy Evening Vibes', query: 'Rain Romantic Bollywood' },
+    { title: 'Feel-Good Road Trip Classics', query: 'Road Trip Bollywood Hindi' },
+    { title: 'English Global Hot 100 Hits', query: 'English Pop Billboard Hits' },
+    { title: 'Soulful Sad & Heartbreak Hits', query: 'Sad Hindi Songs Heartbreak' },
+    { title: 'Retro 70s & 80s Kishore Kumar Magic', query: 'Kishore Kumar RD Burman' }
+  ];
+
+  let themeIndex = 0;
+  let isLoadingInfinite = false;
+
+  async function loadNextRecommendationSection() {
+    if (isLoadingInfinite || !el.infiniteContainer) return;
+    isLoadingInfinite = true;
+
+    if (el.infiniteSentinel) el.infiniteSentinel.style.display = 'flex';
+
+    const theme = INFINITE_THEMES[themeIndex % INFINITE_THEMES.length];
+    themeIndex++;
+
+    try {
+      const songs = await searchSongs(theme.query);
+      if (songs && songs.length > 0) {
+        const sec = document.createElement('section');
+        sec.className = 'home-section animate-fadeIn';
+        sec.innerHTML = `
+          <div class="home-section-header">
+            <h2 class="home-section-title">
+              ${theme.title} <span class="chevron">›</span>
+            </h2>
+          </div>
+          <div class="carousel-scroll-row"></div>
+        `;
+        const row = sec.querySelector('.carousel-scroll-row');
+        songs.slice(0, 10).forEach(s => {
+          row.appendChild(createMochyCard(s, songs));
+        });
+        el.infiniteContainer.appendChild(sec);
+      }
+    } catch (err) {
+      console.warn('Infinite scroll error:', err);
+    } finally {
+      isLoadingInfinite = false;
+    }
+  }
+
+  function setupInfiniteScroll() {
+    if (!el.infiniteSentinel) return;
+
+    if ('IntersectionObserver' in window) {
+      const observer = new IntersectionObserver((entries) => {
+        if (entries[0].isIntersecting && state.currentScreen === 'home') {
+          loadNextRecommendationSection();
+        }
+      }, { rootMargin: '300px' });
+      observer.observe(el.infiniteSentinel);
+    }
+
+    // Scroll listener fallback for mobile web
+    window.addEventListener('scroll', () => {
+      if (state.currentScreen !== 'home' || isLoadingInfinite) return;
+      const scrollY = window.scrollY || window.pageYOffset;
+      const totalHeight = document.documentElement.scrollHeight;
+      const viewportHeight = window.innerHeight;
+      if (scrollY + viewportHeight >= totalHeight - 400) {
+        loadNextRecommendationSection();
+      }
+    }, { passive: true });
   }
 
   // Render Library
