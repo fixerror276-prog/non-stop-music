@@ -471,7 +471,7 @@
 
     // Update Like status
     updateLikeStatus(song.id);
-    updateTasteBadges(song.title);
+    updateTasteBadges(song.title, song);
 
     // Update active row highlighting across search list
     updateSearchRowsPlayState();
@@ -727,76 +727,115 @@
     return result;
   }
 
-  // Suggested playlists for your taste
-  // Suggested playlists for your taste (Snow-Capped Style matching AuraMusic 1:1)
-  const SUGGESTED_PLAYLISTS = [
-    {
-      title: 'Talli Ho Gaya',
-      caption: 'Talli Ho Gaya',
-      lang: 'Punjabi',
-      songsCount: '25 songs',
-      query: 'Talli Ho Gaya Punjabi Party Songs',
-      thumbnail: 'https://c.saavncdn.com/992/Bad-Newz-Hindi-2024-20250730113701-500x500.jpg'
-    },
-    {
-      title: 'नाचा हो',
-      caption: 'Mood-O-Meter',
-      lang: 'Hindi',
-      songsCount: '25 songs',
-      query: 'Nacha Ho Party Dance Bhojpuri Hindi Hits',
-      thumbnail: 'https://c.saavncdn.com/092/ANIMAL-Hindi-2023-20260724191152-500x500.jpg'
-    },
-    {
-      title: 'Tu Mi Ani Chaha',
-      caption: 'Chaha Ani Chill',
-      lang: 'मराठी',
-      songsCount: '25 songs',
-      query: 'Tu Mi Ani Chaha Marathi Romantic Songs',
-      thumbnail: 'https://c.saavncdn.com/679/Rimjhim-Romance-Marathi-2026-20260630213635-500x500.jpg'
-    },
-    {
-      title: 'Tu Mi Ani Lunch',
-      caption: 'Tu Mi Ani Lunch',
-      lang: 'मराठी',
-      songsCount: '25 songs',
-      query: 'Tu Mi Ani Coffee Marathi Songs',
-      thumbnail: 'https://c.saavncdn.com/175/Romance-with-Prashant-Nakti-Marathi-2026-20260629134803-500x500.jpg'
-    },
-    {
-      title: 'Tum Se Hi Romantic Essentials',
-      caption: 'Soulful Love',
-      lang: 'Hindi',
-      songsCount: '30 songs',
-      query: 'Tum Se Hi Mohit Chauhan Pritam Romantic Hits',
-      thumbnail: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg'
-    },
-    {
-      title: 'Valentine Mashup 2026',
-      caption: 'Valentine Mashup',
-      lang: 'Hindi',
-      songsCount: '30 songs',
-      query: 'Valentine Mashup 2026 Dynameets Pritam',
-      thumbnail: 'https://c.saavncdn.com/030/Valentine-Mashup-2026-Hindi-2026-20260213171140-500x500.jpg'
-    },
-    {
-      title: 'Midnight Romance',
-      caption: 'Midnight Romance',
-      lang: 'Hindi',
-      songsCount: '35 songs',
-      query: 'Dil Hi Toh Hai Midnight Romance Bollywood',
-      thumbnail: 'https://c.saavncdn.com/346/Dilfek-Hindi-2026-20261005193449-500x500.jpg'
-    },
-    {
-      title: 'Late Night Lo-Fi Chill',
-      caption: 'Chill Lo-Fi',
-      lang: 'Hindi',
-      songsCount: '35 songs',
-      query: 'Lo-Fi Chill Hindi Slowed Reverb',
-      thumbnail: 'https://c.saavncdn.com/262/Kebe-Aasi-Tu-Lo-Fi--Oriya-2021-20211213104926-500x500.jpg'
-    }
-  ];
+  // ==========================================================================
+  // SUGGESTED PLAYLISTS FOR YOUR TASTE (Exact 1:1 Matching AuraMusic Taste System)
+  // ==========================================================================
+  const TASTE_PLAYLIST_COLLECTIONS = {
+    romantic: [
+      {
+        title: 'Tu Mi Ani Chaha',
+        caption: 'Chaha Ani Chill',
+        lang: 'मराठी',
+        songsCount: '25 songs',
+        query: 'Tu Chahiye Pritam Atif Aslam Romantic Songs',
+        thumbnail: 'https://c.saavncdn.com/128/Bajrangi-Bhaijaan-Hindi-2015-20260724191009-500x500.jpg'
+      },
+      {
+        title: 'Tu Mi Ani Lunch',
+        caption: 'Tu Mi Ani Lunch',
+        lang: 'मराठी',
+        songsCount: '25 songs',
+        query: 'Tum Se Hi Mohit Chauhan Pritam Romantic Hits',
+        thumbnail: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg'
+      },
+      {
+        title: 'Tu Chahiye & Love Anthems',
+        caption: 'Romantic Essentials',
+        lang: 'Hindi',
+        songsCount: '30 songs',
+        query: 'Tu Chahiye Atif Aslam Bajrangi Bhaijaan',
+        thumbnail: 'https://c.saavncdn.com/128/Bajrangi-Bhaijaan-Hindi-2015-20260724191009-500x500.jpg'
+      },
+      {
+        title: 'Arijit Singh Soul Duets',
+        caption: 'Soulful Love',
+        lang: 'Hindi',
+        songsCount: '35 songs',
+        query: 'Arijit Singh Romantic Hits',
+        thumbnail: 'https://c.saavncdn.com/047/Jawan-Hindi-2023-20230921190854-500x500.jpg'
+      },
+      {
+        title: 'Valentine Mashup 2026',
+        caption: 'Valentine Mashup',
+        lang: 'Hindi',
+        songsCount: '30 songs',
+        query: 'Valentine Mashup 2026 Dynameets Pritam',
+        thumbnail: 'https://c.saavncdn.com/030/Valentine-Mashup-2026-Hindi-2026-20260213171140-500x500.jpg'
+      },
+      {
+        title: 'Tum Ho & Rockstar Nostalgia',
+        caption: 'Midnight Soul',
+        lang: 'Hindi',
+        songsCount: '28 songs',
+        query: 'Rockstar Tum Ho Mohit Chauhan AR Rahman',
+        thumbnail: 'https://c.saavncdn.com/152/Rockstar-Hindi-2011-20221212022139-500x500.jpg'
+      },
+      {
+        title: 'Late Night Lo-Fi Chill',
+        caption: 'Chill Lo-Fi',
+        lang: 'Hindi',
+        songsCount: '35 songs',
+        query: 'Lo-Fi Chill Hindi Slowed Reverb',
+        thumbnail: 'https://c.saavncdn.com/262/Kebe-Aasi-Tu-Lo-Fi--Oriya-2021-20211213104926-500x500.jpg'
+      },
+      {
+        title: 'Shreya Ghoshal Melodies',
+        caption: 'Golden Duets',
+        lang: 'Hindi',
+        songsCount: '30 songs',
+        query: 'Shreya Ghoshal Romantic Hits',
+        thumbnail: 'https://c.saavncdn.com/565/Sita-Ramam-Hindi-Hindi-2022-20220902161244-500x500.jpg'
+      }
+    ],
+    party: [
+      {
+        title: 'Tauba Tauba Club Fire',
+        caption: 'India Trending',
+        lang: 'Hindi/Punjabi',
+        songsCount: '30 songs',
+        query: 'Tauba Tauba Bad Newz Karan Aujla Party Hits',
+        thumbnail: 'https://c.saavncdn.com/992/Bad-Newz-Hindi-2024-20250730113701-500x500.jpg'
+      },
+      {
+        title: 'Diljit Dosanjh Global Wave',
+        caption: 'Punjabi Hits',
+        lang: 'Punjabi',
+        songsCount: '25 songs',
+        query: 'Diljit Dosanjh Best Dance Party Hits',
+        thumbnail: 'https://c.saavncdn.com/707/Ghost-Punjabi-2023-20230928063004-500x500.jpg'
+      },
+      {
+        title: 'Animal & Kabir Singh Energy',
+        caption: 'High Octane',
+        lang: 'Hindi',
+        songsCount: '25 songs',
+        query: 'Animal Movie Songs Ranbir B Praak',
+        thumbnail: 'https://c.saavncdn.com/092/ANIMAL-Hindi-2023-20260724191152-500x500.jpg'
+      },
+      {
+        title: 'Bollywood Club Mania 2026',
+        caption: 'Weekend Party',
+        lang: 'Hindi',
+        songsCount: '35 songs',
+        query: 'Bollywood Club Party Hits 2026',
+        thumbnail: 'https://c.saavncdn.com/346/Dilfek-Hindi-2026-20261005193449-500x500.jpg'
+      }
+    ]
+  };
 
-  function updateTasteBadges(text) {
+  let activeTastePlaylists = [...TASTE_PLAYLIST_COLLECTIONS.romantic];
+
+  function updateTasteBadges(text, song = null) {
     if (!text) return;
     const clean = String(text).replace(/&quot;/g, '').replace(/\(.*\)/g, '').replace(/\[.*\]/g, '').trim();
     const label = clean.length > 16 ? clean.slice(0, 16) + '...' : clean;
@@ -804,6 +843,15 @@
     const homePill = document.getElementById('home-taste-pill');
     if (hubPill) hubPill.textContent = `✨ ${label}`;
     if (homePill) homePill.textContent = `✨ ${label}`;
+
+    // Adapt Suggested Playlists directly to user's playing taste
+    const songStr = ((text || '') + ' ' + (song?.artist || '')).toLowerCase();
+    if (songStr.match(/tauba|party|karan aujla|diljit|badshah|talli|dance|club|banger/)) {
+      activeTastePlaylists = [...TASTE_PLAYLIST_COLLECTIONS.party];
+    } else {
+      activeTastePlaylists = [...TASTE_PLAYLIST_COLLECTIONS.romantic];
+    }
+    loadSuggestedPlaylists();
   }
 
   function createTastePlaylistCard(pl) {
@@ -838,14 +886,14 @@
     // 1. Home screen scroller
     if (el.rowSuggestedPlaylists) {
       el.rowSuggestedPlaylists.innerHTML = '';
-      SUGGESTED_PLAYLISTS.forEach(pl => {
+      activeTastePlaylists.forEach(pl => {
         el.rowSuggestedPlaylists.appendChild(createTastePlaylistCard(pl));
       });
     }
     // 2. Search hub screen scroller
     if (el.hubSuggestedPlaylists) {
       el.hubSuggestedPlaylists.innerHTML = '';
-      SUGGESTED_PLAYLISTS.forEach(pl => {
+      activeTastePlaylists.forEach(pl => {
         el.hubSuggestedPlaylists.appendChild(createTastePlaylistCard(pl));
       });
     }

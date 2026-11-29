@@ -774,6 +774,15 @@ app.get('/api/search', async (req, res) => {
     }
   }
 
+  // If query is NOT asking for devotional/religious songs, filter out accidental devotional clutter
+  const isDevotionalQuery = q.toLowerCase().match(/hanuman|chalisa|bhajan|aarti|krishna|shiva|ram|bhakti|mantra/);
+  if (!isDevotionalQuery && results.length > 0) {
+    results = results.filter(s => {
+      const fullStr = ((s.title || s.name || '') + ' ' + (s.artist || '') + ' ' + (s.album || '')).toLowerCase();
+      return !fullStr.match(/chalisa|bhajan|aarti|amritwani|gayatri|stotram|katha|jaap|mantra|shlok|hanuman chalisa/);
+    });
+  }
+
   return res.json({ results, songs: results });
 });
 
@@ -959,6 +968,8 @@ app.get('/api/recommendations', async (req, res) => {
   }
 
   // Deduplicate by clean title to avoid repeating the exact same song
+  // and filter out unwanted devotional/religious songs when user is listening to regular music
+  const isDevotionalContext = (title + ' ' + artist).toLowerCase().match(/hanuman|chalisa|bhajan|aarti|krishna|shiva|ram|bhakti|mantra/);
   const seenTitleKeys = new Set();
   const cleanResults = [];
   for (const s of results) {
@@ -969,6 +980,15 @@ app.get('/api/recommendations', async (req, res) => {
       .replace(/[^a-z0-9]/g, '')
       .trim();
     if (!key || seenTitleKeys.has(key)) continue;
+
+    // Reject devotional songs if listening context is not devotional
+    if (!isDevotionalContext) {
+      const fullStr = ((s.title || '') + ' ' + (s.artist || '') + ' ' + (s.album || '')).toLowerCase();
+      if (fullStr.match(/chalisa|bhajan|aarti|amritwani|gayatri|stotram|katha|jaap|mantra|shlok|hanuman/)) {
+        continue;
+      }
+    }
+
     seenTitleKeys.add(key);
     cleanResults.push(s);
   }
