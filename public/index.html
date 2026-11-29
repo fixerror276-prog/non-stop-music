@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
-  <link rel="stylesheet" href="/css/mochy.css" />
+  <link rel="stylesheet" href="/css/mochy.css?v=20261129b" />
   <script>
     // Fast initial restoration of last played track to prevent UI flash
     try {
@@ -50,13 +50,8 @@
   <!-- App Main Viewport -->
   <div id="app-container">
 
-    <!-- Top Status Bar Area: AuraMusic / Non Stop Music & Profile Button -->
-    <header class="mochy-top-bar" style="position:relative;">
-      <!-- Winter Snow Cap on Top Header -->
-      <svg class="header-snow-cap" viewBox="0 0 180 34" fill="none" preserveAspectRatio="none">
-        <path d="M0 0 L180 0 L180 6 L172 6 C171 9 169 14 167 18 C166 20 163 20 162 18 C160 14 158 9 157 6 L144 6 C143 11 140 22 137 29 C136 32 132 32 131 29 C128 22 125 11 124 6 L108 6 C107 9 105 15 103 19 C102 21 99 21 98 19 C96 15 94 9 93 5 L72 5 C71 9 69 17 67 23 C66 25 63 25 62 23 C60 17 58 9 57 4 C45 4 25 2 0 0 Z" fill="rgba(255,255,255,0.25)"/>
-        <path d="M0 0 L180 0 L180 4 L172 4 C171 7 169 12 167 16 C166 18 163 18 162 16 C160 12 158 7 157 4 L144 4 C143 9 140 20 137 27 C136 30 132 30 131 27 C128 20 125 9 124 4 L108 4 C107 7 105 13 103 17 C102 19 99 19 98 17 C96 13 94 7 93 4 L72 4 C71 8 69 15 67 21 C66 23 63 23 62 21 C60 15 58 8 57 3 C45 3 25 2 0 0 Z" fill="#ffffff"/>
-      </svg>
+    <!-- Top Status Bar Area: AuraMusic / Non Stop Music & Profile Button (With Authentic Winter Frost) -->
+    <header class="mochy-top-bar winter-frost" style="position:relative;">
 
       <!-- Non Stop Music Mark & Brand Title (With Spider-Man Spotify Logo) -->
       <div style="display:flex; align-items:center; gap:10px; cursor:pointer;" id="top-mochy-logo" title="Non Stop Music">
@@ -257,13 +252,8 @@
          SCREEN 2: AURAMUSIC SEARCH (With Suggestions, Top Result, & Snow Categories)
          ========================================================================== -->
     <main id="screen-search" class="screen-container">
-      <!-- AuraMusic Unified Header Box (With Glacier Effect & Glass Border - Matching Screenshot 2) -->
-      <div class="aura-search-header-box">
-        <!-- Crisp Glacier Snow Cap on Top Right -->
-        <svg class="glacier-snow-cap" viewBox="0 0 180 34" fill="none" preserveAspectRatio="none">
-          <path d="M0 0 L180 0 L180 6 L172 6 C171 9 169 14 167 18 C166 20 163 20 162 18 C160 14 158 9 157 6 L144 6 C143 11 140 22 137 29 C136 32 132 32 131 29 C128 22 125 11 124 6 L108 6 C107 9 105 15 103 19 C102 21 99 21 98 19 C96 15 94 9 93 5 L72 5 C71 9 69 17 67 23 C66 25 63 25 62 23 C60 17 58 9 57 4 C45 4 25 2 0 0 Z" fill="rgba(255,255,255,0.25)"/>
-          <path d="M0 0 L180 0 L180 4 L172 4 C171 7 169 12 167 16 C166 18 163 18 162 16 C160 12 158 7 157 4 L144 4 C143 9 140 20 137 27 C136 30 132 30 131 27 C128 20 125 9 124 4 L108 4 C107 7 105 13 103 17 C102 19 99 19 98 17 C96 13 94 7 93 4 L72 4 C71 8 69 15 67 21 C66 23 63 23 62 21 C60 15 58 8 57 3 C45 3 25 2 0 0 Z" fill="#ffffff"/>
-        </svg>
+      <!-- AuraMusic Unified Header Box (With Authentic Winter Frost Corners - Matching Screenshot 2) -->
+      <div class="aura-search-header-box winter-frost">
 
         <!-- Top Header Row: Logo & Profile Avatar (Matching Screenshot 2 1:1) -->
         <div class="aura-search-top-row">
@@ -324,15 +314,10 @@
 
       <!-- Active Search Results Container -->
       <div id="search-results-container" style="display: none;">
-        <!-- Top Result Spotlight -->
+        <!-- Top Result Spotlight (Matching Screenshot 2 1:1 with Winter Frost) -->
         <div id="top-result-spotlight" style="display: none;">
           <h2 style="font-size: 1.25rem; font-weight: 700; color: #ffffff; margin-bottom: 12px;">Top result</h2>
-          <div class="aura-top-result-card" id="aura-top-card">
-            <!-- Snow Cap SVG -->
-            <svg class="snow-cap-drips" viewBox="0 0 160 24" fill="none" preserveAspectRatio="none">
-              <path d="M0 0 L160 0 L160 5 L148 5 C147 7 146 12 144 16 C143 18 140 18 139 16 C137 12 136 7 135 5 L124 6 C123 9 121 17 119 22 C118 24 115 24 114 22 C112 17 110 9 109 6 L96 5 C95 7 94 11 92 14 C91 15.5 89 15.5 88 14 C86 11 85 7 84 5 L68 6 C67 9 65 15 63 20 C62 22 59 22 58 20 C56 15 54 9 53 5 L38 5 C37 7 36 10 34 12 C33 13 31 13 30 12 C29 10 28 7 27 5 L16 6 C15 8 14 13 12 17 C11 18.5 9 18.5 8 17 C7 13 6 8 5 5 L0 5 Z" fill="rgba(255,255,255,0.25)"/>
-              <path d="M0 0 L160 0 L160 4 L148 4 C147 6 146 11 144 15 C143 17 140 17 139 15 C137 11 136 6 135 4 L124 5 C123 8 121 16 119 21 C118 23 115 23 114 21 C112 16 110 8 109 5 L96 4 C95 6 94 10 92 13 C91 14.5 89 14.5 88 13 C86 10 85 6 84 4 L68 5 C67 8 65 14 63 19 C62 21 59 21 58 19 C56 14 54 8 53 4 L38 4 C37 6 36 9 34 11 C33 12 31 12 30 11 C29 9 28 6 27 4 L16 5 C15 7 14 12 12 16 C11 17.5 9 17.5 8 16 C7 12 6 7 5 4 L0 4 Z" fill="#ffffff"/>
-            </svg>
+          <div class="aura-top-result-card winter-frost" id="aura-top-card">
             <img class="aura-top-result-thumb" id="top-card-thumb" src="" alt="Album Art" />
             <div class="aura-top-result-info">
               <div class="aura-top-result-title" id="top-card-title">Song Title</div>
@@ -344,16 +329,16 @@
           </div>
         </div>
 
-        <!-- Related Playlists & Albums Horizontal Scroller in Search (Right below Top Result) -->
+        <!-- Songs Section (Directly below Top Result, exactly matching Screenshot 2) -->
+        <div id="search-songs-section" style="margin-bottom: 24px;">
+          <h2 style="font-size: 1.25rem; font-weight: 700; color: #ffffff; margin-bottom: 10px;">Songs</h2>
+          <div id="search-list-container"></div>
+        </div>
+
+        <!-- Related Playlists & Albums Horizontal Scroller in Search (Underneath Songs) -->
         <div id="search-playlists-section" style="margin-bottom: 24px; display: none;">
           <h2 style="font-size: 1.2rem; font-weight: 700; color: #ffffff; margin-bottom: 12px;">Featured Playlists &amp; Albums <span class="chevron" style="color:#1ed760; font-size:1.1rem;">›</span></h2>
           <div class="carousel-scroll-row" id="row-search-playlists"></div>
-        </div>
-
-        <!-- Songs Section -->
-        <div id="search-songs-section">
-          <h2 style="font-size: 1.25rem; font-weight: 700; color: #ffffff; margin-bottom: 10px;">Songs</h2>
-          <div id="search-list-container"></div>
         </div>
       </div>
 
@@ -403,161 +388,97 @@
         <!-- 16 AuraMusic Category Cards with Snow Cap SVG & Angled 3D Artwork -->
         <div class="aura-categories-grid">
           <!-- 1. Bollywood -->
-          <div class="aura-cat-card browse-cat-card" data-q="Bollywood Hits" style="background: #dc2626;">
-            <svg class="snow-cap-drips" viewBox="0 0 160 24" fill="none" preserveAspectRatio="none">
-              <path d="M0 0 L160 0 L160 5 L148 5 C147 7 146 12 144 16 C143 18 140 18 139 16 C137 12 136 7 135 5 L124 6 C123 9 121 17 119 22 C118 24 115 24 114 22 C112 17 110 9 109 6 L96 5 C95 7 94 11 92 14 C91 15.5 89 15.5 88 14 C86 11 85 7 84 5 L68 6 C67 9 65 15 63 20 C62 22 59 22 58 20 C56 15 54 9 53 5 L38 5 C37 7 36 10 34 12 C33 13 31 13 30 12 C29 10 28 7 27 5 L16 6 C15 8 14 13 12 17 C11 18.5 9 18.5 8 17 C7 13 6 8 5 5 L0 5 Z" fill="rgba(255,255,255,0.25)"/>
-              <path d="M0 0 L160 0 L160 4 L148 4 C147 6 146 11 144 15 C143 17 140 17 139 15 C137 11 136 6 135 4 L124 5 C123 8 121 16 119 21 C118 23 115 23 114 21 C112 16 110 8 109 5 L96 4 C95 6 94 10 92 13 C91 14.5 89 14.5 88 13 C86 10 85 6 84 4 L68 5 C67 8 65 14 63 19 C62 21 59 21 58 19 C56 14 54 8 53 4 L38 4 C37 6 36 9 34 11 C33 12 31 12 30 11 C29 9 28 6 27 4 L16 5 C15 7 14 12 12 16 C11 17.5 9 17.5 8 16 C7 12 6 7 5 4 L0 4 Z" fill="#ffffff"/>
-            </svg>
+          <div class="aura-cat-card browse-cat-card winter-frost winter-frost-sm" data-q="Bollywood Hits" style="background: #dc2626;">
             <div class="aura-cat-title">Bollywood</div>
             <img class="aura-cat-art" src="https://c.saavncdn.com/346/Dilfek-Hindi-2026-20261005193449-500x500.jpg" alt="Bollywood" loading="lazy" />
           </div>
 
           <!-- 2. Punjabi -->
-          <div class="aura-cat-card browse-cat-card" data-q="Punjabi Hits" style="background: #16a34a;">
-            <svg class="snow-cap-drips" viewBox="0 0 160 24" fill="none" preserveAspectRatio="none">
-              <path d="M0 0 L160 0 L160 5 L148 5 C147 7 146 12 144 16 C143 18 140 18 139 16 C137 12 136 7 135 5 L124 6 C123 9 121 17 119 22 C118 24 115 24 114 22 C112 17 110 9 109 6 L96 5 C95 7 94 11 92 14 C91 15.5 89 15.5 88 14 C86 11 85 7 84 5 L68 6 C67 9 65 15 63 20 C62 22 59 22 58 20 C56 15 54 9 53 5 L38 5 C37 7 36 10 34 12 C33 13 31 13 30 12 C29 10 28 7 27 5 L16 6 C15 8 14 13 12 17 C11 18.5 9 18.5 8 17 C7 13 6 8 5 5 L0 5 Z" fill="rgba(255,255,255,0.25)"/>
-              <path d="M0 0 L160 0 L160 4 L148 4 C147 6 146 11 144 15 C143 17 140 17 139 15 C137 11 136 6 135 4 L124 5 C123 8 121 16 119 21 C118 23 115 23 114 21 C112 16 110 8 109 5 L96 4 C95 6 94 10 92 13 C91 14.5 89 14.5 88 13 C86 10 85 6 84 4 L68 5 C67 8 65 14 63 19 C62 21 59 21 58 19 C56 14 54 8 53 4 L38 4 C37 6 36 9 34 11 C33 12 31 12 30 11 C29 9 28 6 27 4 L16 5 C15 7 14 12 12 16 C11 17.5 9 17.5 8 16 C7 12 6 7 5 4 L0 4 Z" fill="#ffffff"/>
-            </svg>
+          <div class="aura-cat-card browse-cat-card winter-frost winter-frost-sm" data-q="Punjabi Hits" style="background: #16a34a;">
             <div class="aura-cat-title">Punjabi</div>
             <img class="aura-cat-art" src="https://c.saavncdn.com/137/Guzarish-Punjabi-2026-20260928151003-500x500.jpg" alt="Punjabi" loading="lazy" />
           </div>
 
           <!-- 3. Pop -->
-          <div class="aura-cat-card browse-cat-card" data-q="Pop Hits 2024" style="background: #2563eb;">
-            <svg class="snow-cap-drips" viewBox="0 0 160 24" fill="none" preserveAspectRatio="none">
-              <path d="M0 0 L160 0 L160 5 L148 5 C147 7 146 12 144 16 C143 18 140 18 139 16 C137 12 136 7 135 5 L124 6 C123 9 121 17 119 22 C118 24 115 24 114 22 C112 17 110 9 109 6 L96 5 C95 7 94 11 92 14 C91 15.5 89 15.5 88 14 C86 11 85 7 84 5 L68 6 C67 9 65 15 63 20 C62 22 59 22 58 20 C56 15 54 9 53 5 L38 5 C37 7 36 10 34 12 C33 13 31 13 30 12 C29 10 28 7 27 5 L16 6 C15 8 14 13 12 17 C11 18.5 9 18.5 8 17 C7 13 6 8 5 5 L0 5 Z" fill="rgba(255,255,255,0.25)"/>
-              <path d="M0 0 L160 0 L160 4 L148 4 C147 6 146 11 144 15 C143 17 140 17 139 15 C137 11 136 6 135 4 L124 5 C123 8 121 16 119 21 C118 23 115 23 114 21 C112 16 110 8 109 5 L96 4 C95 6 94 10 92 13 C91 14.5 89 14.5 88 13 C86 10 85 6 84 4 L68 5 C67 8 65 14 63 19 C62 21 59 21 58 19 C56 14 54 8 53 4 L38 4 C37 6 36 9 34 11 C33 12 31 12 30 11 C29 9 28 6 27 4 L16 5 C15 7 14 12 12 16 C11 17.5 9 17.5 8 16 C7 12 6 7 5 4 L0 4 Z" fill="#ffffff"/>
-            </svg>
+          <div class="aura-cat-card browse-cat-card winter-frost winter-frost-sm" data-q="Pop Hits 2024" style="background: #2563eb;">
             <div class="aura-cat-title">Pop</div>
             <img class="aura-cat-art" src="https://c.saavncdn.com/802/Popular-From-The-Idol-Vol-1-Music-from-the-HBO-Original-Series-English-2023-20230610103407-500x500.jpg" alt="Pop" loading="lazy" />
           </div>
 
           <!-- 4. Indie -->
-          <div class="aura-cat-card browse-cat-card" data-q="Indian Indie Songs" style="background: #7c3aed;">
-            <svg class="snow-cap-drips" viewBox="0 0 160 24" fill="none" preserveAspectRatio="none">
-              <path d="M0 0 L160 0 L160 5 L148 5 C147 7 146 12 144 16 C143 18 140 18 139 16 C137 12 136 7 135 5 L124 6 C123 9 121 17 119 22 C118 24 115 24 114 22 C112 17 110 9 109 6 L96 5 C95 7 94 11 92 14 C91 15.5 89 15.5 88 14 C86 11 85 7 84 5 L68 6 C67 9 65 15 63 20 C62 22 59 22 58 20 C56 15 54 9 53 5 L38 5 C37 7 36 10 34 12 C33 13 31 13 30 12 C29 10 28 7 27 5 L16 6 C15 8 14 13 12 17 C11 18.5 9 18.5 8 17 C7 13 6 8 5 5 L0 5 Z" fill="rgba(255,255,255,0.25)"/>
-              <path d="M0 0 L160 0 L160 4 L148 4 C147 6 146 11 144 15 C143 17 140 17 139 15 C137 11 136 6 135 4 L124 5 C123 8 121 16 119 21 C118 23 115 23 114 21 C112 16 110 8 109 5 L96 4 C95 6 94 10 92 13 C91 14.5 89 14.5 88 13 C86 10 85 6 84 4 L68 5 C67 8 65 14 63 19 C62 21 59 21 58 19 C56 14 54 8 53 4 L38 4 C37 6 36 9 34 11 C33 12 31 12 30 11 C29 9 28 6 27 4 L16 5 C15 7 14 12 12 16 C11 17.5 9 17.5 8 16 C7 12 6 7 5 4 L0 4 Z" fill="#ffffff"/>
-            </svg>
+          <div class="aura-cat-card browse-cat-card winter-frost winter-frost-sm" data-q="Indian Indie Songs" style="background: #7c3aed;">
             <div class="aura-cat-title">Indie</div>
             <img class="aura-cat-art" src="https://c.saavncdn.com/artists/Prateek_Kuhad_500x500.jpg" alt="Indie" loading="lazy" />
           </div>
 
           <!-- 5. Romance -->
-          <div class="aura-cat-card browse-cat-card" data-q="Romantic Songs" style="background: #9f1239;">
-            <svg class="snow-cap-drips" viewBox="0 0 160 24" fill="none" preserveAspectRatio="none">
-              <path d="M0 0 L160 0 L160 5 L148 5 C147 7 146 12 144 16 C143 18 140 18 139 16 C137 12 136 7 135 5 L124 6 C123 9 121 17 119 22 C118 24 115 24 114 22 C112 17 110 9 109 6 L96 5 C95 7 94 11 92 14 C91 15.5 89 15.5 88 14 C86 11 85 7 84 5 L68 6 C67 9 65 15 63 20 C62 22 59 22 58 20 C56 15 54 9 53 5 L38 5 C37 7 36 10 34 12 C33 13 31 13 30 12 C29 10 28 7 27 5 L16 6 C15 8 14 13 12 17 C11 18.5 9 18.5 8 17 C7 13 6 8 5 5 L0 5 Z" fill="rgba(255,255,255,0.25)"/>
-              <path d="M0 0 L160 0 L160 4 L148 4 C147 6 146 11 144 15 C143 17 140 17 139 15 C137 11 136 6 135 4 L124 5 C123 8 121 16 119 21 C118 23 115 23 114 21 C112 16 110 8 109 5 L96 4 C95 6 94 10 92 13 C91 14.5 89 14.5 88 13 C86 10 85 6 84 4 L68 5 C67 8 65 14 63 19 C62 21 59 21 58 19 C56 14 54 8 53 4 L38 4 C37 6 36 9 34 11 C33 12 31 12 30 11 C29 9 28 6 27 4 L16 5 C15 7 14 12 12 16 C11 17.5 9 17.5 8 16 C7 12 6 7 5 4 L0 4 Z" fill="#ffffff"/>
-            </svg>
+          <div class="aura-cat-card browse-cat-card winter-frost winter-frost-sm" data-q="Romantic Songs" style="background: #9f1239;">
             <div class="aura-cat-title">Romance</div>
             <img class="aura-cat-art" src="https://c.saavncdn.com/631/Romance-Assamese-2026-20261029132402-500x500.jpg" alt="Romance" loading="lazy" />
           </div>
 
           <!-- 6. Chill & Lo-Fi -->
-          <div class="aura-cat-card browse-cat-card" data-q="Lo-Fi Chill Hindi" style="background: #475569;">
-            <svg class="snow-cap-drips" viewBox="0 0 160 24" fill="none" preserveAspectRatio="none">
-              <path d="M0 0 L160 0 L160 5 L148 5 C147 7 146 12 144 16 C143 18 140 18 139 16 C137 12 136 7 135 5 L124 6 C123 9 121 17 119 22 C118 24 115 24 114 22 C112 17 110 9 109 6 L96 5 C95 7 94 11 92 14 C91 15.5 89 15.5 88 14 C86 11 85 7 84 5 L68 6 C67 9 65 15 63 20 C62 22 59 22 58 20 C56 15 54 9 53 5 L38 5 C37 7 36 10 34 12 C33 13 31 13 30 12 C29 10 28 7 27 5 L16 6 C15 8 14 13 12 17 C11 18.5 9 18.5 8 17 C7 13 6 8 5 5 L0 5 Z" fill="rgba(255,255,255,0.25)"/>
-              <path d="M0 0 L160 0 L160 4 L148 4 C147 6 146 11 144 15 C143 17 140 17 139 15 C137 11 136 6 135 4 L124 5 C123 8 121 16 119 21 C118 23 115 23 114 21 C112 16 110 8 109 5 L96 4 C95 6 94 10 92 13 C91 14.5 89 14.5 88 13 C86 10 85 6 84 4 L68 5 C67 8 65 14 63 19 C62 21 59 21 58 19 C56 14 54 8 53 4 L38 4 C37 6 36 9 34 11 C33 12 31 12 30 11 C29 9 28 6 27 4 L16 5 C15 7 14 12 12 16 C11 17.5 9 17.5 8 16 C7 12 6 7 5 4 L0 4 Z" fill="#ffffff"/>
-            </svg>
+          <div class="aura-cat-card browse-cat-card winter-frost winter-frost-sm" data-q="Lo-Fi Chill Hindi" style="background: #475569;">
             <div class="aura-cat-title">Chill &amp; Lo-Fi</div>
             <img class="aura-cat-art" src="https://c.saavncdn.com/262/Kebe-Aasi-Tu-Lo-Fi--Oriya-2021-20211213104926-500x500.jpg" alt="Lo-Fi" loading="lazy" />
           </div>
 
           <!-- 7. Workout & Gym -->
-          <div class="aura-cat-card browse-cat-card" data-q="Workout Hindi" style="background: #991b1b;">
-            <svg class="snow-cap-drips" viewBox="0 0 160 24" fill="none" preserveAspectRatio="none">
-              <path d="M0 0 L160 0 L160 5 L148 5 C147 7 146 12 144 16 C143 18 140 18 139 16 C137 12 136 7 135 5 L124 6 C123 9 121 17 119 22 C118 24 115 24 114 22 C112 17 110 9 109 6 L96 5 C95 7 94 11 92 14 C91 15.5 89 15.5 88 14 C86 11 85 7 84 5 L68 6 C67 9 65 15 63 20 C62 22 59 22 58 20 C56 15 54 9 53 5 L38 5 C37 7 36 10 34 12 C33 13 31 13 30 12 C29 10 28 7 27 5 L16 6 C15 8 14 13 12 17 C11 18.5 9 18.5 8 17 C7 13 6 8 5 5 L0 5 Z" fill="rgba(255,255,255,0.25)"/>
-              <path d="M0 0 L160 0 L160 4 L148 4 C147 6 146 11 144 15 C143 17 140 17 139 15 C137 11 136 6 135 4 L124 5 C123 8 121 16 119 21 C118 23 115 23 114 21 C112 16 110 8 109 5 L96 4 C95 6 94 10 92 13 C91 14.5 89 14.5 88 13 C86 10 85 6 84 4 L68 5 C67 8 65 14 63 19 C62 21 59 21 58 19 C56 14 54 8 53 4 L38 4 C37 6 36 9 34 11 C33 12 31 12 30 11 C29 9 28 6 27 4 L16 5 C15 7 14 12 12 16 C11 17.5 9 17.5 8 16 C7 12 6 7 5 4 L0 4 Z" fill="#ffffff"/>
-            </svg>
+          <div class="aura-cat-card browse-cat-card winter-frost winter-frost-sm" data-q="Workout Hindi" style="background: #991b1b;">
             <div class="aura-cat-title">Workout &amp; Gym</div>
             <img class="aura-cat-art" src="https://c.saavncdn.com/196/Tiger-Punjabi-2016-500x500.jpg" alt="Workout" loading="lazy" />
           </div>
 
           <!-- 8. Party Bangers -->
-          <div class="aura-cat-card browse-cat-card" data-q="Party Songs Hindi" style="background: #ea580c;">
-            <svg class="snow-cap-drips" viewBox="0 0 160 24" fill="none" preserveAspectRatio="none">
-              <path d="M0 0 L160 0 L160 5 L148 5 C147 7 146 12 144 16 C143 18 140 18 139 16 C137 12 136 7 135 5 L124 6 C123 9 121 17 119 22 C118 24 115 24 114 22 C112 17 110 9 109 6 L96 5 C95 7 94 11 92 14 C91 15.5 89 15.5 88 14 C86 11 85 7 84 5 L68 6 C67 9 65 15 63 20 C62 22 59 22 58 20 C56 15 54 9 53 5 L38 5 C37 7 36 10 34 12 C33 13 31 13 30 12 C29 10 28 7 27 5 L16 6 C15 8 14 13 12 17 C11 18.5 9 18.5 8 17 C7 13 6 8 5 5 L0 5 Z" fill="rgba(255,255,255,0.25)"/>
-              <path d="M0 0 L160 0 L160 4 L148 4 C147 6 146 11 144 15 C143 17 140 17 139 15 C137 11 136 6 135 4 L124 5 C123 8 121 16 119 21 C118 23 115 23 114 21 C112 16 110 8 109 5 L96 4 C95 6 94 10 92 13 C91 14.5 89 14.5 88 13 C86 10 85 6 84 4 L68 5 C67 8 65 14 63 19 C62 21 59 21 58 19 C56 14 54 8 53 4 L38 4 C37 6 36 9 34 11 C33 12 31 12 30 11 C29 9 28 6 27 4 L16 5 C15 7 14 12 12 16 C11 17.5 9 17.5 8 16 C7 12 6 7 5 4 L0 4 Z" fill="#ffffff"/>
-            </svg>
+          <div class="aura-cat-card browse-cat-card winter-frost winter-frost-sm" data-q="Party Songs Hindi" style="background: #ea580c;">
             <div class="aura-cat-title">Party Bangers</div>
             <img class="aura-cat-art" src="https://c.saavncdn.com/030/Valentine-Mashup-2026-Hindi-2026-20260213171140-500x500.jpg" alt="Party" loading="lazy" />
           </div>
 
           <!-- 9. Rock -->
-          <div class="aura-cat-card browse-cat-card" data-q="Indian Rock Songs" style="background: #334155;">
-            <svg class="snow-cap-drips" viewBox="0 0 160 24" fill="none" preserveAspectRatio="none">
-              <path d="M0 0 L160 0 L160 5 L148 5 C147 7 146 12 144 16 C143 18 140 18 139 16 C137 12 136 7 135 5 L124 6 C123 9 121 17 119 22 C118 24 115 24 114 22 C112 17 110 9 109 6 L96 5 C95 7 94 11 92 14 C91 15.5 89 15.5 88 14 C86 11 85 7 84 5 L68 6 C67 9 65 15 63 20 C62 22 59 22 58 20 C56 15 54 9 53 5 L38 5 C37 7 36 10 34 12 C33 13 31 13 30 12 C29 10 28 7 27 5 L16 6 C15 8 14 13 12 17 C11 18.5 9 18.5 8 17 C7 13 6 8 5 5 L0 5 Z" fill="rgba(255,255,255,0.25)"/>
-              <path d="M0 0 L160 0 L160 4 L148 4 C147 6 146 11 144 15 C143 17 140 17 139 15 C137 11 136 6 135 4 L124 5 C123 8 121 16 119 21 C118 23 115 23 114 21 C112 16 110 8 109 5 L96 4 C95 6 94 10 92 13 C91 14.5 89 14.5 88 13 C86 10 85 6 84 4 L68 5 C67 8 65 14 63 19 C62 21 59 21 58 19 C56 14 54 8 53 4 L38 4 C37 6 36 9 34 11 C33 12 31 12 30 11 C29 9 28 6 27 4 L16 5 C15 7 14 12 12 16 C11 17.5 9 17.5 8 16 C7 12 6 7 5 4 L0 4 Z" fill="#ffffff"/>
-            </svg>
+          <div class="aura-cat-card browse-cat-card winter-frost winter-frost-sm" data-q="Indian Rock Songs" style="background: #334155;">
             <div class="aura-cat-title">Rock</div>
             <img class="aura-cat-art" src="https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg" alt="Rock" loading="lazy" />
           </div>
 
           <!-- 10. Devotional -->
-          <div class="aura-cat-card browse-cat-card" data-q="Bhakti Devotional Hindi" style="background: #d97706;">
-            <svg class="snow-cap-drips" viewBox="0 0 160 24" fill="none" preserveAspectRatio="none">
-              <path d="M0 0 L160 0 L160 5 L148 5 C147 7 146 12 144 16 C143 18 140 18 139 16 C137 12 136 7 135 5 L124 6 C123 9 121 17 119 22 C118 24 115 24 114 22 C112 17 110 9 109 6 L96 5 C95 7 94 11 92 14 C91 15.5 89 15.5 88 14 C86 11 85 7 84 5 L68 6 C67 9 65 15 63 20 C62 22 59 22 58 20 C56 15 54 9 53 5 L38 5 C37 7 36 10 34 12 C33 13 31 13 30 12 C29 10 28 7 27 5 L16 6 C15 8 14 13 12 17 C11 18.5 9 18.5 8 17 C7 13 6 8 5 5 L0 5 Z" fill="rgba(255,255,255,0.25)"/>
-              <path d="M0 0 L160 0 L160 4 L148 4 C147 6 146 11 144 15 C143 17 140 17 139 15 C137 11 136 6 135 4 L124 5 C123 8 121 16 119 21 C118 23 115 23 114 21 C112 16 110 8 109 5 L96 4 C95 6 94 10 92 13 C91 14.5 89 14.5 88 13 C86 10 85 6 84 4 L68 5 C67 8 65 14 63 19 C62 21 59 21 58 19 C56 14 54 8 53 4 L38 4 C37 6 36 9 34 11 C33 12 31 12 30 11 C29 9 28 6 27 4 L16 5 C15 7 14 12 12 16 C11 17.5 9 17.5 8 16 C7 12 6 7 5 4 L0 4 Z" fill="#ffffff"/>
-            </svg>
+          <div class="aura-cat-card browse-cat-card winter-frost winter-frost-sm" data-q="Bhakti Devotional Hindi" style="background: #d97706;">
             <div class="aura-cat-title">Devotional</div>
             <img class="aura-cat-art" src="https://c.saavncdn.com/artists/Jubin_Nautiyal_500x500.jpg" alt="Devotional" loading="lazy" />
           </div>
 
           <!-- 11. Hip-Hop & Rap -->
-          <div class="aura-cat-card browse-cat-card" data-q="Desi Hip Hop" style="background: #b45309;">
-            <svg class="snow-cap-drips" viewBox="0 0 160 24" fill="none" preserveAspectRatio="none">
-              <path d="M0 0 L160 0 L160 5 L148 5 C147 7 146 12 144 16 C143 18 140 18 139 16 C137 12 136 7 135 5 L124 6 C123 9 121 17 119 22 C118 24 115 24 114 22 C112 17 110 9 109 6 L96 5 C95 7 94 11 92 14 C91 15.5 89 15.5 88 14 C86 11 85 7 84 5 L68 6 C67 9 65 15 63 20 C62 22 59 22 58 20 C56 15 54 9 53 5 L38 5 C37 7 36 10 34 12 C33 13 31 13 30 12 C29 10 28 7 27 5 L16 6 C15 8 14 13 12 17 C11 18.5 9 18.5 8 17 C7 13 6 8 5 5 L0 5 Z" fill="rgba(255,255,255,0.25)"/>
-              <path d="M0 0 L160 0 L160 4 L148 4 C147 6 146 11 144 15 C143 17 140 17 139 15 C137 11 136 6 135 4 L124 5 C123 8 121 16 119 21 C118 23 115 23 114 21 C112 16 110 8 109 5 L96 4 C95 6 94 10 92 13 C91 14.5 89 14.5 88 13 C86 10 85 6 84 4 L68 5 C67 8 65 14 63 19 C62 21 59 21 58 19 C56 14 54 8 53 4 L38 4 C37 6 36 9 34 11 C33 12 31 12 30 11 C29 9 28 6 27 4 L16 5 C15 7 14 12 12 16 C11 17.5 9 17.5 8 16 C7 12 6 7 5 4 L0 4 Z" fill="#ffffff"/>
-            </svg>
+          <div class="aura-cat-card browse-cat-card winter-frost winter-frost-sm" data-q="Desi Hip Hop" style="background: #b45309;">
             <div class="aura-cat-title">Hip-Hop &amp; Rap</div>
             <img class="aura-cat-art" src="https://c.saavncdn.com/artists/Divine_500x500.jpg" alt="Hip Hop" loading="lazy" />
           </div>
 
           <!-- 12. 90s Retro -->
-          <div class="aura-cat-card browse-cat-card" data-q="90s Bollywood Hits" style="background: #854d0e;">
-            <svg class="snow-cap-drips" viewBox="0 0 160 24" fill="none" preserveAspectRatio="none">
-              <path d="M0 0 L160 0 L160 5 L148 5 C147 7 146 12 144 16 C143 18 140 18 139 16 C137 12 136 7 135 5 L124 6 C123 9 121 17 119 22 C118 24 115 24 114 22 C112 17 110 9 109 6 L96 5 C95 7 94 11 92 14 C91 15.5 89 15.5 88 14 C86 11 85 7 84 5 L68 6 C67 9 65 15 63 20 C62 22 59 22 58 20 C56 15 54 9 53 5 L38 5 C37 7 36 10 34 12 C33 13 31 13 30 12 C29 10 28 7 27 5 L16 6 C15 8 14 13 12 17 C11 18.5 9 18.5 8 17 C7 13 6 8 5 5 L0 5 Z" fill="rgba(255,255,255,0.25)"/>
-              <path d="M0 0 L160 0 L160 4 L148 4 C147 6 146 11 144 15 C143 17 140 17 139 15 C137 11 136 6 135 4 L124 5 C123 8 121 16 119 21 C118 23 115 23 114 21 C112 16 110 8 109 5 L96 4 C95 6 94 10 92 13 C91 14.5 89 14.5 88 13 C86 10 85 6 84 4 L68 5 C67 8 65 14 63 19 C62 21 59 21 58 19 C56 14 54 8 53 4 L38 4 C37 6 36 9 34 11 C33 12 31 12 30 11 C29 9 28 6 27 4 L16 5 C15 7 14 12 12 16 C11 17.5 9 17.5 8 16 C7 12 6 7 5 4 L0 4 Z" fill="#ffffff"/>
-            </svg>
+          <div class="aura-cat-card browse-cat-card winter-frost winter-frost-sm" data-q="90s Bollywood Hits" style="background: #854d0e;">
             <div class="aura-cat-title">90s Retro</div>
             <img class="aura-cat-art" src="https://c.saavncdn.com/artists/Kumar_Sanu_500x500.jpg" alt="90s Retro" loading="lazy" />
           </div>
 
           <!-- 13. Ghazals -->
-          <div class="aura-cat-card browse-cat-card" data-q="Best Ghazals Jagjit Singh" style="background: #4338ca;">
-            <svg class="snow-cap-drips" viewBox="0 0 160 24" fill="none" preserveAspectRatio="none">
-              <path d="M0 0 L160 0 L160 5 L148 5 C147 7 146 12 144 16 C143 18 140 18 139 16 C137 12 136 7 135 5 L124 6 C123 9 121 17 119 22 C118 24 115 24 114 22 C112 17 110 9 109 6 L96 5 C95 7 94 11 92 14 C91 15.5 89 15.5 88 14 C86 11 85 7 84 5 L68 6 C67 9 65 15 63 20 C62 22 59 22 58 20 C56 15 54 9 53 5 L38 5 C37 7 36 10 34 12 C33 13 31 13 30 12 C29 10 28 7 27 5 L16 6 C15 8 14 13 12 17 C11 18.5 9 18.5 8 17 C7 13 6 8 5 5 L0 5 Z" fill="rgba(255,255,255,0.25)"/>
-              <path d="M0 0 L160 0 L160 4 L148 4 C147 6 146 11 144 15 C143 17 140 17 139 15 C137 11 136 6 135 4 L124 5 C123 8 121 16 119 21 C118 23 115 23 114 21 C112 16 110 8 109 5 L96 4 C95 6 94 10 92 13 C91 14.5 89 14.5 88 13 C86 10 85 6 84 4 L68 5 C67 8 65 14 63 19 C62 21 59 21 58 19 C56 14 54 8 53 4 L38 4 C37 6 36 9 34 11 C33 12 31 12 30 11 C29 9 28 6 27 4 L16 5 C15 7 14 12 12 16 C11 17.5 9 17.5 8 16 C7 12 6 7 5 4 L0 4 Z" fill="#ffffff"/>
-            </svg>
+          <div class="aura-cat-card browse-cat-card winter-frost winter-frost-sm" data-q="Best Ghazals Jagjit Singh" style="background: #4338ca;">
             <div class="aura-cat-title">Ghazals</div>
             <img class="aura-cat-art" src="https://c.saavncdn.com/artists/Jagjit_Singh_500x500.jpg" alt="Ghazals" loading="lazy" />
           </div>
 
           <!-- 14. Retro Hits -->
-          <div class="aura-cat-card browse-cat-card" data-q="Kishore Kumar Retro" style="background: #a16207;">
-            <svg class="snow-cap-drips" viewBox="0 0 160 24" fill="none" preserveAspectRatio="none">
-              <path d="M0 0 L160 0 L160 5 L148 5 C147 7 146 12 144 16 C143 18 140 18 139 16 C137 12 136 7 135 5 L124 6 C123 9 121 17 119 22 C118 24 115 24 114 22 C112 17 110 9 109 6 L96 5 C95 7 94 11 92 14 C91 15.5 89 15.5 88 14 C86 11 85 7 84 5 L68 6 C67 9 65 15 63 20 C62 22 59 22 58 20 C56 15 54 9 53 5 L38 5 C37 7 36 10 34 12 C33 13 31 13 30 12 C29 10 28 7 27 5 L16 6 C15 8 14 13 12 17 C11 18.5 9 18.5 8 17 C7 13 6 8 5 5 L0 5 Z" fill="rgba(255,255,255,0.25)"/>
-              <path d="M0 0 L160 0 L160 4 L148 4 C147 6 146 11 144 15 C143 17 140 17 139 15 C137 11 136 6 135 4 L124 5 C123 8 121 16 119 21 C118 23 115 23 114 21 C112 16 110 8 109 5 L96 4 C95 6 94 10 92 13 C91 14.5 89 14.5 88 13 C86 10 85 6 84 4 L68 5 C67 8 65 14 63 19 C62 21 59 21 58 19 C56 14 54 8 53 4 L38 4 C37 6 36 9 34 11 C33 12 31 12 30 11 C29 9 28 6 27 4 L16 5 C15 7 14 12 12 16 C11 17.5 9 17.5 8 16 C7 12 6 7 5 4 L0 4 Z" fill="#ffffff"/>
-            </svg>
+          <div class="aura-cat-card browse-cat-card winter-frost winter-frost-sm" data-q="Kishore Kumar Retro" style="background: #a16207;">
             <div class="aura-cat-title">Retro Hits</div>
             <img class="aura-cat-art" src="https://c.saavncdn.com/artists/Kishore_Kumar_500x500.jpg" alt="Retro Hits" loading="lazy" />
           </div>
 
           <!-- 15. Dance & Electronic -->
-          <div class="aura-cat-card browse-cat-card" data-q="EDM Dance Hindi" style="background: #0891b2;">
-            <svg class="snow-cap-drips" viewBox="0 0 160 24" fill="none" preserveAspectRatio="none">
-              <path d="M0 0 L160 0 L160 5 L148 5 C147 7 146 12 144 16 C143 18 140 18 139 16 C137 12 136 7 135 5 L124 6 C123 9 121 17 119 22 C118 24 115 24 114 22 C112 17 110 9 109 6 L96 5 C95 7 94 11 92 14 C91 15.5 89 15.5 88 14 C86 11 85 7 84 5 L68 6 C67 9 65 15 63 20 C62 22 59 22 58 20 C56 15 54 9 53 5 L38 5 C37 7 36 10 34 12 C33 13 31 13 30 12 C29 10 28 7 27 5 L16 6 C15 8 14 13 12 17 C11 18.5 9 18.5 8 17 C7 13 6 8 5 5 L0 5 Z" fill="rgba(255,255,255,0.25)"/>
-              <path d="M0 0 L160 0 L160 4 L148 4 C147 6 146 11 144 15 C143 17 140 17 139 15 C137 11 136 6 135 4 L124 5 C123 8 121 16 119 21 C118 23 115 23 114 21 C112 16 110 8 109 5 L96 4 C95 6 94 10 92 13 C91 14.5 89 14.5 88 13 C86 10 85 6 84 4 L68 5 C67 8 65 14 63 19 C62 21 59 21 58 19 C56 14 54 8 53 4 L38 4 C37 6 36 9 34 11 C33 12 31 12 30 11 C29 9 28 6 27 4 L16 5 C15 7 14 12 12 16 C11 17.5 9 17.5 8 16 C7 12 6 7 5 4 L0 4 Z" fill="#ffffff"/>
-            </svg>
+          <div class="aura-cat-card browse-cat-card winter-frost winter-frost-sm" data-q="EDM Dance Hindi" style="background: #0891b2;">
             <div class="aura-cat-title">Dance &amp; EDM</div>
             <img class="aura-cat-art" src="https://c.saavncdn.com/artists/Nucleya_500x500.jpg" alt="Dance & EDM" loading="lazy" />
           </div>
 
           <!-- 16. Classical -->
-          <div class="aura-cat-card browse-cat-card" data-q="Indian Classical Music" style="background: #881337;">
-            <svg class="snow-cap-drips" viewBox="0 0 160 24" fill="none" preserveAspectRatio="none">
-              <path d="M0 0 L160 0 L160 5 L148 5 C147 7 146 12 144 16 C143 18 140 18 139 16 C137 12 136 7 135 5 L124 6 C123 9 121 17 119 22 C118 24 115 24 114 22 C112 17 110 9 109 6 L96 5 C95 7 94 11 92 14 C91 15.5 89 15.5 88 14 C86 11 85 7 84 5 L68 6 C67 9 65 15 63 20 C62 22 59 22 58 20 C56 15 54 9 53 5 L38 5 C37 7 36 10 34 12 C33 13 31 13 30 12 C29 10 28 7 27 5 L16 6 C15 8 14 13 12 17 C11 18.5 9 18.5 8 17 C7 13 6 8 5 5 L0 5 Z" fill="rgba(255,255,255,0.25)"/>
-              <path d="M0 0 L160 0 L160 4 L148 4 C147 6 146 11 144 15 C143 17 140 17 139 15 C137 11 136 6 135 4 L124 5 C123 8 121 16 119 21 C118 23 115 23 114 21 C112 16 110 8 109 5 L96 4 C95 6 94 10 92 13 C91 14.5 89 14.5 88 13 C86 10 85 6 84 4 L68 5 C67 8 65 14 63 19 C62 21 59 21 58 19 C56 14 54 8 53 4 L38 4 C37 6 36 9 34 11 C33 12 31 12 30 11 C29 9 28 6 27 4 L16 5 C15 7 14 12 12 16 C11 17.5 9 17.5 8 16 C7 12 6 7 5 4 L0 4 Z" fill="#ffffff"/>
-            </svg>
+          <div class="aura-cat-card browse-cat-card winter-frost winter-frost-sm" data-q="Indian Classical Music" style="background: #881337;">
             <div class="aura-cat-title">Classical</div>
             <img class="aura-cat-art" src="https://c.saavncdn.com/artists/Pandit_Jasraj_500x500.jpg" alt="Classical" loading="lazy" />
           </div>
@@ -582,12 +503,7 @@
   <!-- ==========================================================================
        FLOATING MINI-PLAYER (Pinned directly to viewport with Snow Cap & Album Art)
        ========================================================================== -->
-  <div class="floating-mini-player" id="mini-player-bar" style="display: flex;">
-    <!-- Top Snow Cap SVG dripping organically over right half of mini-player bar -->
-    <svg class="mini-snow-cap" viewBox="0 0 380 26" fill="none" preserveAspectRatio="none">
-      <path d="M140 0 L380 0 L380 5 L368 5 C367 8 365 14 363 19 C362 21 359 21 358 19 C356 14 354 8 353 5 L338 6 C337 10 335 18 333 24 C332 26 329 26 328 24 C326 18 324 10 323 6 L302 5 C301 8 300 12 298 16 C297 17.5 294 17.5 293 16 C291 12 290 8 289 5 L268 6 C267 10 265 17 263 23 C262 25 259 25 258 23 C256 17 254 10 253 5 L232 5 C231 7 230 11 228 15 C227 16.5 225 16.5 224 15 C222 11 221 7 220 5 L198 5 C197 9 195 15 193 20 C192 22 189 22 188 20 C186 15 184 9 183 5 C170 5 155 2 140 0 Z" fill="rgba(255,255,255,0.25)"/>
-      <path d="M140 0 L380 0 L380 4 L368 4 C367 7 365 13 363 18 C362 20 359 20 358 18 C356 13 354 7 353 4 L338 5 C337 9 335 17 333 23 C332 25 329 25 328 23 C326 17 324 9 323 5 L302 4 C301 7 300 11 298 15 C297 16.5 294 16.5 293 15 C291 11 290 7 289 4 L268 5 C267 9 265 16 263 22 C262 24 259 24 258 22 C256 16 254 9 253 4 L232 4 C231 6 230 10 228 14 C227 15.5 225 15.5 224 14 C222 10 221 6 220 4 L198 4 C197 8 195 14 193 19 C192 21 189 21 188 19 C186 14 184 8 183 4 C170 4 155 1 140 0 Z" fill="#ffffff"/>
-    </svg>
+  <div class="floating-mini-player winter-frost" id="mini-player-bar" style="display: flex;">
 
     <!-- Album Art Cover Thumbnail (Visible & Rounded) -->
     <div class="mini-cover-wrap" id="mini-cover-click" style="cursor: pointer; flex-shrink: 0; margin-right: 12px;">
@@ -738,11 +654,11 @@
     </div>
   </div>
 
-  <script src="/js/mochy-audio.js"></script>
-  <script src="/js/mochy-lyrics.js"></script>
-  <script src="/js/aura-snow.js"></script>
-  <script src="/js/mochy-app.js"></script>
-  <script src="/otp-auth.js"></script>
-  <script src="/js/aura-pwa.js"></script>
+  <script src="/js/mochy-audio.js?v=20261129b"></script>
+  <script src="/js/mochy-lyrics.js?v=20261129b"></script>
+  <script src="/js/aura-snow.js?v=20261129b"></script>
+  <script src="/js/mochy-app.js?v=20261129b"></script>
+  <script src="/otp-auth.js?v=20261129b"></script>
+  <script src="/js/aura-pwa.js?v=20261129b"></script>
 </body>
 </html>

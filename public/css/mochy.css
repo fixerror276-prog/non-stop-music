@@ -439,16 +439,11 @@ button, a, input, [role="button"],
   -webkit-backdrop-filter: blur(28px) !important;
 }
 
-.mini-snow-cap {
-  position: absolute;
-  top: -6px;
-  left: 0;
-  right: 0;
-  width: 100%;
-  height: 20px;
-  z-index: 5;
-  pointer-events: none;
-  filter: drop-shadow(0 3px 6px rgba(255, 255, 255, 0.4)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.4));
+.mini-snow-cap,
+.glacier-snow-cap,
+.header-snow-cap,
+.snow-cap-drips {
+  display: none !important;
 }
 
 .mini-thumb {
@@ -1088,27 +1083,53 @@ body.player-open .stadium-bottom-bar {
   z-index: 99;
 }
 
-.snow-cap-drips {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 18px;
-  pointer-events: none;
-  z-index: 10;
-  display: block;
-  filter: drop-shadow(0 2px 4px rgba(255, 255, 255, 0.45)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+/* ==========================================================================
+   AuraMusic Authentic Winter Frost / Glacier Corners (Exact 1:1 from AuraMusic)
+   ========================================================================== */
+.winter-frost, .spotify-card {
+  position: relative;
+  border: 1px solid #cdeeff38 !important;
+  box-shadow: inset 0 1px #ffffff40, 0 8px 28px #000c1859 !important;
 }
 
-.header-snow-cap {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 180px;
-  height: 32px;
+.winter-frost:before, .spotify-card:before {
+  content: "";
   pointer-events: none;
-  z-index: 15;
-  filter: drop-shadow(0 3px 6px rgba(255, 255, 255, 0.4)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+  z-index: 20;
+  border-top-left-radius: inherit;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 88 30'%3E%3Cpath fill='rgba(0,18,36,0.35)' d='M0,2 L86,2 C76,5 69,9 60,8 C53,7 48,12 41,11 C36,10 34,19 31,19 C28,19 27,12 22,13 C17,14 15,25 11.5,25 C8.5,25 8,16 4,18 C2,19 0,22 0,24 Z'/%3E%3Cpath fill='%23cfeaff' d='M0,0 L86,0 C76,3 69,7 60,6 C53,5 48,10 41,9 C36,8 34,17 31,17 C28,17 27,10 22,11 C17,12 15,23 11.5,23 C8.5,23 8,14 4,16 C2,17 0,20 0,22 Z'/%3E%3Cpath fill='%23ffffff' d='M0,0 L84,0 C73,2.5 67,5.2 58,4.6 C50,4 45,7.8 38,7 C33,6.4 32,14 29.5,14 C27,14 26,8.2 21,9 C16,9.8 14,19.5 11,19.5 C8,19.5 7.5,12 3.5,13.5 C1.5,14.2 0,16.5 0,18 Z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  width: 82px;
+  height: 26px;
+  position: absolute;
+  top: -1px;
+  left: -1px;
+}
+
+.winter-frost:after, .spotify-card:after {
+  content: "";
+  pointer-events: none;
+  z-index: 20;
+  border-top-right-radius: inherit;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 82 28'%3E%3Cpath fill='rgba(0,18,36,0.35)' d='M2,2 L82,2 L82,23 C79,21 77,17 74,17 C70,17 69,24 65.5,24 C62,24 61,13 55,12 C49,11 46,16 41,14 C37,12 34,8 25,8 C16,8 10,4.5 2,2 Z'/%3E%3Cpath fill='%23cfeaff' d='M2,0 L82,0 L82,21 C79,19 77,15 74,15 C70,15 69,22 65.5,22 C62,22 61,11 55,10 C49,9 46,14 41,12 C37,10 34,6 25,6 C16,6 10,2.5 2,0 Z'/%3E%3Cpath fill='%23ffffff' d='M4,0 L82,0 L82,17.5 C79,15.5 77,12.5 74,12.5 C70.5,12.5 69.5,19 66,19 C62.5,19 61,9.2 55,8.4 C49,7.6 46,11.8 41,10 C37,8.4 33,4.5 24,4.5 C16,4.5 10,2 4,0 Z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  width: 76px;
+  height: 24px;
+  position: absolute;
+  top: -1px;
+  right: -1px;
+}
+
+.winter-frost-sm:before {
+  width: 52px !important;
+  height: 18px !important;
+}
+
+.winter-frost-sm:after {
+  width: 48px !important;
+  height: 17px !important;
 }
 
 /* Hide global top bar when inside search screen */
@@ -1134,10 +1155,9 @@ body.screen-is-search .mochy-top-bar {
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
 }
 
-.glacier-snow-cap {
-  position: absolute;
-  top: 0;
-  right: 0;
+.aura-search-header-box:before {
+  display: none !important; /* Only top-right frost on search header, exactly like Screenshot 2 */
+}
   width: 180px;
   height: 32px;
   pointer-events: none;
@@ -1497,16 +1517,10 @@ body.screen-is-search .mochy-top-bar {
   transform: scale(0.96);
 }
 
-.aura-taste-playlist-card .snow-cap-drips {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  width: 100%;
-  height: 18px;
-  z-index: 10;
-  pointer-events: none;
-  filter: drop-shadow(0 2px 4px rgba(255, 255, 255, 0.45)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+.aura-taste-playlist-card,
+.aura-cat-card {
+  position: relative;
+  overflow: hidden;
 }
 
 .aura-taste-art-wrap {
@@ -1647,30 +1661,42 @@ body.screen-is-search .mochy-top-bar {
 }
 
 .aura-top-result-play {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: #1ed760;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  box-shadow: 0 4px 14px rgba(30, 215, 96, 0.35);
+  display: none !important;
 }
 
-/* 6. Aura Song Rows */
+/* 6. Aura Song Rows (Screenshot 2 Match) */
 .aura-song-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 0;
-  border-radius: 10px;
+  padding: 8px 10px;
+  margin: 2px -10px;
+  border-radius: 8px;
   cursor: pointer;
   transition: background 0.15s;
 }
 
 .aura-song-row:active {
   background: rgba(255, 255, 255, 0.05);
+}
+
+#search-list-container .aura-song-row.is-active,
+#search-list-container .aura-song-row.playing {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+#search-list-container .aura-song-row.is-active .aura-song-title,
+#search-list-container .aura-song-row.playing .aura-song-title {
+  color: #1ed760 !important;
+  font-weight: 700 !important;
+}
+
+#search-list-container .aura-song-play-overlay {
+  display: none !important;
+}
+
+#search-list-container .aura-action-btn {
+  display: none !important;
 }
 
 .aura-song-thumb-wrap {

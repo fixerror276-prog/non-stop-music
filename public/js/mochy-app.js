@@ -232,6 +232,7 @@
     if (el.screenSearch) el.screenSearch.style.display = screenName === 'search' ? 'block' : 'none';
     if (el.screenLibrary) el.screenLibrary.style.display = screenName === 'library' ? 'block' : 'none';
     if (el.screenSettings) el.screenSettings.style.display = screenName === 'settings' ? 'block' : 'none';
+    window.switchScreen = switchScreen;
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
@@ -424,6 +425,13 @@
     updateLikeStatus(song.id);
     updateTasteBadges(song.title);
 
+    // Update active row highlighting across search list
+    document.querySelectorAll('.aura-song-row').forEach(r => {
+      const isThis = r.dataset.id === String(song.id) || r.dataset.title === song.title;
+      r.classList.toggle('playing', isThis);
+      r.classList.toggle('is-active', isThis);
+    });
+
     // Audio Playback
     await window.MochyAudio.playTrack(song);
 
@@ -530,22 +538,37 @@
     return card;
   }
 
-  // Create Song Row Item (AuraMusic Style with Thumbnail Play Overlay, Like, Playlist & Duration)
+  function formatDur(sec) {
+    if (!sec) return '3:45';
+    if (typeof sec === 'string' && sec.includes(':')) return sec;
+    const s = parseInt(sec, 10);
+    if (isNaN(s)) return '3:45';
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${m}:${rem < 10 ? '0' : ''}${rem}`;
+  }
+
+  // Create Song Row Item (AuraMusic Style with Thumbnail, Title, Artist & Duration)
   function createSongRow(song, songList) {
     const row = document.createElement('div');
-    row.className = 'aura-song-row song-row-item';
+    const isPlaying = state.currentTrack && (String(state.currentTrack.id) === String(song.id) || state.currentTrack.title === song.title);
+    row.className = `aura-song-row song-row-item ${isPlaying ? 'playing is-active' : ''}`;
     row.dataset.id = song.id;
+    row.dataset.title = song.title;
+
+    const thumb = song.thumbnail || song.image || 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300';
+    const artist = song.artist || (song.artists && song.artists[0]?.name) || 'Artist';
 
     row.innerHTML = `
       <div class="aura-song-thumb-wrap">
-        <img class="aura-song-thumb" src="${song.thumbnail}" alt="${song.title}" loading="lazy" />
+        <img class="aura-song-thumb" src="${thumb}" alt="${song.title}" loading="lazy" />
         <div class="aura-song-play-overlay">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="#ffffff"><polygon points="8 5 19 12 8 19 8 5"></polygon></svg>
         </div>
       </div>
       <div class="aura-song-meta">
         <div class="aura-song-title">${song.title}</div>
-        <div class="aura-song-artist">${song.artist}</div>
+        <div class="aura-song-artist">${artist}</div>
       </div>
       <div class="aura-song-actions">
         <button class="aura-action-btn btn-like-song" title="Like">
@@ -554,7 +577,7 @@
         <button class="aura-action-btn btn-add-playlist" title="Add to Playlist">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
         </button>
-        <div class="aura-song-dur">${song.duration || '04:12'}</div>
+        <div class="aura-song-dur">${formatDur(song.duration)}</div>
       </div>
     `;
 
@@ -731,13 +754,9 @@
 
   function createTastePlaylistCard(pl) {
     const card = document.createElement('div');
-    card.className = 'aura-taste-playlist-card';
+    card.className = 'aura-taste-playlist-card winter-frost winter-frost-sm';
     card.dataset.q = pl.query;
     card.innerHTML = `
-      <svg class="snow-cap-drips" viewBox="0 0 160 24" fill="none" preserveAspectRatio="none">
-        <path d="M0 0 L160 0 L160 5 L148 5 C147 7 146 12 144 16 C143 18 140 18 139 16 C137 12 136 7 135 5 L124 6 C123 9 121 17 119 22 C118 24 115 24 114 22 C112 17 110 9 109 6 L96 5 C95 7 94 11 92 14 C91 15.5 89 15.5 88 14 C86 11 85 7 84 5 L68 6 C67 9 65 15 63 20 C62 22 59 22 58 20 C56 15 54 9 53 5 L38 5 C37 7 36 10 34 12 C33 13 31 13 30 12 C29 10 28 7 27 5 L16 6 C15 8 14 13 12 17 C11 18.5 9 18.5 8 17 C7 13 6 8 5 5 L0 5 Z" fill="rgba(255,255,255,0.25)"/>
-        <path d="M0 0 L160 0 L160 4 L148 4 C147 6 146 11 144 15 C143 17 140 17 139 15 C137 11 136 6 135 4 L124 5 C123 8 121 16 119 21 C118 23 115 23 114 21 C112 16 110 8 109 5 L96 4 C95 6 94 10 92 13 C91 14.5 89 14.5 88 13 C86 10 85 6 84 4 L68 5 C67 8 65 14 63 19 C62 21 59 21 58 19 C56 14 54 8 53 4 L38 4 C37 6 36 9 34 11 C33 12 31 12 30 11 C29 9 28 6 27 4 L16 5 C15 7 14 12 12 16 C11 17.5 9 17.5 8 16 C7 12 6 7 5 4 L0 4 Z" fill="#ffffff"/>
-      </svg>
       <div class="aura-taste-art-wrap">
         <span class="aura-taste-badge-left">Playlist</span>
         <span class="aura-taste-badge-right">${pl.lang || 'Hindi'}</span>
@@ -1353,6 +1372,7 @@
     }
 
     async function triggerSearch(query, updateInput = false) {
+      window.triggerSearch = triggerSearch;
       if (!el.searchInput) return;
       if (updateInput && el.searchInput.value !== query) {
         el.searchInput.value = query;

@@ -82,17 +82,12 @@
     overlay.className = 'google-auth-overlay';
 
     overlay.innerHTML = `
-      <div class="google-auth-modal" style="position:relative;">
-        <!-- Snow Cap -->
-        <svg viewBox="0 0 380 14" preserveAspectRatio="none" style="position:absolute; top:0; left:0; width:100%; height:14px; fill:#ffffff; pointer-events:none; z-index:10;">
-          <path d="M0,0 L380,0 L380,5 Q360,13 340,6 Q320,14 300,5 Q280,13 260,6 Q240,14 220,5 Q200,13 180,6 Q160,14 140,5 Q120,13 100,6 Q80,14 60,5 Q40,13 20,6 0,5 Z"></path>
-        </svg>
-
+      <div class="google-auth-modal winter-frost" style="position:relative;">
         <button class="google-auth-close" id="btn-close-auth">&times;</button>
         
         <div style="text-align:center; margin-bottom: 20px; padding-top: 8px;">
           <div style="display:inline-flex; align-items:center; gap:8px; margin-bottom:6px;">
-            <span style="font-size:22px; font-weight:800; color:#1ed760;">AuraMusic</span>
+            <span style="font-size:22px; font-weight:800; color:#1ed760;">Non Stop Music</span>
             <span style="font-size:11px; font-weight:700; background:rgba(30,215,96,0.15); color:#1ed760; padding:2px 8px; border-radius:99px;">Google Auth</span>
           </div>
           <h2 style="font-size: 1.3rem; font-weight: 700; color: #ffffff; margin: 0;">Sign in to Continue</h2>
@@ -193,10 +188,7 @@
     overlay.className = 'google-auth-overlay';
 
     overlay.innerHTML = `
-      <div class="google-auth-modal" style="position:relative;">
-        <svg viewBox="0 0 380 14" preserveAspectRatio="none" style="position:absolute; top:0; left:0; width:100%; height:14px; fill:#ffffff; pointer-events:none; z-index:10;">
-          <path d="M0,0 L380,0 L380,5 Q360,13 340,6 Q320,14 300,5 Q280,13 260,6 Q240,14 220,5 Q200,13 180,6 Q160,14 140,5 Q120,13 100,6 Q80,14 60,5 Q40,13 20,6 0,5 Z"></path>
-        </svg>
+      <div class="google-auth-modal winter-frost" style="position:relative;">
         <button class="google-auth-close" id="btn-close-auth">&times;</button>
 
         <div style="text-align:center; margin-bottom: 16px; padding-top: 8px;">
@@ -358,15 +350,12 @@
     overlay.className = 'google-auth-overlay';
 
     overlay.innerHTML = `
-      <div class="google-auth-modal" style="position:relative; text-align:center;">
-        <svg viewBox="0 0 380 14" preserveAspectRatio="none" style="position:absolute; top:0; left:0; width:100%; height:14px; fill:#ffffff; pointer-events:none; z-index:10;">
-          <path d="M0,0 L380,0 L380,5 Q360,13 340,6 Q320,14 300,5 Q280,13 260,6 Q240,14 220,5 Q200,13 180,6 Q160,14 140,5 Q120,13 100,6 Q80,14 60,5 Q40,13 20,6 0,5 Z"></path>
-        </svg>
+      <div class="google-auth-modal winter-frost" style="position:relative; text-align:center;">
         <button class="google-auth-close" id="btn-close-auth">&times;</button>
 
         <div style="margin-top: 10px; margin-bottom: 16px;">
           <img src="${user.avatar || '/avatars/p2.jpg'}" alt="User Avatar" style="width:72px; height:72px; border-radius:50%; object-fit:cover; border:2px solid #1ed760; box-shadow:0 6px 18px rgba(30,215,96,0.3);" />
-          <h2 style="font-size:1.35rem; font-weight:700; color:#ffffff; margin:10px 0 2px;">${user.name || 'Aura Listener'}</h2>
+          <h2 style="font-size:1.35rem; font-weight:700; color:#ffffff; margin:10px 0 2px;">${user.name || 'Music Listener'}</h2>
           <p style="font-size:0.85rem; color:#a1a1aa; margin:0;">${user.identifier || ''}</p>
           <div style="margin-top:8px;">
             <span style="font-size:0.75rem; background:rgba(30,215,96,0.15); color:#1ed760; padding:3px 10px; border-radius:99px; font-weight:700;">PRO LOSSLESS AUDIO</span>

@@ -76,29 +76,11 @@
     draw();
   }
 
-  // Inject snow caps on mini-player
-  function injectSnowCaps() {
-    const mini = document.getElementById('mini-player-bar');
-    if (mini && !mini.querySelector('.mini-snow-cap')) {
-      const cap = document.createElement('div');
-      cap.className = 'mini-snow-cap';
-      cap.innerHTML = `
-        <svg viewBox="0 0 400 14" preserveAspectRatio="none" style="width:100%; height:14px; display:block; fill:#ffffff; filter:drop-shadow(0 2px 3px rgba(0,0,0,0.4));">
-          <path d="M0,0 L400,0 L400,5 Q380,13 360,6 Q340,14 320,5 Q300,12 280,6 Q260,14 240,5 Q220,13 200,6 Q180,14 160,5 Q140,13 120,6 Q100,14 80,5 Q60,13 40,6 Q20,14 0,5 Z"></path>
-        </svg>
-      `;
-      mini.style.position = 'relative';
-      mini.appendChild(cap);
-    }
-  }
-
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       initSnowCanvas();
-      injectSnowCaps();
     }, { passive: true });
   } else {
     initSnowCanvas();
-    injectSnowCaps();
   }
 })();
