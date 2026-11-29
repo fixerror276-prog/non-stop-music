@@ -1,10 +1,11 @@
 {
-  "name": "freefy-clone",
+  "name": "non-stop-music",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Non Stop Music - High-fidelity streaming with secure OTP authentication",
+  "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node server.js",
+    "test": "node test_auth_full_flow.js"
   },
   "keywords": [],
   "author": "",
