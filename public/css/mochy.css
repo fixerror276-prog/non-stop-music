@@ -181,6 +181,23 @@ button, a, input, [role="button"],
   scroll-snap-align: start;
 }
 
+.hero-bg-single-wrap {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.hero-bg-single {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 25%;
+  transform: scale(1.04);
+  filter: brightness(0.88);
+  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 .hero-background-collage {
   position: absolute;
   inset: 0;
@@ -401,39 +418,54 @@ button, a, input, [role="button"],
    FLOATING MINI PLAYER (Exactly matching the screenshot)
    ========================================================================== */
 .floating-mini-player {
-  position: fixed;
-  bottom: 84px;
-  left: 16px;
-  right: 16px;
-  height: var(--mini-player-height);
-  background: var(--bg-mini-player);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 20px;
-  display: flex;
-  align-items: center;
-  padding: 8px 16px;
-  z-index: 80;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.85);
+  position: fixed !important;
+  bottom: 82px !important;
+  left: 12px !important;
+  right: 12px !important;
+  width: calc(100% - 24px) !important;
+  max-width: 500px !important;
+  margin: 0 auto !important;
+  height: 64px !important;
+  background: #18181cf5 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 16px !important;
+  display: flex !important;
+  align-items: center !important;
+  padding: 8px 12px !important;
+  z-index: 999990 !important;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.88) !important;
   cursor: pointer;
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(28px) !important;
+  -webkit-backdrop-filter: blur(28px) !important;
+}
+
+.mini-snow-cap {
+  position: absolute;
+  top: -7px;
+  left: 0;
+  right: 0;
+  width: 100%;
+  height: 10px;
+  z-index: 5;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgba(255,255,255,0.4));
 }
 
 .mini-thumb {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  object-fit: cover;
-  background: #1a1a20;
-  margin-right: 14px;
-  flex-shrink: 0;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  width: 46px !important;
+  height: 46px !important;
+  border-radius: 10px !important;
+  object-fit: cover !important;
+  background: #1a1a20 !important;
+  display: block !important;
+  flex-shrink: 0 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5) !important;
 }
 
 .mini-meta {
   flex: 1;
   min-width: 0;
-  margin-right: 14px;
+  margin-right: 8px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -451,7 +483,7 @@ button, a, input, [role="button"],
 
 .mini-artist {
   font-size: 0.78rem;
-  color: var(--text-secondary);
+  color: #a1a1aa;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -460,8 +492,33 @@ button, a, input, [role="button"],
 .mini-controls-wrap {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   flex-shrink: 0;
+}
+
+.mini-action-icon-btn {
+  background: none;
+  border: none;
+  color: #a1a1aa;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  transition: all 0.15s ease;
+}
+
+.mini-action-icon-btn:active {
+  color: #ffffff;
+  transform: scale(1.15);
+}
+
+.mini-action-icon-btn.liked {
+  color: #1ed760 !important;
+}
+
+.mini-action-icon-btn.liked svg {
+  fill: #1ed760 !important;
 }
 
 .mini-btn {
@@ -476,8 +533,8 @@ button, a, input, [role="button"],
 }
 
 .mini-btn-play svg {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   fill: #ffffff;
 }
 
@@ -488,26 +545,45 @@ button, a, input, [role="button"],
 }
 
 /* ==========================================================================
-   FLOATING STADIUM BOTTOM NAVIGATION CAPSULE (Mochy Pill Bar)
+   FLOATING STADIUM BOTTOM NAVIGATION CAPSULE (Clean AuraMusic Pill Bar)
    ========================================================================== */
 .stadium-bottom-bar {
-  position: fixed;
-  bottom: 14px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(340px, calc(100% - 32px));
-  height: var(--nav-bar-height);
-  background: var(--bg-glass-bar);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: var(--radius-pill);
-  backdrop-filter: blur(32px);
-  -webkit-backdrop-filter: blur(32px);
-  display: flex;
-  align-items: center;
-  justify-content: space-around;
-  padding: 0 10px;
-  z-index: 90;
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.8);
+  position: fixed !important;
+  bottom: 14px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  width: min(290px, calc(100% - 32px)) !important;
+  height: 56px !important;
+  background: #18181cf5 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 9999px !important;
+  backdrop-filter: blur(32px) !important;
+  -webkit-backdrop-filter: blur(32px) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-around !important;
+  padding: 0 10px !important;
+  z-index: 999995 !important;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.9) !important;
+}
+
+/* Library Pill Buttons */
+.lib-pill-btn {
+  padding: 8px 18px;
+  border-radius: 9999px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  background: rgba(255, 255, 255, 0.08);
+  color: #d4d4d8;
+}
+
+.lib-pill-btn.active {
+  background: #ffffff !important;
+  color: #000000 !important;
+  box-shadow: 0 2px 10px rgba(255, 255, 255, 0.25);
 }
 
 .stadium-tab-item {

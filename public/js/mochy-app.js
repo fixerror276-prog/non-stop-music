@@ -7,12 +7,83 @@
   'use strict';
 
   // Application State
+  const DEFAULT_FALLBACK_SONGS = [
+    {
+      id: 'tu_chahiye',
+      title: 'Tu Chahiye',
+      artist: 'Pritam & Atif Aslam',
+      album: 'Bajrangi Bhaijaan',
+      duration: '04:33',
+      thumbnail: 'https://c.saavncdn.com/128/Bajrangi-Bhaijaan-Hindi-2015-20260724191009-500x500.jpg'
+    },
+    {
+      id: 'valentine_mashup_2026',
+      title: 'Valentine Mashup 2026(Remix By Dynameets)',
+      artist: 'Pritam',
+      album: 'Valentine Mashup 2026',
+      duration: '03:45',
+      thumbnail: 'https://c.saavncdn.com/030/Valentine-Mashup-2026-Hindi-2026-20260213171140-500x500.jpg'
+    },
+    {
+      id: 'chaleya_jawan',
+      title: 'Chaleya',
+      artist: 'Arijit Singh, Shilpa Rao',
+      album: 'Jawan',
+      duration: '03:20',
+      thumbnail: 'https://c.saavncdn.com/047/Jawan-Hindi-2023-20230921190854-500x500.jpg'
+    },
+    {
+      id: 'arjan_vailly',
+      title: 'Arjan Vailly',
+      artist: 'Bhupinder Babbal, Manan Bhardwaj',
+      album: 'ANIMAL',
+      duration: '03:02',
+      thumbnail: 'https://c.saavncdn.com/092/ANIMAL-Hindi-2023-20260724191152-500x500.jpg'
+    },
+    {
+      id: 'tauba_tauba',
+      title: 'Tauba Tauba',
+      artist: 'Karan Aujla',
+      album: 'Bad Newz',
+      duration: '03:27',
+      thumbnail: 'https://c.saavncdn.com/992/Bad-Newz-Hindi-2024-20250730113701-500x500.jpg'
+    },
+    {
+      id: 'tum_ho_rockstar',
+      title: 'Tum Ho',
+      artist: 'Mohit Chauhan, Suzanne D\'Mello',
+      album: 'Rockstar',
+      duration: '05:18',
+      thumbnail: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg'
+    }
+  ];
+
+  let storedLiked = [];
+  try {
+    storedLiked = JSON.parse(localStorage.getItem('mochy_liked_songs') || '[]');
+  } catch (e) {
+    storedLiked = [];
+  }
+  if (!storedLiked || storedLiked.length === 0) {
+    storedLiked = [...DEFAULT_FALLBACK_SONGS];
+  }
+
+  let storedHistory = [];
+  try {
+    storedHistory = JSON.parse(localStorage.getItem('mochy_history') || '[]');
+  } catch (e) {
+    storedHistory = [];
+  }
+  if (!storedHistory || storedHistory.length === 0) {
+    storedHistory = [...DEFAULT_FALLBACK_SONGS];
+  }
+
   const state = {
     currentScreen: 'home',
-    queue: [],
+    queue: [...DEFAULT_FALLBACK_SONGS],
     queueIndex: 0,
-    likedSongs: JSON.parse(localStorage.getItem('mochy_liked_songs') || '[]'),
-    history: JSON.parse(localStorage.getItem('mochy_history') || '[]'),
+    likedSongs: storedLiked,
+    history: storedHistory,
     isShuffle: false,
     repeatMode: 'off',
     activeHeroSong: null,
@@ -70,8 +141,11 @@
     // Mini Player
     el.miniPlayerBar = document.getElementById('mini-player-bar');
     el.miniPlayerCover = document.getElementById('mini-player-cover');
+    el.miniCoverClick = document.getElementById('mini-cover-click');
     el.miniPlayerTitle = document.getElementById('mini-player-title');
     el.miniPlayerArtist = document.getElementById('mini-player-artist');
+    el.miniLikeBtn = document.getElementById('mini-like-btn');
+    el.miniPlaylistBtn = document.getElementById('mini-playlist-btn');
     el.miniProgressActive = document.getElementById('mini-progress-active');
     el.miniPlayToggle = document.getElementById('mini-play-toggle');
     el.miniIconState = document.getElementById('mini-icon-state');
@@ -130,6 +204,8 @@
     if (screenName === 'search' && el.searchInput) el.searchInput.focus();
   }
 
+  window.switchScreen = switchScreen;
+
   // Normalize song object from any backend format
   function normalizeSong(s) {
     if (!s) return null;
@@ -140,17 +216,17 @@
     }
     if (!thumb && id) thumb = `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
 
-    let artistName = s.artist;
-    if (!artistName && Array.isArray(s.artists)) {
+    let artistName = s.artist || s.primary_artists || s.singers || s.subtitle;
+    if (!artistName && Array.isArray(s.artists) && s.artists.length > 0) {
       artistName = s.artists.map(a => a.name || a).join(', ');
     }
 
     return {
       id: id,
       title: s.title || s.name || 'Untitled',
-      artist: artistName || 'Mochy Music',
+      artist: artistName || 'AuraMusic Artist',
       album: typeof s.album === 'object' ? s.album?.name : (s.album || ''),
-      duration: typeof s.duration === 'number' ? formatTime(s.duration) : (s.duration || ''),
+      duration: typeof s.duration === 'number' ? formatTime(s.duration) : (s.duration || '03:45'),
       thumbnail: thumb || '/icon-192.png'
     };
   }
@@ -272,8 +348,14 @@
     const isLiked = state.likedSongs.some(s => s.id === id);
     if (el.playerLikeBtn) {
       el.playerLikeBtn.innerHTML = isLiked
-        ? `<svg viewBox="0 0 24 24" width="22" height="22" fill="#f38ba8" stroke="#f38ba8" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>`
+        ? `<svg viewBox="0 0 24 24" width="22" height="22" fill="#1ed760" stroke="#1ed760" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>`
         : `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>`;
+    }
+    if (el.miniLikeBtn) {
+      el.miniLikeBtn.classList.toggle('liked', isLiked);
+      el.miniLikeBtn.innerHTML = isLiked
+        ? `<svg viewBox="0 0 24 24" width="20" height="20" fill="#1ed760" stroke="#1ed760" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>`
+        : `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>`;
     }
   }
 
@@ -437,6 +519,18 @@
 
       // 4. Hero Carousel Setup
       initHeroCarousel();
+
+      // Preload initial track metadata into mini player
+      if (state.queue.length > 0 && el.miniPlayerBar) {
+        const initSong = state.queue[0];
+        if (el.miniPlayerCover) {
+          el.miniPlayerCover.src = initSong.thumbnail;
+          el.miniPlayerCover.style.display = 'block';
+        }
+        if (el.miniPlayerTitle) el.miniPlayerTitle.textContent = initSong.title;
+        if (el.miniPlayerArtist) el.miniPlayerArtist.textContent = initSong.artist;
+        updateLikeStatus(initSong.id);
+      }
 
       // 5. Setup Infinite Scroll & Preload First Dynamic Sections
       setupInfiniteScroll();
@@ -613,7 +707,7 @@
     if (!el.libraryList) return;
     el.libraryList.innerHTML = '';
 
-    const isLiked = el.libFilterLiked && el.libFilterLiked.style.background === 'rgb(255, 255, 255)';
+    const isLiked = !el.libFilterLiked || el.libFilterLiked.classList.contains('active');
     const list = isLiked ? state.likedSongs : state.history;
 
     if (list.length === 0) {
@@ -664,7 +758,39 @@
     // Mini Player Click -> Open Modal
     if (el.miniPlayerBar) {
       el.miniPlayerBar.addEventListener('click', (e) => {
-        if (e.target.closest('.mini-btn')) return;
+        if (e.target.closest('.mini-btn') || e.target.closest('.mini-action-icon-btn')) return;
+        if (el.fullscreenPlayer) el.fullscreenPlayer.classList.add('open');
+      });
+    }
+
+    // Mini Like Button
+    if (el.miniLikeBtn) {
+      el.miniLikeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleLikeCurrent();
+      });
+    }
+
+    // Mini Playlist Button (+)
+    if (el.miniPlaylistBtn) {
+      el.miniPlaylistBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const curSong = state.queue[state.queueIndex];
+        if (curSong) {
+          const exists = state.likedSongs.some(s => s.id === curSong.id);
+          if (!exists) {
+            state.likedSongs.unshift(curSong);
+            localStorage.setItem('mochy_liked_songs', JSON.stringify(state.likedSongs));
+            updateLikeStatus(curSong.id);
+          }
+        }
+      });
+    }
+
+    // Mini Cover Click
+    if (el.miniCoverClick) {
+      el.miniCoverClick.addEventListener('click', (e) => {
+        e.stopPropagation();
         if (el.fullscreenPlayer) el.fullscreenPlayer.classList.add('open');
       });
     }
@@ -928,17 +1054,13 @@
     // Library Filter Tabs
     if (el.libFilterLiked && el.libFilterHistory) {
       el.libFilterLiked.addEventListener('click', () => {
-        el.libFilterLiked.style.background = '#ffffff';
-        el.libFilterLiked.style.color = '#000000';
-        el.libFilterHistory.style.background = 'rgba(255,255,255,0.1)';
-        el.libFilterHistory.style.color = '#ffffff';
+        el.libFilterLiked.classList.add('active');
+        el.libFilterHistory.classList.remove('active');
         renderLibrary();
       });
       el.libFilterHistory.addEventListener('click', () => {
-        el.libFilterHistory.style.background = '#ffffff';
-        el.libFilterHistory.style.color = '#000000';
-        el.libFilterLiked.style.background = 'rgba(255,255,255,0.1)';
-        el.libFilterLiked.style.color = '#ffffff';
+        el.libFilterHistory.classList.add('active');
+        el.libFilterLiked.classList.remove('active');
         renderLibrary();
       });
     }
