@@ -1105,10 +1105,110 @@ body.player-open .stadium-bottom-bar {
   position: absolute;
   top: 0;
   right: 0;
-  width: 90px;
-  height: 22px;
+  width: 155px;
+  height: 28px;
   pointer-events: none;
   z-index: 15;
+}
+
+/* Hide global top bar when inside search screen */
+body.screen-is-search .mochy-top-bar {
+  display: none !important;
+}
+
+#screen-search {
+  padding-top: 0 !important;
+}
+
+/* AuraMusic Unified Search Header Card Box (With Glacier Effect & Border) */
+.aura-search-header-box {
+  position: relative;
+  background: #121318;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: calc(env(safe-area-inset-top, 10px) + 12px) 16px 14px 16px;
+  margin: 0 -20px 18px -20px;
+  overflow: hidden;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+}
+
+.glacier-snow-cap {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 160px;
+  height: 28px;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.aura-search-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.aura-search-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.aura-brand-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(254, 69, 89, 0.45);
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  flex-shrink: 0;
+}
+
+.aura-brand-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.aura-brand-title {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.search-avatar-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  cursor: pointer;
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+  flex-shrink: 0;
+}
+
+.search-avatar-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.aura-quick-chips-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-top: 12px;
+  padding: 2px 0 2px 0;
+}
+
+.aura-quick-chips-row::-webkit-scrollbar {
+  display: none;
 }
 
 .mini-snow-cap {

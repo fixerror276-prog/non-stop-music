@@ -216,6 +216,13 @@
   function switchScreen(screenName) {
     state.currentScreen = screenName;
 
+    // Toggle body class for search screen specific layout (hides top bar on search)
+    if (screenName === 'search') {
+      document.body.classList.add('screen-is-search');
+    } else {
+      document.body.classList.remove('screen-is-search');
+    }
+
     // Update active nav item
     el.navItems.forEach(tab => {
       tab.classList.toggle('active', tab.dataset.screen === screenName);
@@ -1342,6 +1349,11 @@
       if (el.searchHub) el.searchHub.style.display = 'none';
       if (el.searchResultsContainer) el.searchResultsContainer.style.display = 'block';
 
+      const filterPills = document.getElementById('aura-filter-pills-bar');
+      const headerQuickChips = document.getElementById('aura-header-quick-chips');
+      if (filterPills) filterPills.style.display = 'flex';
+      if (headerQuickChips) headerQuickChips.style.display = 'none';
+
       renderSuggestions(query);
 
       if (el.searchList) {
@@ -1425,6 +1437,10 @@
           if (el.searchResultsContainer) el.searchResultsContainer.style.display = 'none';
           if (el.suggestionsRow) el.suggestionsRow.style.display = 'none';
           if (el.searchHub) el.searchHub.style.display = 'block';
+          const filterPills = document.getElementById('aura-filter-pills-bar');
+          const headerQuickChips = document.getElementById('aura-header-quick-chips');
+          if (filterPills) filterPills.style.display = 'none';
+          if (headerQuickChips) headerQuickChips.style.display = 'flex';
         } else {
           switchScreen('home');
         }
@@ -1441,6 +1457,26 @@
       });
     });
 
+    // Quick genre pills inside header box
+    document.querySelectorAll('.browse-quick-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const q = chip.dataset.q;
+        if (q) triggerSearch(q, true);
+      });
+    });
+
+    // Search header profile button
+    const searchProfile = document.getElementById('search-profile-btn');
+    if (searchProfile) {
+      searchProfile.addEventListener('click', () => {
+        if (typeof window.openAuraOtpModal === 'function') {
+          window.openAuraOtpModal();
+        } else if (typeof window.openAuraLogin === 'function') {
+          window.openAuraLogin();
+        }
+      });
+    }
+
     // Search Input Listener (PREVENTS SPACEBAR DELETION / OVERWRITE)
     let searchTimer = null;
     if (el.searchInput) {
@@ -1453,6 +1489,10 @@
           if (el.searchResultsContainer) el.searchResultsContainer.style.display = 'none';
           if (el.suggestionsRow) el.suggestionsRow.style.display = 'none';
           if (el.searchHub) el.searchHub.style.display = 'block';
+          const filterPills = document.getElementById('aura-filter-pills-bar');
+          const headerQuickChips = document.getElementById('aura-header-quick-chips');
+          if (filterPills) filterPills.style.display = 'none';
+          if (headerQuickChips) headerQuickChips.style.display = 'flex';
           return;
         }
         if (!q) return; // user typed spaces only, don't trigger backend search yet
@@ -1472,6 +1512,10 @@
         if (el.searchResultsContainer) el.searchResultsContainer.style.display = 'none';
         if (el.suggestionsRow) el.suggestionsRow.style.display = 'none';
         if (el.searchHub) el.searchHub.style.display = 'block';
+        const filterPills = document.getElementById('aura-filter-pills-bar');
+        const headerQuickChips = document.getElementById('aura-header-quick-chips');
+        if (filterPills) filterPills.style.display = 'none';
+        if (headerQuickChips) headerQuickChips.style.display = 'flex';
       });
     }
 
