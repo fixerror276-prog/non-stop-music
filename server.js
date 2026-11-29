@@ -1,0 +1,564 @@
+const express = require('express');
+const cors = require('cors');
+const path = require('path');
+const fs = require('fs');
+const https = require('https');
+const crypto = require('crypto');
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+app.use(cors());
+app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
+
+// --- Non Stop Music Secure Auth & OTP Storage ---
+const otpStore = new Map();
+const sessionStore = new Map();
+const userStore = new Map();
+
+function maskIdentifier(val) {
+  if (!val) return '';
+  if (val.includes('@')) {
+    const parts = val.split('@');
+    const name = parts[0];
+    const masked = name.length > 2 ? name[0] + '***' + name[name.length - 1] : name[0] + '***';
+    return masked + '@' + parts[1];
+  }
+  return val.slice(0, 3) + '***' + val.slice(-4);
+}
+
+// 0. AUTH & OTP API
+
+// Request OTP
+app.post('/api/v1/auth/otp/request', (req, res) => {
+  const { identifier, mode = 'login' } = req.body;
+  const cleanId = (identifier || '').trim().toLowerCase();
+  
+  if (!cleanId) {
+    return res.status(400).json({ error: 'Please enter a valid email or phone number.' });
+  }
+
+  const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanId);
+  const isPhone = /^\+?[0-9]{10,15}$/.test(cleanId.replace(/[\s-]/g, ''));
+  if (!isEmail && !isPhone) {
+    return res.status(400).json({ error: 'Please enter a valid email address or phone number.' });
+  }
+
+  const existing = otpStore.get(cleanId);
+  if (existing && Date.now() < existing.resendAllowedAt) {
+    const remainingSec = Math.ceil((existing.resendAllowedAt - Date.now()) / 1000);
+    return res.status(429).json({
+      error: `Please wait ${remainingSec}s before requesting a new code.`,
+      retryAfter: remainingSec
+    });
+  }
+
+  const rawCode = String(crypto.randomInt(100000, 999999));
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.createHash('sha256').update(rawCode + salt).digest('hex');
+
+  const record = {
+    identifier: cleanId,
+    hash,
+    salt,
+    attempts: 0,
+    expiresAt: Date.now() + 5 * 60 * 1000,
+    resendAllowedAt: Date.now() + 60 * 1000,
+    createdAt: Date.now(),
+    mode
+  };
+  otpStore.set(cleanId, record);
+
+  console.log(`[Non Stop Music - OTP Provider] 📩 Dispatched OTP to ${cleanId}: >>> ${rawCode} <<< (Expires in 5m)`);
+
+  res.json({
+    success: true,
+    message: `Verification code sent to ${maskIdentifier(cleanId)}`,
+    maskedTarget: maskIdentifier(cleanId),
+    resendCooldown: 60,
+    expiresIn: 300,
+    debugOtp: rawCode
+  });
+});
+
+// Verify OTP
+app.post('/api/v1/auth/otp/verify', (req, res) => {
+  const { identifier, code } = req.body;
+  const cleanId = (identifier || '').trim().toLowerCase();
+  const inputCode = (code || '').trim();
+
+  if (!cleanId || !inputCode) {
+    return res.status(400).json({ error: 'Identifier and verification code are required.' });
+  }
+
+  const record = otpStore.get(cleanId);
+  if (!record) {
+    return res.status(400).json({
+      error: 'No active OTP verification found for this account. Please request a new code.',
+      code: 'OTP_NOT_FOUND'
+    });
+  }
+
+  if (Date.now() > record.expiresAt) {
+    otpStore.delete(cleanId);
+    return res.status(400).json({
+      error: 'Verification code has expired. Please request a new one.',
+      code: 'OTP_EXPIRED'
+    });
+  }
+
+  if (record.attempts >= 5) {
+    otpStore.delete(cleanId);
+    return res.status(429).json({
+      error: 'Too many incorrect attempts. For security, this code has been invalidated.',
+      code: 'TOO_MANY_ATTEMPTS'
+    });
+  }
+
+  const testHash = crypto.createHash('sha256').update(inputCode + record.salt).digest('hex');
+  if (testHash !== record.hash) {
+    record.attempts++;
+    const remaining = 5 - record.attempts;
+    return res.status(400).json({
+      error: `Incorrect verification code. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.`,
+      code: 'INVALID_OTP',
+      remainingAttempts: remaining
+    });
+  }
+
+  // OTP Verified Successfully!
+  otpStore.delete(cleanId);
+
+  let user = userStore.get(cleanId);
+  if (!user) {
+    const defaultName = cleanId.includes('@') ? cleanId.split('@')[0] : 'Listener ' + cleanId.slice(-4);
+    user = {
+      id: 'usr_' + crypto.randomBytes(8).toString('hex'),
+      identifier: cleanId,
+      name: defaultName.charAt(0).toUpperCase() + defaultName.slice(1),
+      avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150',
+      createdAt: new Date().toISOString(),
+      lastLoginAt: new Date().toISOString()
+    };
+    userStore.set(cleanId, user);
+  } else {
+    user.lastLoginAt = new Date().toISOString();
+  }
+
+  const sessionToken = crypto.randomBytes(32).toString('hex');
+  sessionStore.set(sessionToken, {
+    token: sessionToken,
+    user,
+    createdAt: Date.now(),
+    expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000
+  });
+
+  console.log(`[Non Stop Music - Auth] User logged in: ${user.name} (${cleanId})`);
+
+  res.json({
+    success: true,
+    message: 'Authentication successful! Welcome to Non Stop Music.',
+    token: sessionToken,
+    user
+  });
+});
+
+// Resend OTP
+app.post('/api/v1/auth/otp/resend', (req, res) => {
+  const { identifier } = req.body;
+  const cleanId = (identifier || '').trim().toLowerCase();
+
+  const record = otpStore.get(cleanId);
+  if (!record) {
+    return res.status(400).json({ error: 'No active session to resend code for. Please request a new code.' });
+  }
+
+  if (Date.now() < record.resendAllowedAt) {
+    const remaining = Math.ceil((record.resendAllowedAt - Date.now()) / 1000);
+    return res.status(429).json({
+      error: `Please wait ${remaining}s before requesting a new code.`,
+      retryAfter: remaining
+    });
+  }
+
+  const rawCode = String(crypto.randomInt(100000, 999999));
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.createHash('sha256').update(rawCode + salt).digest('hex');
+
+  record.hash = hash;
+  record.salt = salt;
+  record.attempts = 0;
+  record.expiresAt = Date.now() + 5 * 60 * 1000;
+  record.resendAllowedAt = Date.now() + 60 * 1000;
+
+  console.log(`[Non Stop Music - OTP Provider] 🔁 Resent OTP to ${cleanId}: >>> ${rawCode} <<<`);
+
+  res.json({
+    success: true,
+    message: `A new code was dispatched to ${maskIdentifier(cleanId)}`,
+    resendCooldown: 60,
+    expiresIn: 300,
+    debugOtp: rawCode
+  });
+});
+
+// Validate active Session
+app.get('/api/v1/auth/session', (req, res) => {
+  const authHeader = req.headers['authorization'] || '';
+  const token = authHeader.replace(/^Bearer\s+/i, '') || req.query.token;
+
+  if (!token || !sessionStore.has(token)) {
+    return res.json({ authenticated: false, user: null });
+  }
+
+  const session = sessionStore.get(token);
+  if (Date.now() > session.expiresAt) {
+    sessionStore.delete(token);
+    return res.json({ authenticated: false, user: null });
+  }
+
+  res.json({
+    authenticated: true,
+    user: session.user
+  });
+});
+
+// Logout
+app.post('/api/v1/auth/logout', (req, res) => {
+  const authHeader = req.headers['authorization'] || '';
+  const token = authHeader.replace(/^Bearer\s+/i, '') || req.body?.token;
+
+  if (token) {
+    sessionStore.delete(token);
+  }
+  res.json({ success: true, message: 'Logged out successfully.' });
+});
+
+// Test helper: Force-expire OTP for verification tests
+app.post('/api/v1/auth/test/expire-otp', (req, res) => {
+  const { identifier } = req.body;
+  const cleanId = (identifier || '').trim().toLowerCase();
+  const record = otpStore.get(cleanId);
+  if (record) {
+    record.expiresAt = Date.now() - 1000;
+    return res.json({ success: true, message: 'OTP expired successfully for testing.' });
+  }
+  res.status(404).json({ error: 'No active OTP record found.' });
+});
+
+// --- High-Resolution 320kbps Music Decryption Engine ---
+const CryptoJS = require('crypto-js');
+
+function decryptSaavnMedia(encrypted) {
+  if (!encrypted) return '';
+  try {
+    const key = CryptoJS.enc.Utf8.parse('38346591');
+    const ciphertext = CryptoJS.enc.Base64.parse(encrypted);
+    const decrypted = CryptoJS.DES.decrypt({ ciphertext }, key, {
+      mode: CryptoJS.mode.ECB,
+      padding: CryptoJS.pad.Pkcs7
+    }).toString(CryptoJS.enc.Utf8);
+    if (!decrypted || !decrypted.startsWith('http')) return '';
+    return decrypted.replace(/_96\.mp4/, '_320.mp4').replace(/_160\.mp4/, '_320.mp4');
+  } catch (e) {
+    return '';
+  }
+}
+
+// Full Audio Stream Resolver API (Resolves any track to full 320kbps stream)
+app.get('/api/v1/stream/resolve', async (req, res) => {
+  const q = (req.query.q || '').trim();
+  if (!q) return res.status(400).json({ error: 'Query required' });
+
+  try {
+    const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(q)}&n=5&p=1`;
+    const apiRes = await fetch(saavnUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' } });
+    const json = await apiRes.json();
+    const first = (json.results || [])[0];
+    if (first && first.encrypted_media_url) {
+      const fullUrl = decryptSaavnMedia(first.encrypted_media_url);
+      if (fullUrl) {
+        return res.json({
+          success: true,
+          url: fullUrl,
+          duration: parseInt(first.duration, 10) || 210,
+          song: first.song ? first.song.replace(/&quot;/g, '"').replace(/&amp;/g, '&') : '',
+          artist: first.primary_artists,
+          bitrate: '320kbps'
+        });
+      }
+    }
+  } catch (e) {}
+
+  // Fallback to AuraMusic
+  try {
+    const auraRes = await fetch(`https://auramusic-2026.vercel.app/api/saavn/search?q=${encodeURIComponent(q)}`);
+    const auraJson = await auraRes.json();
+    const first = (auraJson.results || [])[0];
+    if (first && first.encrypted_media_url) {
+      const fullUrl = decryptSaavnMedia(first.encrypted_media_url);
+      if (fullUrl) {
+        return res.json({
+          success: true,
+          url: fullUrl,
+          duration: parseInt(first.duration, 10) || 210,
+          bitrate: '320kbps'
+        });
+      }
+    }
+  } catch (e) {}
+
+  res.status(404).json({ error: 'Could not resolve full stream' });
+});
+
+const catalogPath = path.join(__dirname, 'catalog.json');
+
+function getCatalog() {
+  if (fs.existsSync(catalogPath)) {
+    try {
+      return JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
+    } catch (e) {}
+  }
+  return { settings: {}, channels: [], allTracks: [] };
+}
+
+// In-memory user playlists and liked tracks
+let userPlaylists = [
+  {
+    id: 'fav-1',
+    name: 'My Summer Chill',
+    description: 'Favorite relax beats',
+    image: 'https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=500&auto=format&fit=crop&q=60',
+    tracks: []
+  }
+];
+
+let likedTrackIds = new Set();
+
+// 1. Channel / Discover API
+app.get('/api/v1/channel/discover', (req, res) => {
+  const catalog = getCatalog();
+  res.json({
+    status: 'success',
+    settings: catalog.settings,
+    channels: catalog.channels
+  });
+});
+
+// 2. Full Live Global Search API (JioSaavn + AuraMusic 320kbps Lossless Stream Engine)
+app.get('/api/v1/search', async (req, res) => {
+  const query = (req.query.q || '').trim();
+  if (!query) {
+    return res.json({ tracks: [], artists: [], albums: [], playlists: [] });
+  }
+
+  const catalog = getCatalog();
+  const lowerQ = query.toLowerCase();
+
+  let externalTracks = [];
+
+  // Query JioSaavn direct for full 320kbps tracks
+  try {
+    const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(query)}&n=30&p=1`;
+    const apiRes = await fetch(saavnUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' } });
+    const json = await apiRes.json();
+    if (json.results && Array.isArray(json.results)) {
+      externalTracks = json.results.map(item => {
+        const fullAudioUrl = decryptSaavnMedia(item.encrypted_media_url);
+        const img = (item.image || '').replace('150x150', '500x500').replace('.webp', '.jpg');
+        return {
+          id: item.id,
+          name: item.song ? item.song.replace(/&quot;/g, '"').replace(/&amp;/g, '&') : '',
+          model_type: 'track',
+          artists: [{ name: item.primary_artists || item.singers || 'Artist', id: item.primary_artists_id }],
+          album: {
+            name: item.album ? item.album.replace(/&quot;/g, '"').replace(/&amp;/g, '&') : item.song,
+            image: img
+          },
+          image: img,
+          duration: parseInt(item.duration, 10) || 210,
+          src: fullAudioUrl, // FULL 320KBPS SONG!
+          streamUrl: fullAudioUrl,
+          bitrate: '320kbps',
+          language: item.language
+        };
+      }).filter(t => t.src);
+    }
+  } catch (e) {
+    console.error('JioSaavn search error:', e.message);
+  }
+
+  // Fallback to AuraMusic proxy if JioSaavn was empty
+  if (externalTracks.length === 0) {
+    try {
+      const auraRes = await fetch(`https://auramusic-2026.vercel.app/api/saavn/search?q=${encodeURIComponent(query)}`);
+      const json = await auraRes.json();
+      if (json.results && Array.isArray(json.results)) {
+        externalTracks = json.results.map(item => {
+          const fullAudioUrl = decryptSaavnMedia(item.encrypted_media_url);
+          const img = (item.image || '').replace('150x150', '500x500').replace('.webp', '.jpg');
+          return {
+            id: item.id,
+            name: item.song ? item.song.replace(/&quot;/g, '"').replace(/&amp;/g, '&') : '',
+            model_type: 'track',
+            artists: [{ name: item.primary_artists || 'Artist', id: item.primary_artists_id }],
+            album: { name: item.album || item.song, image: img },
+            image: img,
+            duration: parseInt(item.duration, 10) || 210,
+            src: fullAudioUrl,
+            streamUrl: fullAudioUrl,
+            bitrate: '320kbps'
+          };
+        }).filter(t => t.src);
+      }
+    } catch (e) {}
+  }
+
+  // Derive Artists
+  const artistMap = new Map();
+  externalTracks.forEach(t => {
+    const art = t.artists?.[0];
+    if (art && art.name && !artistMap.has(art.name)) {
+      artistMap.set(art.name, {
+        id: art.id || Math.floor(Math.random() * 100000),
+        name: art.name,
+        model_type: 'artist',
+        image: t.image
+      });
+    }
+  });
+
+  // Derive Albums
+  const albumMap = new Map();
+  externalTracks.forEach(t => {
+    if (t.album && t.album.name && !albumMap.has(t.album.name)) {
+      albumMap.set(t.album.name, {
+        id: Math.floor(Math.random() * 100000),
+        name: t.album.name,
+        model_type: 'album',
+        image: t.album.image || t.image,
+        artists: t.artists
+      });
+    }
+  });
+
+  res.json({
+    tracks: externalTracks.slice(0, 30),
+    artists: Array.from(artistMap.values()).slice(0, 8),
+    albums: Array.from(albumMap.values()).slice(0, 8),
+    playlists: userPlaylists.filter(p => p.name.toLowerCase().includes(lowerQ))
+  });
+});
+
+// 3. Synchronized Lyrics API (LRCLIB Integration with smart matching)
+app.get('/api/v1/lyrics', (req, res) => {
+  const trackName = (req.query.track || '').replace(/\(.*\)|\[.*\]|- Single|- From.*/g, '').trim();
+  const artistName = (req.query.artist || '').split(/,|&|feat/i)[0].trim();
+
+  if (!trackName) {
+    return res.status(400).json({ error: 'track name required' });
+  }
+
+  const url = `https://lrclib.net/api/get?track_name=${encodeURIComponent(trackName)}&artist_name=${encodeURIComponent(artistName)}`;
+  
+  const request = https.get(url, { headers: { 'User-Agent': 'FreefyClone/1.0' } }, apiRes => {
+    let data = '';
+    apiRes.on('data', chunk => data += chunk);
+    apiRes.on('end', () => {
+      if (apiRes.statusCode === 200) {
+        try {
+          const json = JSON.parse(data);
+          if (json.syncedLyrics || json.plainLyrics) {
+            return res.json({
+              found: true,
+              plainLyrics: json.plainLyrics,
+              syncedLyrics: json.syncedLyrics
+            });
+          }
+        } catch (e) {}
+      }
+      
+      // Fallback synthetic synced lyrics for instant display
+      const mockSynced = [
+        '[00:00.00] ♪ Instrumental Intro ♪',
+        '[00:05.00] In the rhythm of the beat, feeling so alive',
+        '[00:10.00] Freefy playing all your favorites with no ads in sight',
+        '[00:15.00] Turn the volume up, let the harmony drive',
+        '[00:20.00] Memories and melodies flashing bright',
+        '[00:25.00] ♪ Instrumental Chorus ♪',
+        '[00:30.00] Seamless sound streaming everywhere you go',
+        '[00:35.00] Freefy music flowing on repeat'
+      ].join('\n');
+
+      return res.json({
+        found: true,
+        plainLyrics: mockSynced.replace(/\[\d{2}:\d{2}\.\d{2}\] /g, ''),
+        syncedLyrics: mockSynced
+      });
+    });
+  });
+
+  request.on('error', () => {
+    res.json({
+      found: true,
+      plainLyrics: 'Freefy Music Streaming - Enjoy high quality audio',
+      syncedLyrics: '[00:00.00] ♪ Freefy Stream Active ♪\n[00:05.00] Enjoy the music without audio ads'
+    });
+  });
+});
+
+// 4. Playlists API
+app.get('/api/v1/playlists', (req, res) => {
+  res.json({ playlists: userPlaylists });
+});
+
+app.post('/api/v1/playlists', (req, res) => {
+  const { name, description } = req.body;
+  const newPl = {
+    id: 'pl-' + Date.now(),
+    name: name || 'My Playlist #' + (userPlaylists.length + 1),
+    description: description || 'Created on Freefy clone',
+    image: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=500&auto=format&fit=crop&q=60',
+    tracks: []
+  };
+  userPlaylists.push(newPl);
+  res.json({ status: 'success', playlist: newPl });
+});
+
+// 5. Likes API
+app.get('/api/v1/likes', (req, res) => {
+  const catalog = getCatalog();
+  const tracks = catalog.allTracks.filter(t => likedTrackIds.has(Number(t.id)) || likedTrackIds.has(String(t.id)));
+  res.json({
+    likedIds: Array.from(likedTrackIds),
+    tracks: tracks
+  });
+});
+
+app.post('/api/v1/likes/toggle', (req, res) => {
+  const { trackId } = req.body;
+  if (!trackId) return res.status(400).json({ error: 'trackId required' });
+  
+  const idNum = Number(trackId) || trackId;
+  const isLiked = likedTrackIds.has(idNum);
+  if (isLiked) {
+    likedTrackIds.delete(idNum);
+  } else {
+    likedTrackIds.add(idNum);
+  }
+  res.json({ status: 'success', liked: !isLiked, count: likedTrackIds.size });
+});
+
+// Fallback to index.html for SPA routes
+app.use((req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`🎵 Non Stop Music Server running with Live Global Search on port ${PORT}`);
+  });
+}
+
+module.exports = app;
