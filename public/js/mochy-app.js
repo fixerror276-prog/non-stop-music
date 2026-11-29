@@ -27,7 +27,6 @@
     el.screenHome = document.getElementById('screen-home');
     el.screenSearch = document.getElementById('screen-search');
     el.screenLibrary = document.getElementById('screen-library');
-    el.screenSettings = document.getElementById('screen-settings');
 
     // Hero elements
     el.heroBanner = document.getElementById('hero-banner');
@@ -35,34 +34,31 @@
     el.heroPlayAction = document.getElementById('hero-play-action');
     el.heroCell1 = document.getElementById('hero-cell-1');
     el.heroCell2 = document.getElementById('hero-cell-2');
-    el.heroCell3 = document.getElementById('hero-cell-3');
-    el.heroCell4 = document.getElementById('hero-cell-4');
 
     // Horizontal Carousel Rows
     el.rowRecentlyPlayed = document.getElementById('row-recently-played');
     el.rowQuickPicks = document.getElementById('row-quick-picks');
     el.rowTrendingHits = document.getElementById('row-trending-hits');
 
-    // Search
+    // Search Hub & List Elements
     el.searchInput = document.getElementById('mochy-search-input');
+    el.searchClearBtn = document.getElementById('search-clear-btn');
     el.searchList = document.getElementById('search-list-container');
+    el.searchHub = document.getElementById('search-hub-container');
+    el.recentChips = document.getElementById('recent-chips-container');
+    el.btnClearRecent = document.getElementById('btn-clear-recent');
 
     // Library
     el.libraryList = document.getElementById('library-list-container');
     el.libFilterLiked = document.getElementById('lib-filter-liked');
     el.libFilterHistory = document.getElementById('lib-filter-history');
 
-    // Settings / Lab
-    el.sliderBass = document.getElementById('slider-bass');
-    el.sliderTreble = document.getElementById('slider-treble');
-    el.bassVal = document.getElementById('bass-val');
-    el.trebleVal = document.getElementById('treble-val');
-
     // Mini Player
     el.miniPlayerBar = document.getElementById('mini-player-bar');
     el.miniPlayerCover = document.getElementById('mini-player-cover');
     el.miniPlayerTitle = document.getElementById('mini-player-title');
     el.miniPlayerArtist = document.getElementById('mini-player-artist');
+    el.miniProgressActive = document.getElementById('mini-progress-active');
     el.miniPlayToggle = document.getElementById('mini-play-toggle');
     el.miniIconState = document.getElementById('mini-icon-state');
     el.miniNextBtn = document.getElementById('mini-next-btn');
@@ -145,23 +141,24 @@
     };
   }
 
-  // Search API fetcher
-  async function searchSongs(query, filter = 'songs') {
+  // Fast Search API fetcher (User's direct JioSaavn lossless endpoints)
+  async function searchSongs(query) {
     let raw = [];
     try {
-      const res = await fetch(`/api/search?q=${encodeURIComponent(query)}&type=${filter}`);
+      const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
       if (res.ok) {
         const d = await res.json();
-        raw = Array.isArray(d) ? d : (d.results || d.songs || []);
+        raw = d.results || d.songs || [];
       }
     } catch (e) {}
 
+    // Fallback to local /api/v1/search
     if (!raw || raw.length === 0) {
       try {
-        const res = await fetch(`https://mochy-music-api.vercel.app/api/search?q=${encodeURIComponent(query)}&filter=${filter}`);
+        const res = await fetch(`/api/v1/search?q=${encodeURIComponent(query)}`);
         if (res.ok) {
           const d = await res.json();
-          raw = d.results || [];
+          raw = d.tracks || [];
         }
       } catch (e) {}
     }
@@ -534,30 +531,124 @@
       });
     }
 
-    // Search Input
+    // ========================================================================
+    // SEARCH HUB (Recent Searches, Trending Searches & Categories)
+    // ========================================================================
+    function getRecentSearches() {
+      try {
+        return JSON.parse(localStorage.getItem('mochy_recent_searches')) || ["Kesariya", "Arijit Singh", "Taylor Swift", "Karan Aujla", "Diljit Dosanjh"];
+      } catch (e) {
+        return ["Kesariya", "Arijit Singh", "Taylor Swift", "Karan Aujla", "Diljit Dosanjh"];
+      }
+    }
+
+    function saveRecentSearch(q) {
+      if (!q) return;
+      let list = getRecentSearches().filter(item => item.toLowerCase() !== q.toLowerCase());
+      list.unshift(q);
+      if (list.length > 8) list.pop();
+      localStorage.setItem('mochy_recent_searches', JSON.stringify(list));
+      renderRecentSearches();
+    }
+
+    function renderRecentSearches() {
+      if (!el.recentChips) return;
+      const list = getRecentSearches();
+      el.recentChips.innerHTML = '';
+      list.forEach(item => {
+        const chip = document.createElement('span');
+        chip.className = 'search-chip';
+        chip.dataset.q = item;
+        chip.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>${item}`;
+        chip.addEventListener('click', () => {
+          triggerSearch(item);
+        });
+        el.recentChips.appendChild(chip);
+      });
+    }
+
+    async function triggerSearch(query) {
+      if (!el.searchInput) return;
+      el.searchInput.value = query;
+      if (el.searchClearBtn) el.searchClearBtn.style.display = 'block';
+      if (el.searchHub) el.searchHub.style.display = 'none';
+      if (el.searchList) {
+        el.searchList.style.display = 'block';
+        el.searchList.innerHTML = '<div style="padding:24px; color:var(--text-secondary); text-align:center;">Searching songs...</div>';
+      }
+      saveRecentSearch(query);
+      const songs = await searchSongs(query);
+      if (el.searchList) {
+        el.searchList.innerHTML = '';
+        if (songs.length === 0) {
+          el.searchList.innerHTML = '<div style="padding:24px; color:var(--text-muted); text-align:center;">No songs found.</div>';
+          return;
+        }
+        songs.forEach(s => el.searchList.appendChild(createSongRow(s, songs)));
+      }
+    }
+
+    // Initialize Recent Searches
+    renderRecentSearches();
+
+    // Search Input Listener
     let searchTimer = null;
     if (el.searchInput) {
       el.searchInput.addEventListener('input', (e) => {
         const q = e.target.value.trim();
         clearTimeout(searchTimer);
+        if (el.searchClearBtn) el.searchClearBtn.style.display = q ? 'block' : 'none';
         if (!q) {
-          if (el.searchList) el.searchList.innerHTML = '';
+          if (el.searchList) {
+            el.searchList.style.display = 'none';
+            el.searchList.innerHTML = '';
+          }
+          if (el.searchHub) el.searchHub.style.display = 'block';
           return;
         }
-        searchTimer = setTimeout(async () => {
-          if (el.searchList) el.searchList.innerHTML = '<div style="padding:20px; color:var(--text-muted);">Searching Mochy...</div>';
-          const songs = await searchSongs(q, 'songs');
-          if (el.searchList) {
-            el.searchList.innerHTML = '';
-            if (songs.length === 0) {
-              el.searchList.innerHTML = '<div style="padding:20px; color:var(--text-muted);">No songs found.</div>';
-              return;
-            }
-            songs.forEach(s => el.searchList.appendChild(createSongRow(s, songs)));
-          }
-        }, 300);
+        if (el.searchHub) el.searchHub.style.display = 'none';
+        if (el.searchList) el.searchList.style.display = 'block';
+
+        searchTimer = setTimeout(() => {
+          triggerSearch(q);
+        }, 220);
       });
     }
+
+    // Clear Search Input Button
+    if (el.searchClearBtn) {
+      el.searchClearBtn.addEventListener('click', () => {
+        if (el.searchInput) el.searchInput.value = '';
+        el.searchClearBtn.style.display = 'none';
+        if (el.searchList) {
+          el.searchList.style.display = 'none';
+          el.searchList.innerHTML = '';
+        }
+        if (el.searchHub) el.searchHub.style.display = 'block';
+      });
+    }
+
+    // Clear All Recent Searches
+    if (el.btnClearRecent) {
+      el.btnClearRecent.addEventListener('click', () => {
+        localStorage.setItem('mochy_recent_searches', '[]');
+        renderRecentSearches();
+      });
+    }
+
+    // Trending Chips Click Listeners
+    document.querySelectorAll('.trending-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        triggerSearch(chip.dataset.q);
+      });
+    });
+
+    // Browse Category Cards Click Listeners
+    document.querySelectorAll('.browse-cat-card').forEach(card => {
+      card.addEventListener('click', () => {
+        triggerSearch(card.dataset.q);
+      });
+    });
 
     // Library Filter Tabs
     if (el.libFilterLiked && el.libFilterHistory) {
@@ -577,22 +668,6 @@
       });
     }
 
-    // Audio Lab Sliders
-    if (el.sliderBass) {
-      el.sliderBass.addEventListener('input', (e) => {
-        const v = parseInt(e.target.value, 10);
-        if (el.bassVal) el.bassVal.textContent = `${v >= 0 ? '+' : ''}${v} dB`;
-        window.MochyAudio.setBassBoost(v);
-      });
-    }
-    if (el.sliderTreble) {
-      el.sliderTreble.addEventListener('input', (e) => {
-        const v = parseInt(e.target.value, 10);
-        if (el.trebleVal) el.trebleVal.textContent = `${v >= 0 ? '+' : ''}${v} dB`;
-        window.MochyAudio.setTreble(v);
-      });
-    }
-
     // Audio Engine Callbacks
     window.MochyAudio.onTimeUpdateCallback = (curr, dur) => {
       if (el.playerScrubSlider && dur > 0) {
@@ -601,6 +676,10 @@
       }
       if (el.playerTimeElapsed) el.playerTimeElapsed.textContent = formatTime(curr);
       if (el.playerTimeDuration && dur > 0) el.playerTimeDuration.textContent = formatTime(dur);
+
+      if (el.miniProgressActive && dur > 0) {
+        el.miniProgressActive.style.width = `${Math.min(100, (curr / dur) * 100)}%`;
+      }
 
       if (window.MochyLyrics) {
         window.MochyLyrics.updateTime(curr);

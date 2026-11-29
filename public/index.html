@@ -48,12 +48,10 @@
     <main id="screen-home" style="display: block;">
       <!-- Hero Carousel (58vh) -->
       <section class="hero-section" id="hero-banner">
-        <!-- 4-Grid Background Collage -->
+        <!-- 2-Grid Background Collage (Clean full-height split without vertical seam cuts) -->
         <div class="hero-background-collage">
           <img class="hero-bg-cell" id="hero-cell-1" src="https://c.saavncdn.com/030/Valentine-Mashup-2026-Hindi-2026-20260213171140-500x500.jpg" alt="Valentine Mashup 2026" />
           <img class="hero-bg-cell" id="hero-cell-2" src="https://c.saavncdn.com/608/Ae-Dil-Hai-Mushkil-Deluxe-Edition-Hindi-2016-500x500.jpg" alt="Ae Dil Hai Mushkil" />
-          <img class="hero-bg-cell" id="hero-cell-3" src="https://c.saavncdn.com/030/Valentine-Mashup-2026-Hindi-2026-20260213171140-500x500.jpg" alt="Valentine Mashup 2026" />
-          <img class="hero-bg-cell" id="hero-cell-4" src="https://c.saavncdn.com/608/Ae-Dil-Hai-Mushkil-Deluxe-Edition-Hindi-2016-500x500.jpg" alt="Ae Dil Hai Mushkil" />
         </div>
         <div class="hero-vignette-overlay"></div>
 
@@ -108,15 +106,87 @@
     </main>
 
     <!-- ==========================================================================
-         SCREEN 2: SEARCH
+         SCREEN 2: SEARCH (With Recent Searches, Trending, Categories & Live Results)
          ========================================================================== -->
     <main id="screen-search" class="screen-container">
       <h1 class="screen-header-title">Search</h1>
       <div class="mochy-search-bar">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#9e9ea6" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
         <input type="text" id="mochy-search-input" placeholder="Search songs, artists, albums..." autocomplete="off" />
+        <button id="search-clear-btn" style="display:none; background:none; border:none; color:#9e9ea6; font-size:1.2rem; cursor:pointer; padding:0 8px;">&times;</button>
       </div>
-      <div id="search-list-container"></div>
+
+      <!-- Live Search Results (shown when searching) -->
+      <div id="search-list-container" style="display: none;"></div>
+
+      <!-- Search Hub: Recent, Trending, Categories (shown when search box is empty) -->
+      <div id="search-hub-container">
+        <!-- 1. Recent Searches -->
+        <div class="search-hub-section" id="section-recent-searches">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <div style="font-weight:700; font-size:1rem; color:#ffffff;">Recent searches</div>
+            <button id="btn-clear-recent" style="background:none; border:none; color:var(--text-secondary); font-size:0.8rem; cursor:pointer;">Clear all</button>
+          </div>
+          <div class="recent-chips-wrap" id="recent-chips-container">
+            <span class="search-chip" data-q="Kesariya"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>Kesariya</span>
+            <span class="search-chip" data-q="Arijit Singh"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>Arijit Singh</span>
+            <span class="search-chip" data-q="Taylor Swift"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>Taylor Swift</span>
+            <span class="search-chip" data-q="Karan Aujla"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>Karan Aujla</span>
+            <span class="search-chip" data-q="Diljit Dosanjh"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>Diljit Dosanjh</span>
+          </div>
+        </div>
+
+        <!-- 2. Trending Searches -->
+        <div class="search-hub-section" style="margin-top:22px;">
+          <div style="font-weight:700; font-size:1rem; color:#ffffff; margin-bottom:12px;">Trending searches 🔥</div>
+          <div class="recent-chips-wrap" id="trending-chips-container">
+            <span class="search-chip trending-chip" data-q="Valentine Mashup 2026">Valentine Mashup 2026</span>
+            <span class="search-chip trending-chip" data-q="Arijit Singh">Arijit Singh</span>
+            <span class="search-chip trending-chip" data-q="Pritam Romance">Pritam Romance</span>
+            <span class="search-chip trending-chip" data-q="Bajrangi Bhaijaan">Bajrangi Bhaijaan</span>
+            <span class="search-chip trending-chip" data-q="Punjabi Pop Hits">Punjabi Pop Hits</span>
+          </div>
+        </div>
+
+        <!-- 3. Browse All Categories (A to Z) -->
+        <div class="search-hub-section" style="margin-top:24px; padding-bottom: 30px;">
+          <div style="font-weight:700; font-size:1rem; color:#ffffff; margin-bottom:14px;">Browse all categories (A to Z)</div>
+          <div class="browse-categories-grid">
+            <div class="browse-cat-card" data-q="Bollywood Hits" style="background: linear-gradient(135deg, #fe4559 0%, #ff758c 100%);">
+              <span class="cat-card-title">Bollywood Hits</span>
+              <span class="cat-card-sub">Arijit, Pritam, Shreya</span>
+            </div>
+            <div class="browse-cat-card" data-q="Punjabi Pop" style="background: linear-gradient(135deg, #f97316 0%, #fbbf24 100%);">
+              <span class="cat-card-title">Punjabi Pop</span>
+              <span class="cat-card-sub">Karan Aujla, Diljit, AP</span>
+            </div>
+            <div class="browse-cat-card" data-q="Romantic Songs Hindi" style="background: linear-gradient(135deg, #ec4899 0%, #f43f5e 100%);">
+              <span class="cat-card-title">Romantic Melodies</span>
+              <span class="cat-card-sub">Love songs & duets</span>
+            </div>
+            <div class="browse-cat-card" data-q="Lo-Fi Chill" style="background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);">
+              <span class="cat-card-title">Lo-Fi & Chill</span>
+              <span class="cat-card-sub">Focus & midnight study</span>
+            </div>
+            <div class="browse-cat-card" data-q="Global Hits" style="background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%);">
+              <span class="cat-card-title">Global Pop</span>
+              <span class="cat-card-sub">Trending worldwide</span>
+            </div>
+            <div class="browse-cat-card" data-q="Hip-Hop Hindi" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+              <span class="cat-card-title">Hip-Hop & Rap</span>
+              <span class="cat-card-sub">Beats & street anthems</span>
+            </div>
+            <div class="browse-cat-card" data-q="Party Dance" style="background: linear-gradient(135deg, #8b5cf6 0%, #d946ef 100%);">
+              <span class="cat-card-title">Party & Dance</span>
+              <span class="cat-card-sub">Club & EDM bangers</span>
+            </div>
+            <div class="browse-cat-card" data-q="Bhakti Devotional" style="background: linear-gradient(135deg, #eab308 0%, #ea580c 100%);">
+              <span class="cat-card-title">Devotional</span>
+              <span class="cat-card-sub">Bhakti & morning prayers</span>
+            </div>
+          </div>
+        </div>
+      </div>
     </main>
 
     <!-- ==========================================================================
@@ -132,36 +202,12 @@
     </main>
 
     <!-- ==========================================================================
-         SCREEN 4: MOCHY SETTINGS / AUDIO LAB
-         ========================================================================== -->
-    <main id="screen-settings" class="screen-container">
-      <h1 class="screen-header-title">Mochy Lab & Audio</h1>
-      <div style="background:#141418; border-radius: 20px; padding: 20px; margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.08);">
-        <div style="font-size: 1.1rem; font-weight: 700; margin-bottom: 4px;">Hardware Equalizer</div>
-        <div style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 18px;">Sub-second decoded OPUS stream with BiquadFilter boost</div>
-        
-        <div style="margin-bottom: 16px;">
-          <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
-            <span>Bass Boost</span>
-            <span id="bass-val" style="color:var(--accent-purple); font-weight:700;">+0 dB</span>
-          </div>
-          <input type="range" id="slider-bass" class="player-range" min="-10" max="15" value="0" />
-        </div>
-
-        <div>
-          <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
-            <span>Treble Clarity</span>
-            <span id="treble-val" style="color:var(--accent-peach); font-weight:700;">+0 dB</span>
-          </div>
-          <input type="range" id="slider-treble" class="player-range" min="-10" max="15" value="0" />
-        </div>
-      </div>
-    </main>
-
-    <!-- ==========================================================================
-         FLOATING MINI-PLAYER (Exact UI from screenshot)
+         FLOATING MINI-PLAYER (Exact UI with Live Progress)
          ========================================================================== -->
     <div class="floating-mini-player" id="mini-player-bar" style="display: flex;">
+      <div id="mini-progress-fill" style="position: absolute; bottom: 0; left: 16px; right: 16px; height: 3px; background: rgba(255,255,255,0.08); border-radius: 99px; overflow: hidden;">
+        <div id="mini-progress-active" style="width: 0%; height: 100%; background: #fe4559; transition: width 0.25s linear;"></div>
+      </div>
       <button class="mini-options-btn" id="mini-options-btn" style="width: 44px; height: 44px; border-radius: 12px; background: #3e3e46; border: none; display: flex; align-items: center; justify-content: center; margin-right: 14px; flex-shrink: 0; color: #fff; cursor: pointer;" title="Options">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="5" cy="12" r="2.2"></circle><circle cx="12" cy="12" r="2.2"></circle><circle cx="19" cy="12" r="2.2"></circle></svg>
       </button>
@@ -185,9 +231,9 @@
     </div>
 
     <!-- ==========================================================================
-         FLOATING STADIUM BOTTOM NAVIGATION CAPSULE (Mochy Pill Bar)
+         FLOATING STADIUM BOTTOM NAVIGATION CAPSULE (Clean 3-Tab Pill Bar)
          ========================================================================== -->
-    <nav class="stadium-bottom-bar">
+    <nav class="stadium-bottom-bar" style="width: min(280px, calc(100% - 32px));">
       <!-- 1. Home (Filled House) -->
       <button class="stadium-tab-item active" data-screen="home" title="Home">
         <svg viewBox="0 0 24 24" fill="currentColor">
@@ -203,7 +249,7 @@
         </svg>
       </button>
 
-      <!-- 3. Library (Exact vector from Mochy lib_outline.xml) -->
+      <!-- 3. Library (Music Library Outline) -->
       <button class="stadium-tab-item" data-screen="library" title="Library">
         <svg viewBox="0 0 57 51" fill="none">
           <path d="M45 4H18C13.5817 4 10 7.58172 10 12V39C10 43.4183 13.5817 47 18 47H45C49.4183 47 53 43.4183 53 39V12C53 7.58172 49.4183 4 45 4Z" stroke="currentColor" stroke-width="5" />
@@ -211,15 +257,6 @@
           <path d="M22 31.5C22 28.4624 24.4624 26 27.5 26H29.5C32.5376 26 35 28.4624 35 31.5C35 34.5376 32.5376 37 29.5 37H27.5C24.4624 37 22 34.5376 22 31.5Z" fill="currentColor" />
           <path d="M31 17C31 15.8954 31.8954 15 33 15C34.1046 15 35 15.8954 35 17V30C35 31.1046 34.1046 32 33 32C31.8954 32 31 31.1046 31 30V17Z" fill="currentColor" />
           <path d="M31 17C31 15.8954 31.8954 15 33 15H39C40.1046 15 41 15.8954 41 17C41 18.1046 40.1046 19 39 19H33C31.8954 19 31 18.1046 31 17Z" fill="currentColor" />
-        </svg>
-      </button>
-
-      <!-- 4. Mochy Lab / Settings (Exact vector from Mochy nav_mochy_filled.xml) -->
-      <button class="stadium-tab-item" data-screen="settings" title="Mochy Lab">
-        <svg viewBox="0 0 135.16 135.16" fill="currentColor">
-          <g transform="translate(-55.67, -50.42)">
-            <path d="M167.25 89.854Q175.118 94.397 179.435 102.186Q183.5 109.52 183.5 118Q183.5 126.48 179.435 133.814Q175.911 140.172 170.022 144.367C170.505 143.937 170.697 143.632 170.5 143.5C169.27 143.5 148.191 143.836 140.653 143.957C133.656 142.69 128.068 139.616 123.933 136.046C118.758 131.578 116.223 126.672 115.735 124.009C115.187 121.021 112.321 119.043 109.333 119.59C106.346 120.138 104.367 123.003 104.915 125.991C105.973 131.768 110.238 138.754 116.745 144.372C123.411 150.128 132.822 154.806 144.683 155.491C144.789 155.497 144.894 155.5 145 155.5H150.859L150.907 155.582L111.75 178.189Q103.882 182.731 94.978 182.576Q86.594 182.429 79.25 178.189Q71.906 173.949 67.587 166.761Q63 159.128 63 150.043V85.957Q63 76.872 67.587 69.239Q71.906 62.051 79.25 57.811Q86.594 53.571 94.978 53.425Q103.882 53.269 111.75 57.811ZM92.75 108.509Q91.304 110.269 91.526 112.537Q91.749 114.804 93.509 116.25Q95.269 117.696 97.537 117.474Q99.804 117.251 101.25 115.491L108.5 106.665L115.75 115.491Q117.196 117.251 119.463 117.474Q121.731 117.696 123.491 116.25Q125.251 114.804 125.474 112.537Q125.696 110.269 124.25 108.509L112.75 94.509Q112.408 94.092 111.991 93.75Q110.231 92.304 107.963 92.526Q105.696 92.749 104.25 94.509Z" />
-          </g>
         </svg>
       </button>
     </nav>
