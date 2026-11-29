@@ -1,4 +1,4 @@
-const CACHE_NAME = 'auramusic-v3.29';
+const CACHE_NAME = 'auramusic-webapk-v4.2';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -6,14 +6,16 @@ const STATIC_ASSETS = [
   '/logo.png',
   '/icon-192.png',
   '/icon-512.png',
-  '/assets/index-aura3.js',
-  '/assets/index-D7KSEyRA.css',
-  '/prefetch.v3.js',
-  '/freefy-auth.js',
-  '/aura-smart.js'
+  '/css/mochy.css',
+  '/js/mochy-audio.js',
+  '/js/mochy-lyrics.js',
+  '/js/aura-snow.js',
+  '/js/mochy-app.js',
+  '/otp-auth.js',
+  '/js/aura-pwa.js'
 ];
 
-// Install: Cache complete app shell for full offline support
+// Install: Cache complete app shell for full offline support & WebAPK validation
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -41,65 +43,30 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Fetch: Network first for APIs, Cache First with Network Fallback for App Shell & Static Assets
+// Fetch: Network first for dynamic APIs & audio streaming, Cache First for app shell
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // Bypass cache for external CDNs, YouTube API, and dynamic API endpoints
+  // Bypass cache for audio streams & dynamic APIs
   if (
     url.pathname.startsWith('/api/') ||
-    url.hostname.includes('saavncdn.com') ||
-    url.hostname.includes('googlevideo.com') ||
-    url.hostname.includes('youtube.com') ||
-    url.hostname.includes('mongodb.net') ||
-    url.hostname.includes('lrclib.net')
+    url.hostname.includes('saavncdn') ||
+    url.hostname.includes('googlevideo') ||
+    url.hostname.includes('googleapis')
   ) {
-    return; // Direct network
-  }
-
-  // Handle HTML navigation: Cache first when offline, network first when online
-  if (event.request.mode === 'navigate') {
-    event.respondWith(
-      fetch(event.request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const copy = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-          }
-          return networkResponse;
-        })
-        .catch(() => caches.match('/index.html').then((res) => res || caches.match('/')))
-    );
     return;
   }
 
-  // Cache-first strategy for local scripts, css, icons so app opens INSTANTLY offline
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        // Fetch in background to update cache if online
-        fetch(event.request).then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, networkResponse));
-          }
-        }).catch(() => {});
-        return cachedResponse;
-      }
-
-      return fetch(event.request).then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
-          const responseToCache = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseToCache);
-          });
+    caches.match(event.request).then((cached) => {
+      if (cached) return cached;
+      return fetch(event.request).then((res) => {
+        if (res.status === 200 && event.request.method === 'GET') {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
         }
-        return networkResponse;
-      }).catch(() => {
-        // Offline fallback for assets
-        if (event.request.destination === 'image') {
-          return caches.match('/icon-192.png');
-        }
-      });
+        return res;
+      }).catch(() => caches.match('/index.html'));
     })
   );
 });
