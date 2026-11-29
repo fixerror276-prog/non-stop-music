@@ -1250,6 +1250,8 @@ body.screen-is-search .mochy-top-bar {
 .aura-search-header-box:before {
   display: none !important; /* Only top-right frost on search header, exactly like Screenshot 2 */
 }
+
+.aura-search-header-box:after {
   width: 180px;
   height: 32px;
   pointer-events: none;
@@ -1258,10 +1260,13 @@ body.screen-is-search .mochy-top-bar {
 }
 
 .aura-search-top-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 14px;
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  margin-bottom: 14px !important;
+  width: 100% !important;
 }
 
 .aura-search-brand {
@@ -1269,6 +1274,7 @@ body.screen-is-search .mochy-top-bar {
   align-items: center;
   gap: 10px;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .aura-brand-icon {
@@ -1294,6 +1300,7 @@ body.screen-is-search .mochy-top-bar {
   font-size: 1.35rem;
   font-weight: 800;
   letter-spacing: -0.03em;
+  white-space: nowrap;
 }
 
 .search-avatar-btn {
@@ -1305,6 +1312,10 @@ body.screen-is-search .mochy-top-bar {
   border: 1.5px solid rgba(255, 255, 255, 0.25);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
   flex-shrink: 0;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .search-avatar-btn img {

@@ -1385,6 +1385,8 @@
   function updateTopBarAvatar() {
     const guestIcon = document.getElementById('top-profile-guest-icon');
     const userImg = document.getElementById('top-profile-img');
+    const searchGuestIcon = document.getElementById('search-profile-guest-icon');
+    const searchUserImg = document.getElementById('search-profile-img');
     const signedIn = isUserSignedIn();
     const user = getUserProfile();
 
@@ -1394,11 +1396,21 @@
         userImg.src = user.avatar;
         userImg.style.display = 'block';
       }
+      if (searchGuestIcon) searchGuestIcon.style.display = 'none';
+      if (searchUserImg) {
+        searchUserImg.src = user.avatar;
+        searchUserImg.style.display = 'block';
+      }
     } else {
       if (guestIcon) guestIcon.style.display = 'block';
       if (userImg) {
         userImg.src = '';
         userImg.style.display = 'none';
+      }
+      if (searchGuestIcon) searchGuestIcon.style.display = 'block';
+      if (searchUserImg) {
+        searchUserImg.src = '';
+        searchUserImg.style.display = 'none';
       }
     }
   }
@@ -1727,11 +1739,71 @@
       });
     }
 
-    // Mini Player Click -> Open Modal
+    // Fast-Scroll & Momentum Detection: Prevents accidental opening of Full Player Modal during fast scrolls
+    let lastGlobalScrollTime = 0;
+    let isScrollingActive = false;
+    let scrollDebounceTimer = null;
+
+    const onGlobalScroll = () => {
+      lastGlobalScrollTime = Date.now();
+      isScrollingActive = true;
+      clearTimeout(scrollDebounceTimer);
+      scrollDebounceTimer = setTimeout(() => {
+        isScrollingActive = false;
+      }, 350);
+    };
+
+    window.addEventListener('scroll', onGlobalScroll, { capture: true, passive: true });
+    document.addEventListener('scroll', onGlobalScroll, { capture: true, passive: true });
+
+    // Touch gesture tracking on mini player to distinguish swipe/scroll from stationary tap
+    let miniTouchStartX = 0;
+    let miniTouchStartY = 0;
+    let miniTouchStartTime = 0;
+    let miniTouchMoved = false;
+
+    if (el.miniPlayerBar) {
+      el.miniPlayerBar.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches[0]) {
+          miniTouchStartX = e.touches[0].clientX;
+          miniTouchStartY = e.touches[0].clientY;
+          miniTouchStartTime = Date.now();
+          miniTouchMoved = false;
+        }
+      }, { passive: true });
+
+      el.miniPlayerBar.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches[0]) {
+          const dx = Math.abs(e.touches[0].clientX - miniTouchStartX);
+          const dy = Math.abs(e.touches[0].clientY - miniTouchStartY);
+          if (dx > 6 || dy > 6) {
+            miniTouchMoved = true;
+          }
+        }
+      }, { passive: true });
+    }
+
+    const triggerSafePlayerOpen = (e) => {
+      if (e) {
+        if (e.target.closest('.mini-btn') || e.target.closest('.mini-action-icon-btn') || e.target.closest('#mini-progress-fill')) {
+          return;
+        }
+      }
+      const now = Date.now();
+      // Block if user dragged or swiped their finger
+      if (miniTouchMoved) return;
+      // Block if page is actively scrolling or momentum scrolling finished < 350ms ago
+      if (isScrollingActive || (now - lastGlobalScrollTime < 350)) return;
+      // Block if long press or held down
+      if (miniTouchStartTime > 0 && (now - miniTouchStartTime > 450)) return;
+
+      openPlayerModal();
+    };
+
+    // Mini Player Click -> Safe Open Modal
     if (el.miniPlayerBar) {
       el.miniPlayerBar.addEventListener('click', (e) => {
-        if (e.target.closest('.mini-btn') || e.target.closest('.mini-action-icon-btn')) return;
-        openPlayerModal();
+        triggerSafePlayerOpen(e);
       });
     }
 
@@ -1777,17 +1849,17 @@
       if (nav) nav.style.display = 'flex';
     }
 
-    // Mini Cover & Info Click to open Full Player
+    // Mini Cover & Info Click to open Full Player (via safe gesture check)
     if (el.miniCoverClick) {
       el.miniCoverClick.addEventListener('click', (e) => {
         e.stopPropagation();
-        openPlayerModal();
+        triggerSafePlayerOpen(e);
       });
     }
     if (el.miniPlayerInfo) {
       el.miniPlayerInfo.addEventListener('click', (e) => {
         e.stopPropagation();
-        openPlayerModal();
+        triggerSafePlayerOpen(e);
       });
     }
 
