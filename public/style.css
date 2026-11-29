@@ -1789,4 +1789,507 @@ body {
   background-color: #d93446;
 }
 
+/* ==========================================================================
+   Android & Mobile Base Auto-Detection & Responsive Architecture
+   ========================================================================== */
+.mobile-bottom-nav {
+  display: none;
+}
+
+.mobile-brand-title {
+  display: none;
+}
+
+.mobile-filter-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mobile-filter-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.filter-chip {
+  padding: 7px 16px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 9999px;
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s;
+}
+
+.filter-chip.active, .filter-chip:hover {
+  background: #ffffff;
+  color: #000000;
+  border-color: #ffffff;
+}
+
+.mobile-greeting-section {
+  margin-bottom: 24px;
+}
+
+.mobile-greeting-title {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #ffffff;
+  margin-bottom: 14px;
+  letter-spacing: -0.02em;
+}
+
+.mobile-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.quick-card {
+  display: flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.quick-card:hover {
+  background: rgba(255, 255, 255, 0.14);
+  transform: translateY(-2px);
+}
+
+.quick-card-thumb-liked {
+  width: 56px;
+  height: 56px;
+  background: linear-gradient(135deg, #450af5, #c4efd9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.quick-card-thumb-hits {
+  width: 56px;
+  height: 56px;
+  background: linear-gradient(135deg, #fe4559, #ff758c);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.quick-card-meta {
+  padding: 0 14px;
+  min-width: 0;
+}
+
+.quick-card-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quick-card-sub {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   Mobile & Android Viewport (Screen width <= 768px)
+   -------------------------------------------------------------------------- */
+@media (max-width: 768px) {
+  body {
+    overflow: hidden;
+    height: 100vh;
+    height: 100dvh;
+    width: 100vw;
+  }
+
+  .app-container {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    width: 100vw !important;
+    overflow: hidden !important;
+    position: relative !important;
+  }
+
+  /* 1. Hide Desktop Sidebar */
+  .sidebar {
+    display: none !important;
+  }
+
+  /* 2. Main Wrapper Full Width */
+  .main-wrapper {
+    flex: 1 !important;
+    width: 100% !important;
+    height: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    position: relative !important;
+  }
+
+  /* 3. Mobile Adaptive Topbar */
+  .topbar {
+    height: 56px !important;
+    padding: 0 16px !important;
+    background: rgba(18, 18, 18, 0.95) !important;
+    backdrop-filter: blur(16px) !important;
+    -webkit-backdrop-filter: blur(16px) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+    z-index: 50 !important;
+  }
+
+  .topbar-left {
+    flex: 1 !important;
+  }
+
+  .round-nav-btn {
+    display: none !important;
+  }
+
+  .mobile-brand-title {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    cursor: pointer !important;
+  }
+
+  .search-bar-container {
+    display: none !important;
+  }
+
+  .stream-quality-pill {
+    display: none !important;
+  }
+
+  .topbar-auth-btn {
+    padding: 6px 14px !important;
+    font-size: 0.82rem !important;
+    height: 32px !important;
+  }
+
+  /* 4. Content Area Touch Scrolling */
+  .content-scroll {
+    padding: 14px 16px 145px 16px !important; /* Space for mini player + bottom nav */
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+
+  /* 5. Hero Banner */
+  .hero-banner {
+    padding: 18px 16px !important;
+    margin-bottom: 20px !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 12px !important;
+  }
+
+  .hero-text h1 {
+    font-size: 1.35rem !important;
+    margin-bottom: 6px !important;
+  }
+
+  .hero-text p {
+    font-size: 0.82rem !important;
+    line-height: 1.35 !important;
+  }
+
+  .hero-cta {
+    width: 100% !important;
+  }
+
+  .hero-cta .btn-primary {
+    width: 100% !important;
+    justify-content: center !important;
+    padding: 10px !important;
+    font-size: 0.9rem !important;
+  }
+
+  /* 6. Quick Grid: 2 Columns on Mobile */
+  .mobile-quick-grid {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
+  }
+
+  .quick-card-thumb-liked,
+  .quick-card-thumb-hits {
+    width: 48px !important;
+    height: 48px !important;
+  }
+
+  .quick-card-title {
+    font-size: 0.82rem !important;
+  }
+
+  .quick-card-sub {
+    font-size: 0.72rem !important;
+  }
+
+  /* 7. Channel Sections & Horizontal Scrolling */
+  .channel-section {
+    margin-bottom: 24px !important;
+  }
+
+  .channel-title {
+    font-size: 1.15rem !important;
+  }
+
+  .channel-grid, .media-grid {
+    display: flex !important;
+    overflow-x: auto !important;
+    gap: 12px !important;
+    padding-bottom: 8px !important;
+    scroll-snap-type: x mandatory !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+  }
+
+  .channel-grid::-webkit-scrollbar,
+  .media-grid::-webkit-scrollbar {
+    display: none !important;
+  }
+
+  .channel-item, .media-card {
+    flex: 0 0 140px !important;
+    width: 140px !important;
+    scroll-snap-align: start !important;
+  }
+
+  .item-image, .card-img {
+    width: 140px !important;
+    height: 140px !important;
+    border-radius: 8px !important;
+  }
+
+  .item-name, .card-title {
+    font-size: 0.85rem !important;
+  }
+
+  /* 8. Track Table (Clean mobile rows without overflow) */
+  .track-table th:nth-child(3),
+  .track-table td:nth-child(3),
+  .track-table th:nth-child(4),
+  .track-table td:nth-child(4) {
+    display: none !important; /* Hide album and duration on mobile */
+  }
+
+  .track-table th:first-child,
+  .track-table td:first-child {
+    width: 24px !important;
+    padding: 8px 4px !important;
+  }
+
+  .track-cell-main {
+    gap: 8px !important;
+  }
+
+  .track-thumb {
+    width: 40px !important;
+    height: 40px !important;
+    border-radius: 6px !important;
+  }
+
+  .track-cell-title {
+    font-size: 0.85rem !important;
+    max-width: 170px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  .track-cell-artist {
+    font-size: 0.74rem !important;
+  }
+
+  /* 9. Floating Mini Player Bar (Native Android App feel) */
+  .player-bar {
+    position: fixed !important;
+    bottom: 64px !important;
+    left: 8px !important;
+    right: 8px !important;
+    width: calc(100% - 16px) !important;
+    height: 58px !important;
+    border-radius: 12px !important;
+    background: rgba(26, 26, 26, 0.96) !important;
+    backdrop-filter: blur(20px) !important;
+    -webkit-backdrop-filter: blur(20px) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.75) !important;
+    padding: 0 10px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    z-index: 95 !important;
+  }
+
+  .player-left {
+    flex: 1 !important;
+    min-width: 0 !important;
+    gap: 10px !important;
+  }
+
+  .player-cover {
+    width: 42px !important;
+    height: 42px !important;
+    border-radius: 8px !important;
+  }
+
+  .player-meta {
+    min-width: 0 !important;
+    flex: 1 !important;
+  }
+
+  .player-track-name {
+    font-size: 0.85rem !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  .player-artist-name {
+    font-size: 0.72rem !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  .like-btn {
+    display: none !important;
+  }
+
+  .player-center {
+    flex: 0 0 auto !important;
+    width: auto !important;
+  }
+
+  .playback-controls {
+    gap: 4px !important;
+  }
+
+  .icon-btn-toggle, #prev-btn, #next-btn {
+    display: none !important;
+  }
+
+  .play-main-btn {
+    width: 38px !important;
+    height: 38px !important;
+  }
+
+  .seekbar-row {
+    position: absolute !important;
+    bottom: 0 !important;
+    left: 8px !important;
+    right: 8px !important;
+    width: calc(100% - 16px) !important;
+    height: 2px !important;
+    padding: 0 !important;
+  }
+
+  .time-label {
+    display: none !important;
+  }
+
+  .seekbar-track {
+    height: 2px !important;
+  }
+
+  .player-right {
+    display: none !important;
+  }
+
+  /* 10. Android Native Bottom Navigation Bar */
+  .mobile-bottom-nav {
+    display: flex !important;
+    position: fixed !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    height: 60px !important;
+    background: rgba(12, 12, 12, 0.98) !important;
+    backdrop-filter: blur(16px) !important;
+    -webkit-backdrop-filter: blur(16px) !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+    z-index: 100 !important;
+    justify-content: space-around !important;
+    align-items: center !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+  }
+
+  .mobile-nav-item {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: none !important;
+    border: none !important;
+    color: #888888 !important;
+    font-size: 0.68rem !important;
+    font-weight: 600 !important;
+    gap: 4px !important;
+    cursor: pointer !important;
+    padding: 6px 12px !important;
+    transition: color 0.2s, transform 0.15s !important;
+  }
+
+  .mobile-nav-item.active {
+    color: #fe4559 !important;
+  }
+
+  .mobile-nav-item:active {
+    transform: scale(0.92) !important;
+  }
+
+  /* 11. Search View on Mobile */
+  .search-hero {
+    padding: 16px 0 !important;
+  }
+
+  .search-hero-title {
+    font-size: 1.4rem !important;
+  }
+
+  .search-input-large-wrapper {
+    margin-bottom: 20px !important;
+  }
+
+  .search-input-large {
+    padding: 12px 14px 12px 42px !important;
+    font-size: 0.9rem !important;
+  }
+
+  .categories-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 8px !important;
+  }
+
+  .category-browse-card {
+    height: 90px !important;
+    padding: 12px !important;
+  }
+
+  .category-browse-title {
+    font-size: 0.95rem !important;
+  }
+}
+
+
 

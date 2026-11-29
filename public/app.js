@@ -551,7 +551,51 @@
   // 1. Discover View
   function renderDiscoverView() {
     state.currentView = 'discover';
+    const hour = new Date().getHours();
+    const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+
     contentArea.innerHTML = `
+      <!-- Mobile Category Chips (AuraMusic / Android Style) -->
+      <div class="mobile-filter-chips">
+        <button class="filter-chip active" data-filter="all">All</button>
+        <button class="filter-chip" data-filter="Romantic">Romantic</button>
+        <button class="filter-chip" data-filter="Midnight Drive">Midnight Drive</button>
+        <button class="filter-chip" data-filter="Punjabi">Punjabi</button>
+        <button class="filter-chip" data-filter="Arijit Singh">Arijit Singh</button>
+        <button class="filter-chip" data-filter="Chill">Chillout</button>
+        <button class="filter-chip" data-filter="Party">Party</button>
+      </div>
+
+      <!-- Quick Access Greeting Header & 2-Col Grid (Android Base) -->
+      <div class="mobile-greeting-section">
+        <h2 class="mobile-greeting-title">${greeting}</h2>
+        <div class="mobile-quick-grid">
+          <div class="quick-card" id="quick-liked-card">
+            <div class="quick-card-thumb-liked">
+              <svg viewBox="0 0 24 24" fill="white" width="20" height="20">
+                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+              </svg>
+            </div>
+            <div class="quick-card-meta">
+              <div class="quick-card-title">Liked Songs</div>
+              <div class="quick-card-sub">${state.likedIds.size} songs</div>
+            </div>
+          </div>
+
+          <div class="quick-card" id="quick-hits-card">
+            <div class="quick-card-thumb-hits">
+              <svg viewBox="0 0 24 24" fill="white" width="20" height="20">
+                <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
+              </svg>
+            </div>
+            <div class="quick-card-meta">
+              <div class="quick-card-title">Top Music 2026</div>
+              <div class="quick-card-sub">Trending now</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <section class="hero-banner">
         <div class="hero-text">
           <h1>Listen to music for free</h1>
@@ -563,6 +607,35 @@
       </section>
       <div id="channels-container"></div>
     `;
+
+    // Chip click listeners
+    contentArea.querySelectorAll('.filter-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const query = chip.dataset.filter;
+        if (query === 'all') {
+          renderDiscoverView();
+        } else {
+          setActiveNav('search');
+          topSearchInput.value = query;
+          performSearch(query);
+        }
+      });
+    });
+
+    const quickLiked = document.getElementById('quick-liked-card');
+    if (quickLiked) {
+      quickLiked.addEventListener('click', () => {
+        setActiveNav('liked');
+        renderLikedView();
+      });
+    }
+
+    const quickHits = document.getElementById('quick-hits-card');
+    if (quickHits) {
+      quickHits.addEventListener('click', () => {
+        if (state.allTracks.length > 0) setQueue(state.allTracks, 0);
+      });
+    }
 
     document.getElementById('hero-play-all-btn').addEventListener('click', () => {
       if (state.allTracks.length > 0) {
@@ -1261,12 +1334,12 @@
   });
 
   function setActiveNav(viewName) {
-    navItems.forEach(btn => {
+    document.querySelectorAll('.nav-item, .mobile-nav-item').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.view === viewName);
     });
   }
 
-  navItems.forEach(btn => {
+  document.querySelectorAll('.nav-item, .mobile-nav-item').forEach(btn => {
     btn.addEventListener('click', () => {
       const view = btn.dataset.view;
       setActiveNav(view);
@@ -1277,6 +1350,14 @@
       else if (view === 'podcasts') renderPodcastsView();
     });
   });
+
+  const mobileBrandTitle = document.getElementById('mobile-brand-title');
+  if (mobileBrandTitle) {
+    mobileBrandTitle.addEventListener('click', () => {
+      setActiveNav('discover');
+      renderDiscoverView();
+    });
+  }
 
   brandLogoBtn.addEventListener('click', (e) => {
     e.preventDefault();
