@@ -83,15 +83,10 @@
         </div>
 
         <div class="aura-install-actions">
-          <button id="aura-modal-webapk-btn" class="aura-install-btn primary">
+          <button id="aura-modal-webapk-btn" class="aura-install-btn primary" style="width: 100%;">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m9 12v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m4-9 5 5 5-5"/></svg>
             <span>Install WebAPK / App</span>
           </button>
-          
-          <a href="${APK_DOWNLOAD_URL}" download="AuraMusic.apk" target="_blank" id="aura-modal-apk-btn" class="aura-install-btn secondary">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span>Download Android APK (Direct)</span>
-          </a>
         </div>
       </div>
     `;
@@ -115,21 +110,13 @@
           deferredPrompt = null;
           modal.remove();
         } else {
-          // If native prompt is not active yet (e.g. running inside desktop Chrome or iOS Safari)
           const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
           if (isIOS) {
             alert('To install on iOS: Tap Share (⬆) and select "Add to Home Screen".');
           } else {
-            alert('To install WebAPK: Tap browser menu (⋮) at top right and choose "Install app" or "Add to Home screen".\n\nOr click "Download Android APK" to get the APK directly!');
+            alert('To install WebAPK: Tap your browser menu (⋮) at top right and choose "Install app" or "Add to Home screen".');
           }
         }
-      });
-    }
-
-    const apkBtn = modal.querySelector('#aura-modal-apk-btn');
-    if (apkBtn) {
-      apkBtn.addEventListener('click', () => {
-        setTimeout(() => modal.remove(), 1200);
       });
     }
   }
@@ -139,10 +126,17 @@
     const installBtn = document.getElementById('aura-header-install-btn');
     if (!installBtn) return;
 
-    installBtn.onclick = function(e) {
+    installBtn.onclick = async function(e) {
       e.preventDefault();
       e.stopPropagation();
-      showAppInstallModal();
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        console.log('[WebAPK] User response:', outcome);
+        deferredPrompt = null;
+      } else {
+        showAppInstallModal();
+      }
     };
   }
 

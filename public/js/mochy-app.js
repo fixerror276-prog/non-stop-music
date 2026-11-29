@@ -404,6 +404,7 @@
 
     // Update Like status
     updateLikeStatus(song.id);
+    updateTasteBadges(song.title);
 
     // Audio Playback
     await window.MochyAudio.playTrack(song);
@@ -635,6 +636,22 @@
   // Suggested playlists for your taste (Snow-Capped Style matching AuraMusic 1:1)
   const SUGGESTED_PLAYLISTS = [
     {
+      title: 'Talli Ho Gaya',
+      caption: 'Talli Ho Gaya',
+      lang: 'Punjabi',
+      songsCount: '25 songs',
+      query: 'Talli Ho Gaya Punjabi Party Songs',
+      thumbnail: 'https://c.saavncdn.com/992/Bad-Newz-Hindi-2024-20250730113701-500x500.jpg'
+    },
+    {
+      title: 'नाचा हो',
+      caption: 'Mood-O-Meter',
+      lang: 'Hindi',
+      songsCount: '25 songs',
+      query: 'Nacha Ho Party Dance Bhojpuri Hindi Hits',
+      thumbnail: 'https://c.saavncdn.com/092/ANIMAL-Hindi-2023-20260724191152-500x500.jpg'
+    },
+    {
       title: 'Tu Mi Ani Chaha',
       caption: 'Chaha Ani Chill',
       lang: 'मराठी',
@@ -651,20 +668,20 @@
       thumbnail: 'https://c.saavncdn.com/175/Romance-with-Prashant-Nakti-Marathi-2026-20260629134803-500x500.jpg'
     },
     {
+      title: 'Tum Se Hi Romantic Essentials',
+      caption: 'Soulful Love',
+      lang: 'Hindi',
+      songsCount: '30 songs',
+      query: 'Tum Se Hi Mohit Chauhan Pritam Romantic Hits',
+      thumbnail: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg'
+    },
+    {
       title: 'Valentine Mashup 2026',
       caption: 'Valentine Mashup',
       lang: 'Hindi',
       songsCount: '30 songs',
       query: 'Valentine Mashup 2026 Dynameets Pritam',
       thumbnail: 'https://c.saavncdn.com/030/Valentine-Mashup-2026-Hindi-2026-20260213171140-500x500.jpg'
-    },
-    {
-      title: 'Romance Reloaded',
-      caption: 'Romance Reloaded',
-      lang: 'Hindi',
-      songsCount: '40 songs',
-      query: 'Tu Hi Disda Romance Reloaded Arijit Singh',
-      thumbnail: 'https://c.saavncdn.com/631/Romance-Assamese-2026-20261029132402-500x500.jpg'
     },
     {
       title: 'Midnight Romance',
@@ -675,30 +692,24 @@
       thumbnail: 'https://c.saavncdn.com/346/Dilfek-Hindi-2026-20261005193449-500x500.jpg'
     },
     {
-      title: 'Punjabi Party Hits',
-      caption: 'Punjabi Party',
-      lang: 'Punjabi',
-      songsCount: '45 songs',
-      query: 'Punjabi Party Hype Songs Karan Aujla Diljit',
-      thumbnail: 'https://c.saavncdn.com/992/Bad-Newz-Hindi-2024-20250730113701-500x500.jpg'
-    },
-    {
       title: 'Late Night Lo-Fi Chill',
       caption: 'Chill Lo-Fi',
       lang: 'Hindi',
       songsCount: '35 songs',
       query: 'Lo-Fi Chill Hindi Slowed Reverb',
       thumbnail: 'https://c.saavncdn.com/262/Kebe-Aasi-Tu-Lo-Fi--Oriya-2021-20211213104926-500x500.jpg'
-    },
-    {
-      title: 'Soulful Acoustic Cafe',
-      caption: 'Acoustic Sessions',
-      lang: 'Hindi',
-      songsCount: '28 songs',
-      query: 'Bollywood Acoustic Unplugged',
-      thumbnail: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg'
     }
   ];
+
+  function updateTasteBadges(text) {
+    if (!text) return;
+    const clean = String(text).replace(/&quot;/g, '').replace(/\(.*\)/g, '').replace(/\[.*\]/g, '').trim();
+    const label = clean.length > 16 ? clean.slice(0, 16) + '...' : clean;
+    const hubPill = document.getElementById('hub-taste-pill');
+    const homePill = document.getElementById('home-taste-pill');
+    if (hubPill) hubPill.textContent = `✨ ${label}`;
+    if (homePill) homePill.textContent = `✨ ${label}`;
+  }
 
   function createTastePlaylistCard(pl) {
     const card = document.createElement('div');
@@ -718,8 +729,15 @@
       <div class="aura-taste-card-songs">${pl.songsCount || '25 songs'}</div>
     `;
     card.addEventListener('click', async () => {
-      triggerSearch(pl.query, true);
-      switchScreen('search');
+      showToast(`Playing ${pl.title}...`);
+      updateTasteBadges(pl.title);
+      const songs = await searchSongs(pl.query, 'songs');
+      if (songs && songs.length > 0) {
+        playSong(songs[0], songs);
+      } else {
+        triggerSearch(pl.query, true);
+        switchScreen('search');
+      }
     });
     return card;
   }
@@ -865,7 +883,7 @@
           behavior: 'smooth'
         });
         updateActiveDot(nextIdx);
-      }, 5500);
+      }, 4000);
     }
 
     el.heroCarouselSlider.addEventListener('touchstart', () => clearInterval(heroAutoTimer), { passive: true });
@@ -1025,7 +1043,7 @@
     if (el.miniPlayerBar) {
       el.miniPlayerBar.addEventListener('click', (e) => {
         if (e.target.closest('.mini-btn') || e.target.closest('.mini-action-icon-btn')) return;
-        if (el.fullscreenPlayer) el.fullscreenPlayer.classList.add('open');
+        openPlayerModal();
       });
     }
 
@@ -1125,15 +1143,49 @@
       });
     }
 
-    // Scrub Timeline
+    // Scrub Timeline & Tap-to-Seek ("song jitna ho gya utna fill hote jaye or tap pr bhi song bade")
     if (el.playerScrubSlider) {
+      const updateSliderVisual = (val, max) => {
+        const pct = max > 0 ? Math.max(0, Math.min(100, (val / max) * 100)) : 0;
+        el.playerScrubSlider.style.background = `linear-gradient(to right, #ffffff 0%, #ffffff ${pct}%, rgba(255, 255, 255, 0.22) ${pct}%, rgba(255, 255, 255, 0.22) 100%)`;
+      };
+
       el.playerScrubSlider.addEventListener('input', (e) => {
         const val = parseFloat(e.target.value);
+        const dur = parseFloat(el.playerScrubSlider.max) || (window.MochyAudio.audio.duration || 0);
+        updateSliderVisual(val, dur);
         if (el.playerTimeElapsed) el.playerTimeElapsed.textContent = formatTime(val);
       });
+
       el.playerScrubSlider.addEventListener('change', (e) => {
-        window.MochyAudio.seek(parseFloat(e.target.value));
+        const val = parseFloat(e.target.value);
+        window.MochyAudio.seek(val);
+        const dur = parseFloat(el.playerScrubSlider.max) || (window.MochyAudio.audio.duration || 0);
+        updateSliderVisual(val, dur);
       });
+
+      // Tap / Click anywhere on the progress bar to instantly seek
+      const seekFromPosition = (clientX) => {
+        const rect = el.playerScrubSlider.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        const dur = window.MochyAudio.audio.duration || parseFloat(el.playerScrubSlider.max) || 0;
+        if (dur > 0) {
+          const newTime = ratio * dur;
+          window.MochyAudio.seek(newTime);
+          el.playerScrubSlider.value = newTime;
+          updateSliderVisual(newTime, dur);
+          if (el.playerTimeElapsed) el.playerTimeElapsed.textContent = formatTime(newTime);
+        }
+      };
+
+      el.playerScrubSlider.addEventListener('click', (e) => {
+        seekFromPosition(e.clientX);
+      });
+
+      el.playerScrubSlider.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches[0]) seekFromPosition(e.touches[0].clientX);
+      }, { passive: true });
     }
 
     // Modal Tabs (Cover / Lyrics)
@@ -1459,6 +1511,8 @@
       if (el.playerScrubSlider && dur > 0) {
         el.playerScrubSlider.max = dur;
         el.playerScrubSlider.value = curr;
+        const pct = Math.max(0, Math.min(100, (curr / dur) * 100));
+        el.playerScrubSlider.style.background = `linear-gradient(to right, #ffffff 0%, #ffffff ${pct}%, rgba(255, 255, 255, 0.22) ${pct}%, rgba(255, 255, 255, 0.22) 100%)`;
       }
       if (el.playerTimeElapsed) el.playerTimeElapsed.textContent = formatTime(curr);
       if (el.playerTimeDuration && dur > 0) el.playerTimeDuration.textContent = formatTime(dur);
