@@ -441,14 +441,14 @@ button, a, input, [role="button"],
 
 .mini-snow-cap {
   position: absolute;
-  top: -7px;
+  top: -6px;
   left: 0;
   right: 0;
   width: 100%;
-  height: 10px;
+  height: 20px;
   z-index: 5;
   pointer-events: none;
-  filter: drop-shadow(0 2px 4px rgba(255,255,255,0.4));
+  filter: drop-shadow(0 3px 6px rgba(255, 255, 255, 0.4)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.4));
 }
 
 .mini-thumb {
@@ -1093,22 +1093,22 @@ body.player-open .stadium-bottom-bar {
   top: 0;
   left: 0;
   width: 100%;
-  height: 13px;
+  height: 18px;
   pointer-events: none;
   z-index: 10;
   display: block;
-  fill: #ffffff;
-  filter: drop-shadow(0 2px 3px rgba(0,0,0,0.25));
+  filter: drop-shadow(0 2px 4px rgba(255, 255, 255, 0.45)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
 }
 
 .header-snow-cap {
   position: absolute;
   top: 0;
   right: 0;
-  width: 155px;
-  height: 28px;
+  width: 180px;
+  height: 32px;
   pointer-events: none;
   z-index: 15;
+  filter: drop-shadow(0 3px 6px rgba(255, 255, 255, 0.4)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
 }
 
 /* Hide global top bar when inside search screen */
@@ -1118,6 +1118,9 @@ body.screen-is-search .mochy-top-bar {
 
 #screen-search {
   padding-top: 0 !important;
+  padding-bottom: 140px !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
 }
 
 /* AuraMusic Unified Search Header Card Box (With Glacier Effect & Border) */
@@ -1135,10 +1138,11 @@ body.screen-is-search .mochy-top-bar {
   position: absolute;
   top: 0;
   right: 0;
-  width: 160px;
-  height: 28px;
+  width: 180px;
+  height: 32px;
   pointer-events: none;
   z-index: 10;
+  filter: drop-shadow(0 3px 6px rgba(255, 255, 255, 0.4)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
 }
 
 .aura-search-top-row {
@@ -1197,78 +1201,112 @@ body.screen-is-search .mochy-top-bar {
   object-fit: cover;
 }
 
+/* Category Chips: Strictly ONE horizontal scrolling row with no wrapping */
 .aura-quick-chips-row {
   display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
+  -ms-overflow-style: none;
   margin-top: 12px;
-  padding: 2px 0 2px 0;
+  padding: 4px 0 6px 0;
+  width: 100%;
 }
 
 .aura-quick-chips-row::-webkit-scrollbar {
-  display: none;
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
-.mini-snow-cap {
-  position: absolute;
-  top: -2px;
-  left: 0;
-  width: 100%;
-  height: 12px;
-  pointer-events: none;
-  z-index: 10;
-  fill: #ffffff;
+.aura-quick-chips-row .aura-suggestion-chip,
+.aura-quick-chips-row .browse-quick-chip {
+  flex: 0 0 auto !important;
+  flex-shrink: 0 !important;
+  white-space: nowrap !important;
+  background: #18191f !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 9999px !important;
+  padding: 8px 18px !important;
+  font-size: 0.88rem !important;
+  font-weight: 500 !important;
+  color: #e4e4e7 !important;
+  cursor: pointer;
+  transition: all 0.15s ease !important;
+}
+
+.aura-quick-chips-row .aura-suggestion-chip:active,
+.aura-quick-chips-row .browse-quick-chip:active {
+  background: #27272a !important;
+  transform: scale(0.96) !important;
 }
 
 /* 2. AuraMusic Search Bar & Back Button */
 .aura-search-wrap {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 14px;
+  gap: 12px;
+  margin-bottom: 6px;
 }
 
 .aura-search-back {
-  background: #242428;
-  border: none;
+  background: #22242a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 50%;
-  width: 38px;
-  height: 38px;
+  width: 42px;
+  height: 42px;
   display: flex;
   align-items: center;
   justify-content: center;
   color: #ffffff;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background 0.15s;
+  transition: background 0.15s, transform 0.1s;
 }
 
 .aura-search-back:active {
-  background: #33333a;
+  background: #2e3038;
+  transform: scale(0.94);
 }
 
 .aura-search-input-box {
   flex: 1;
   display: flex;
   align-items: center;
-  background: #242428;
+  background: #18191f;
   border-radius: 9999px;
   padding: 0 16px;
   height: 44px;
   gap: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  transition: border-color 0.2s;
+}
+
+.aura-search-input-box:focus-within {
+  border-color: rgba(255, 255, 255, 0.25);
 }
 
 .aura-search-input-box input {
   flex: 1;
-  background: transparent;
-  border: none;
-  outline: none;
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
   color: #ffffff;
   font-size: 0.95rem;
   font-family: inherit;
+  padding: 0;
+}
+
+.aura-search-input-box input:focus {
+  outline: none !important;
+  border: none !important;
+  box-shadow: none !important;
 }
 
 .aura-search-input-box input::placeholder {
@@ -1390,16 +1428,16 @@ body.screen-is-search .mochy-top-bar {
 .hub-chips-wrap {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 8px 10px;
 }
 
 .hub-chip {
-  padding: 8px 14px;
+  padding: 8px 16px;
   border-radius: 9999px;
-  background: #18181c;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: #d4d4d8;
-  font-size: 0.84rem;
+  background: #18191f;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #e4e4e7;
+  font-size: 0.86rem;
   font-weight: 500;
   display: inline-flex;
   align-items: center;
@@ -1410,7 +1448,13 @@ body.screen-is-search .mochy-top-bar {
 
 .hub-chip:active {
   background: #27272a;
-  transform: scale(0.97);
+  transform: scale(0.96);
+}
+
+.hub-chip.hub-trending-chip {
+  background: #18191f;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #d4d4d8;
 }
 
 .hub-chip svg {
@@ -1455,14 +1499,14 @@ body.screen-is-search .mochy-top-bar {
 
 .aura-taste-playlist-card .snow-cap-drips {
   position: absolute;
-  top: -5px;
+  top: 0;
   left: 0;
   right: 0;
   width: 100%;
-  height: 12px;
+  height: 18px;
   z-index: 10;
   pointer-events: none;
-  filter: drop-shadow(0 2px 4px rgba(255, 255, 255, 0.5));
+  filter: drop-shadow(0 2px 4px rgba(255, 255, 255, 0.45)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
 }
 
 .aura-taste-art-wrap {

@@ -236,7 +236,18 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
     if (screenName === 'library') renderLibrary();
-    if (screenName === 'search' && el.searchInput) el.searchInput.focus();
+    if (screenName === 'search') {
+      if (el.searchInput && !el.searchInput.value.trim()) {
+        if (el.searchHub) el.searchHub.style.display = 'block';
+        if (el.searchResultsContainer) el.searchResultsContainer.style.display = 'none';
+        if (el.suggestionsRow) el.suggestionsRow.style.display = 'none';
+        const filterPills = document.getElementById('aura-filter-pills-bar');
+        const headerQuickChips = document.getElementById('aura-header-quick-chips');
+        if (filterPills) filterPills.style.display = 'none';
+        if (headerQuickChips) headerQuickChips.style.display = 'flex';
+      }
+      if (el.searchInput) el.searchInput.focus();
+    }
   }
 
   window.switchScreen = switchScreen;
@@ -723,8 +734,9 @@
     card.className = 'aura-taste-playlist-card';
     card.dataset.q = pl.query;
     card.innerHTML = `
-      <svg class="snow-cap-drips" viewBox="0 0 100 16" preserveAspectRatio="none">
-        <path d="M0,0 L100,0 L100,5 Q90,12 80,5 Q70,16 60,7 Q50,13 40,5 Q30,15 20,5 Q10,12 0,4 Z"></path>
+      <svg class="snow-cap-drips" viewBox="0 0 160 24" fill="none" preserveAspectRatio="none">
+        <path d="M0 0 L160 0 L160 5 L148 5 C147 7 146 12 144 16 C143 18 140 18 139 16 C137 12 136 7 135 5 L124 6 C123 9 121 17 119 22 C118 24 115 24 114 22 C112 17 110 9 109 6 L96 5 C95 7 94 11 92 14 C91 15.5 89 15.5 88 14 C86 11 85 7 84 5 L68 6 C67 9 65 15 63 20 C62 22 59 22 58 20 C56 15 54 9 53 5 L38 5 C37 7 36 10 34 12 C33 13 31 13 30 12 C29 10 28 7 27 5 L16 6 C15 8 14 13 12 17 C11 18.5 9 18.5 8 17 C7 13 6 8 5 5 L0 5 Z" fill="rgba(255,255,255,0.25)"/>
+        <path d="M0 0 L160 0 L160 4 L148 4 C147 6 146 11 144 15 C143 17 140 17 139 15 C137 11 136 6 135 4 L124 5 C123 8 121 16 119 21 C118 23 115 23 114 21 C112 16 110 8 109 5 L96 4 C95 6 94 10 92 13 C91 14.5 89 14.5 88 13 C86 10 85 6 84 4 L68 5 C67 8 65 14 63 19 C62 21 59 21 58 19 C56 14 54 8 53 4 L38 4 C37 6 36 9 34 11 C33 12 31 12 30 11 C29 9 28 6 27 4 L16 5 C15 7 14 12 12 16 C11 17.5 9 17.5 8 16 C7 12 6 7 5 4 L0 4 Z" fill="#ffffff"/>
       </svg>
       <div class="aura-taste-art-wrap">
         <span class="aura-taste-badge-left">Playlist</span>
@@ -1214,13 +1226,13 @@
     // ========================================================================
     // SEARCH HUB (Recent Searches, Trending Searches & Categories)
     // ========================================================================
-    const DEFAULT_RECENT_SEARCHES = ["Arijit Singh", "Tu Chahiye", "Tum Ho", "Karan Aujla", "Diljit Dosanjh"];
+    const DEFAULT_RECENT_SEARCHES = ["tu chahiye", "Tu chachiye", "Tu", "Tu c", "tu chand hai ek dhadakta hua", "Tu cha", "Tu ch", "Tu v"];
     const TRENDING_SEARCHES = ["Arijit Singh", "Karan Aujla", "Diljit Dosanjh", "Saiyaara", "Bollywood Workout", "Hindi Sad Songs", "Punjabi Party", "Chill Lo-Fi", "90s Bollywood"];
 
     function getRecentSearches() {
       try {
         const stored = JSON.parse(localStorage.getItem('mochy_recent_searches'));
-        if (Array.isArray(stored)) return stored;
+        if (Array.isArray(stored) && stored.length > 0) return stored;
         return DEFAULT_RECENT_SEARCHES;
       } catch (e) {
         return DEFAULT_RECENT_SEARCHES;
@@ -1232,7 +1244,7 @@
       const clean = q.trim();
       let list = getRecentSearches().filter(item => item.toLowerCase() !== clean.toLowerCase());
       list.unshift(clean);
-      if (list.length > 5) list.pop(); // Keep 4-5 recent items max, changing dynamically!
+      if (list.length > 8) list.pop(); // Keep 8 recent items max, changing dynamically!
       try {
         localStorage.setItem('mochy_recent_searches', JSON.stringify(list));
       } catch (e) {}
@@ -1248,9 +1260,9 @@
         } else {
           list.forEach(item => {
             const chip = document.createElement('div');
-            chip.className = 'hub-chip';
+            chip.className = 'hub-chip hub-recent-chip';
             chip.dataset.q = item;
-            chip.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg><span>${item}</span>`;
+            chip.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#1ed760" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg><span>${item}</span>`;
             chip.addEventListener('click', () => {
               triggerSearch(item, true);
             });
@@ -1262,9 +1274,9 @@
         el.recentChips.innerHTML = '';
         list.forEach(item => {
           const chip = document.createElement('span');
-          chip.className = 'search-chip';
+          chip.className = 'search-chip hub-recent-chip';
           chip.dataset.q = item;
-          chip.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>${item}`;
+          chip.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#1ed760" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg><span>${item}</span>`;
           chip.addEventListener('click', () => {
             triggerSearch(item, true);
           });
@@ -1278,9 +1290,9 @@
       el.hubTrendingChips.innerHTML = '';
       TRENDING_SEARCHES.forEach(item => {
         const chip = document.createElement('div');
-        chip.className = 'hub-chip';
+        chip.className = 'hub-chip hub-trending-chip';
         chip.dataset.q = item;
-        chip.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg><span>${item}</span>`;
+        chip.textContent = item; // Clean text pill, no redundant icon inside (Matches Screenshot 1)
         chip.addEventListener('click', () => {
           triggerSearch(item, true);
         });
@@ -1496,6 +1508,10 @@
           return;
         }
         if (!q) return; // user typed spaces only, don't trigger backend search yet
+        const filterPills = document.getElementById('aura-filter-pills-bar');
+        const headerQuickChips = document.getElementById('aura-header-quick-chips');
+        if (filterPills) filterPills.style.display = 'flex';
+        if (headerQuickChips) headerQuickChips.style.display = 'none';
         renderSuggestions(q);
         searchTimer = setTimeout(() => {
           // Pass updateInput = false so the user's typing (including spaces) is NEVER overwritten!
