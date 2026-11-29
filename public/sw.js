@@ -1,4 +1,4 @@
-const CACHE_NAME = 'auramusic-webapk-v6.0';
+const CACHE_NAME = 'nonstop-music-webapk-v7.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

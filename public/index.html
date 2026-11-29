@@ -7,11 +7,11 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>AuraMusic | Lossless Music Player</title>
+  <title>Non Stop Music | Lossless Android Experience</title>
   
-  <link rel="icon" type="image/png" href="/logo.png" />
+  <link rel="icon" type="image/png" href="/spiderman-logo.png" />
   <link rel="manifest" href="/manifest.json" />
-  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/spiderman-logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -33,21 +33,19 @@
         <path d="M0,0 L90,0 L90,14 Q80,22 70,12 Q60,20 50,11 Q40,19 30,10 Q20,18 10,8 Q5,14 0,6 Z" fill="#ffffff"/>
       </svg>
 
-      <!-- AuraMusic Mark & Brand Title -->
-      <div style="display:flex; align-items:center; gap:10px; cursor:pointer;" id="top-mochy-logo" title="AuraMusic">
-        <button class="mochy-logo-btn" style="background:#1ed760; width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:none; box-shadow:0 4px 12px rgba(30,215,96,0.35);">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="#000000">
-            <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
-          </svg>
-        </button>
+      <!-- Non Stop Music Mark & Brand Title (With Spider-Man Spotify Logo) -->
+      <div style="display:flex; align-items:center; gap:10px; cursor:pointer;" id="top-mochy-logo" title="Non Stop Music">
+        <div class="mochy-logo-btn" style="width:36px; height:36px; border-radius:50%; overflow:hidden; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 14px rgba(220,38,38,0.45); border:1.5px solid rgba(255,255,255,0.25); flex-shrink:0;">
+          <img src="/spiderman-logo.png" alt="Non Stop Music Logo" style="width:100%; height:100%; object-fit:cover;" />
+        </div>
         <span style="font-size:1.35rem; font-weight:800; letter-spacing:-0.03em;">
-          <span style="color:#1ed760;">Aura</span><span style="color:#ffffff;">Music</span>
+          <span style="color:#fe4559;">Non Stop</span> <span style="color:#ffffff;">Music</span>
         </span>
       </div>
 
       <!-- Right Header Actions: Install App Button & Profile Avatar -->
       <div style="display:flex; align-items:center; gap:8px;">
-        <button id="aura-header-install-btn" class="header-install-btn" title="Download & Install AuraMusic (WebAPK & Android)">
+        <button id="aura-header-install-btn" class="header-install-btn" title="Download & Install Non Stop Music (WebAPK & Android)">
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>
           </svg>
@@ -199,6 +197,16 @@
         <div class="carousel-scroll-row" id="row-quick-picks"></div>
       </section>
 
+      <!-- Section: Suggested playlists for your taste -->
+      <section class="home-section" id="section-suggested-playlists">
+        <div class="home-section-header">
+          <h2 class="home-section-title">
+            Suggested playlists for your taste <span class="chevron">›</span>
+          </h2>
+        </div>
+        <div class="carousel-scroll-row" id="row-suggested-playlists"></div>
+      </section>
+
       <!-- Section: Trending Now > -->
       <section class="home-section">
         <div class="home-section-header">
@@ -272,6 +280,12 @@
               <svg viewBox="0 0 24 24" width="22" height="22" fill="#000000"><polygon points="7 4 19 12 7 20 7 4"></polygon></svg>
             </button>
           </div>
+        </div>
+
+        <!-- Related Playlists & Albums Horizontal Scroller in Search (Right below Top Result) -->
+        <div id="search-playlists-section" style="margin-bottom: 24px; display: none;">
+          <h2 style="font-size: 1.2rem; font-weight: 700; color: #ffffff; margin-bottom: 12px;">Featured Playlists &amp; Albums <span class="chevron" style="color:#1ed760; font-size:1.1rem;">›</span></h2>
+          <div class="carousel-scroll-row" id="row-search-playlists"></div>
         </div>
 
         <!-- Songs Section -->

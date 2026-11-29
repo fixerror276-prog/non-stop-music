@@ -1173,35 +1173,38 @@ button, a, input, [role="button"],
   border-radius: 10px;
 }
 
-/* 4. Query Suggestion Pills Row */
+/* 4. Query Suggestion Pills Row (Flex-wrap so NO horizontal scroll is needed) */
 .aura-suggestions-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  overflow-x: auto;
-  padding: 2px 0 16px;
-  scrollbar-width: none;
-}
-
-.aura-suggestions-row::-webkit-scrollbar {
-  display: none;
+  padding: 4px 0 14px;
+  width: 100%;
 }
 
 .aura-suggestion-chip {
-  padding: 7px 14px;
+  padding: 7px 13px;
   border-radius: 9999px;
   background: #18181c;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  color: #d4d4d8;
+  color: #e4e4e7;
   font-size: 0.82rem;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  white-space: nowrap;
+  gap: 7px;
   cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.aura-suggestion-chip svg {
+  color: #1ed760;
+  stroke: #1ed760;
+  flex-shrink: 0;
 }
 
 .aura-suggestion-chip:active {
   background: #27272a;
+  transform: scale(0.97);
 }
 
 /* 5. Top Result Card (with Snow Cap) */

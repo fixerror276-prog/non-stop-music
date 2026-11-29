@@ -110,6 +110,7 @@
 
     // Horizontal Carousel Rows
     el.rowRecentlyPlayed = document.getElementById('row-recently-played');
+    el.rowSuggestedPlaylists = document.getElementById('row-suggested-playlists');
     el.rowQuickPicks = document.getElementById('row-quick-picks');
     el.rowTrendingHits = document.getElementById('row-trending-hits');
     el.infiniteContainer = document.getElementById('infinite-recommendations-container');
@@ -121,6 +122,8 @@
     el.searchBackBtn = document.getElementById('aura-search-back-btn');
     el.searchList = document.getElementById('search-list-container');
     el.searchResultsContainer = document.getElementById('search-results-container');
+    el.searchPlaylistsSection = document.getElementById('search-playlists-section');
+    el.rowSearchPlaylists = document.getElementById('row-search-playlists');
     el.searchHub = document.getElementById('search-hub-container');
     el.suggestionsRow = document.getElementById('aura-suggestions-row');
     el.topResultSpotlight = document.getElementById('top-result-spotlight');
@@ -493,31 +496,122 @@
     }
   ];
 
+  // Deduplicate songs by thumbnail & title to guarantee 100% unique artwork per row
+  function deduplicateUniqueArtwork(songList, maxCount = 8) {
+    const seen = new Set();
+    const seenTitles = new Set();
+    const result = [];
+    for (const s of songList) {
+      if (!s) continue;
+      const rawThumb = s.thumbnail || '';
+      const thumbFile = rawThumb.split('/').pop().replace(/-\d+x\d+\.jpg$/, '');
+      const titleKey = (s.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (thumbFile && seen.has(thumbFile)) continue;
+      if (titleKey && seenTitles.has(titleKey)) continue;
+      if (thumbFile) seen.add(thumbFile);
+      if (titleKey) seenTitles.add(titleKey);
+      result.push(s);
+      if (result.length >= maxCount) break;
+    }
+    return result;
+  }
+
+  // Suggested playlists for your taste
+  const SUGGESTED_PLAYLISTS = [
+    {
+      title: 'Bollywood Romance 2026',
+      description: '50 Songs • Pritam & Arijit',
+      query: 'Bollywood Romance Songs',
+      thumbnail: 'https://c.saavncdn.com/030/Valentine-Mashup-2026-Hindi-2026-20260213171140-500x500.jpg'
+    },
+    {
+      title: 'Punjabi Drip & Hype',
+      description: '40 Songs • Karan Aujla, Diljit',
+      query: 'Punjabi Party Hype Songs',
+      thumbnail: 'https://c.saavncdn.com/992/Bad-Newz-Hindi-2024-20250730113701-500x500.jpg'
+    },
+    {
+      title: 'Late Night Lo-Fi Chill',
+      description: '35 Songs • Slowed & Reverb',
+      query: 'Lo-Fi Chill Hindi',
+      thumbnail: 'https://c.saavncdn.com/262/Kebe-Aasi-Tu-Lo-Fi--Oriya-2021-20211213104926-500x500.jpg'
+    },
+    {
+      title: 'High-Energy Gym Beats',
+      description: '45 Songs • Animal, Kabir Singh',
+      query: 'Gym Workout Hindi Punjabi',
+      thumbnail: 'https://c.saavncdn.com/092/ANIMAL-Hindi-2023-20260724191152-500x500.jpg'
+    },
+    {
+      title: '90s Golden Nostalgia',
+      description: '60 Songs • Kumar Sanu & Alka',
+      query: '90s Bollywood Hits Kumar Sanu',
+      thumbnail: 'https://c.saavncdn.com/artists/Kumar_Sanu_500x500.jpg'
+    },
+    {
+      title: 'Soulful Acoustic Cafe',
+      description: '30 Songs • Unplugged Coffeehouse',
+      query: 'Bollywood Acoustic Unplugged',
+      thumbnail: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg'
+    }
+  ];
+
+  function loadSuggestedPlaylists() {
+    if (!el.rowSuggestedPlaylists) return;
+    el.rowSuggestedPlaylists.innerHTML = '';
+    SUGGESTED_PLAYLISTS.forEach(pl => {
+      const card = document.createElement('div');
+      card.className = 'mochy-square-card playlist-card';
+      card.innerHTML = `
+        <div class="card-poster-wrap">
+          <img class="card-poster-img" src="${pl.thumbnail}" alt="${pl.title}" loading="lazy" />
+          <div class="card-play-overlay">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="#ffffff"><polygon points="8 5 19 12 8 19 8 5"></polygon></svg>
+          </div>
+        </div>
+        <div class="card-title-text">${pl.title}</div>
+        <div class="card-artist-text">${pl.description}</div>
+      `;
+      card.addEventListener('click', async () => {
+        const songs = await searchSongs(pl.query);
+        if (songs.length > 0) {
+          playSong(songs[0], songs);
+        }
+      });
+      el.rowSuggestedPlaylists.appendChild(card);
+    });
+  }
+
   // Load Home Content
   async function loadHome() {
     try {
-      // 1. Recently Played (from local history or default songs)
-      let recent = state.history.length > 0 ? state.history.slice(0, 10) : DEFAULT_RECENTLY_PLAYED;
+      // 1. Recently Played (from local history or default songs, deduplicated)
+      let recent = deduplicateUniqueArtwork(state.history.length > 0 ? state.history : DEFAULT_RECENTLY_PLAYED);
       if (el.rowRecentlyPlayed) {
         el.rowRecentlyPlayed.innerHTML = '';
         recent.forEach(s => el.rowRecentlyPlayed.appendChild(createMochyCard(s, recent)));
       }
 
-      // 2. Quick Picks
-      const quick = await searchSongs('Pritam Arijit Singh Romance', 'songs');
+      // 2. Suggested Playlists for Your Taste
+      loadSuggestedPlaylists();
+
+      // 3. Quick Picks (Deduplicated unique artwork)
+      const rawQuick = await searchSongs('Pritam Arijit Singh Romance', 'songs');
+      const quick = deduplicateUniqueArtwork(rawQuick.length > 0 ? rawQuick : DEFAULT_RECENTLY_PLAYED);
       if (el.rowQuickPicks) {
         el.rowQuickPicks.innerHTML = '';
-        (quick.length > 0 ? quick.slice(0, 10) : DEFAULT_RECENTLY_PLAYED).forEach(s => el.rowQuickPicks.appendChild(createMochyCard(s, quick)));
+        quick.forEach(s => el.rowQuickPicks.appendChild(createMochyCard(s, quick)));
       }
 
-      // 3. Trending Now
-      const trending = await searchSongs('Bollywood Hindi Trending Hits 2024', 'songs');
+      // 4. Trending Now (Deduplicated unique artwork)
+      const rawTrending = await searchSongs('Bollywood Hindi Trending Hits 2024', 'songs');
+      const trending = deduplicateUniqueArtwork(rawTrending.length > 0 ? rawTrending : DEFAULT_RECENTLY_PLAYED);
       if (el.rowTrendingHits) {
         el.rowTrendingHits.innerHTML = '';
-        (trending.length > 0 ? trending.slice(0, 10) : DEFAULT_RECENTLY_PLAYED).forEach(s => el.rowTrendingHits.appendChild(createMochyCard(s, trending)));
+        trending.forEach(s => el.rowTrendingHits.appendChild(createMochyCard(s, trending)));
       }
 
-      // 4. Hero Carousel Setup
+      // 5. Hero Carousel Setup
       initHeroCarousel();
 
       // Preload initial track metadata into mini player
@@ -532,7 +626,7 @@
         updateLikeStatus(initSong.id);
       }
 
-      // 5. Setup Infinite Scroll & Preload First Dynamic Sections
+      // 6. Setup Infinite Scroll & Preload First Dynamic Sections
       setupInfiniteScroll();
       await loadNextRecommendationSection();
       await loadNextRecommendationSection();
@@ -653,7 +747,16 @@
     themeIndex++;
 
     try {
-      const songs = await searchSongs(theme.query);
+      const rawSongs = await searchSongs(theme.query);
+      let songs = deduplicateUniqueArtwork(rawSongs, 8);
+
+      // If deduplication left fewer than 5 songs because many came from same album,
+      // fetch a complementary query to ensure 6-8 distinct, beautiful album covers!
+      if (songs.length < 5) {
+        const extra = await searchSongs(`${theme.query} Best Hits`);
+        songs = deduplicateUniqueArtwork([...songs, ...extra], 8);
+      }
+
       if (songs && songs.length > 0) {
         const sec = document.createElement('section');
         sec.className = 'home-section animate-fadeIn';
@@ -666,7 +769,7 @@
           <div class="carousel-scroll-row"></div>
         `;
         const row = sec.querySelector('.carousel-scroll-row');
-        songs.slice(0, 10).forEach(s => {
+        songs.forEach(s => {
           row.appendChild(createMochyCard(s, songs));
         });
         el.infiniteContainer.appendChild(sec);
@@ -908,14 +1011,13 @@
       const suggestions = [
         query,
         `${query} song`,
-        `${query} status`,
         `${query} remix`,
-        `${query} lyrics`,
-        `${query} full song`
+        `${query} status`,
+        `${query} lyrics`
       ];
       el.suggestionsRow.innerHTML = suggestions.map(s => `
         <div class="aura-suggestion-chip" data-q="${s}">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
           <span>${s}</span>
         </div>
       `).join('');
@@ -942,7 +1044,8 @@
       }
 
       saveRecentSearch(query);
-      const songs = await searchSongs(query);
+      const rawSongs = await searchSongs(query);
+      const songs = deduplicateUniqueArtwork(rawSongs, 25);
 
       if (el.pillSongCount) el.pillSongCount.textContent = songs.length;
 
@@ -974,6 +1077,33 @@
           return;
         }
         songs.forEach(s => el.searchList.appendChild(createSongRow(s, songs)));
+      }
+
+      // Populate Related Playlists & Albums Scroller in Search
+      if (el.searchPlaylistsSection && el.rowSearchPlaylists) {
+        el.rowSearchPlaylists.innerHTML = '';
+        const plTracks = songs.slice(1, 9);
+        if (plTracks.length >= 2) {
+          el.searchPlaylistsSection.style.display = 'block';
+          plTracks.forEach(s => {
+            const plCard = document.createElement('div');
+            plCard.className = 'mochy-square-card';
+            plCard.innerHTML = `
+              <div class="card-poster-wrap">
+                <img class="card-poster-img" src="${s.thumbnail}" alt="${s.title}" loading="lazy" />
+                <div class="card-play-overlay">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="#ffffff"><polygon points="8 5 19 12 8 19 8 5"></polygon></svg>
+                </div>
+              </div>
+              <div class="card-title-text">${s.title}</div>
+              <div class="card-artist-text">${s.album || s.artist}</div>
+            `;
+            plCard.addEventListener('click', () => playSong(s, songs));
+            el.rowSearchPlaylists.appendChild(plCard);
+          });
+        } else {
+          el.searchPlaylistsSection.style.display = 'none';
+        }
       }
     }
 

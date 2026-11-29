@@ -60,7 +60,7 @@
           <span class="aura-install-hd-badge">HD</span>
         </div>
 
-        <h3 class="aura-install-title">AuraMusic App</h3>
+        <h3 class="aura-install-title">Non Stop Music</h3>
         <p class="aura-install-subtitle">Official Android App • WebAPK • 100% Free</p>
 
         <div class="aura-install-features">
