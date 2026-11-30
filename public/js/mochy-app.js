@@ -1683,12 +1683,10 @@
     }
 
     // Wire buttons in profile hero
-    const quickEditBtn = document.getElementById('btn-profile-tab-edit-quick');
     if (quickEditBtn && !quickEditBtn.dataset.bound) {
       quickEditBtn.dataset.bound = 'true';
       quickEditBtn.addEventListener('click', () => setProfileSubTab('edit'));
     }
-    const avatarEditBtn = document.getElementById('profile-hero-avatar-edit-btn');
     if (avatarEditBtn && !avatarEditBtn.dataset.bound) {
       avatarEditBtn.dataset.bound = 'true';
       avatarEditBtn.addEventListener('click', () => setProfileSubTab('edit'));
