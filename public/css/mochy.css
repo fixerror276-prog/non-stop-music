@@ -1252,11 +1252,29 @@ body.screen-is-search .mochy-top-bar {
 }
 
 .aura-search-header-box:after {
-  width: 180px;
-  height: 32px;
+  width: 72px !important;
+  height: 22px !important;
+  position: absolute !important;
+  top: 0 !important;
+  right: 0 !important;
   pointer-events: none;
-  z-index: 10;
-  filter: drop-shadow(0 3px 6px rgba(255, 255, 255, 0.4)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+  z-index: 5;
+  opacity: 0.95;
+  filter: drop-shadow(0 2px 4px rgba(255, 255, 255, 0.25));
+}
+
+#screen-library {
+  padding-top: calc(env(safe-area-inset-top, 10px) + 54px) !important;
+}
+
+#screen-library .screen-header-title {
+  margin-top: 0 !important;
+  margin-bottom: 12px !important;
+  font-size: 1.65rem !important;
+}
+
+#screen-library .lib-pills-row {
+  margin-bottom: 14px !important;
 }
 
 .aura-search-top-row {

@@ -966,7 +966,7 @@
         title: 'Valentine Mashup 2026 (Remix By Dynameets) | Pritam',
         subtitle: 'Because you love romantic melodies',
         artistName: 'Pritam',
-        artistAvatar: 'https://c.saavncdn.com/artists/Pritam_500x500.jpg',
+        artistAvatar: 'https://c.saavncdn.com/artists/Pritam_Chakraborty_500x500.jpg',
         img: 'https://c.saavncdn.com/030/Valentine-Mashup-2026-Hindi-2026-20260213171140-500x500.jpg'
       },
       {
@@ -991,7 +991,7 @@
         subtitle: 'Golden Voice Romance Special',
         artistName: 'Shreya Ghoshal',
         artistAvatar: 'https://c.saavncdn.com/artists/Shreya_Ghoshal_500x500.jpg',
-        img: 'https://c.saavncdn.com/565/Sita-Ramam-Hindi-Hindi-2022-20220902161244-500x500.jpg'
+        img: 'https://c.saavncdn.com/863/Sita-Ramam-Hindi-Original-Motion-Picture-Soundtrack-Hindi-2022-20250116113910-500x500.jpg'
       }
     ],
     party: [
@@ -1000,7 +1000,7 @@
         title: 'Tauba Tauba & Bad Newz • High Octane Club Fire',
         subtitle: 'India Top Trending Party',
         artistName: 'Karan Aujla',
-        artistAvatar: 'https://c.saavncdn.com/artists/Karan_Aujla_500x500.jpg',
+        artistAvatar: 'https://c.saavncdn.com/918/AUJLA-SZN-1-Punjabi-2026-20261113120109-500x500.jpg',
         img: 'https://c.saavncdn.com/992/Bad-Newz-Hindi-2024-20250730113701-500x500.jpg'
       },
       {
@@ -1009,14 +1009,14 @@
         subtitle: 'Non-stop Dance Floor Madness',
         artistName: 'Diljit Dosanjh',
         artistAvatar: 'https://c.saavncdn.com/artists/Diljit_Dosanjh_500x500.jpg',
-        img: 'https://c.saavncdn.com/707/Ghost-Punjabi-2023-20230928063004-500x500.jpg'
+        img: 'https://c.saavncdn.com/276/Ghost-English-2023-20231028142825-500x500.jpg'
       },
       {
         query: 'Animal Movie Songs B Praak',
         title: 'Animal & Kabir Singh • Raw & Unstoppable Fire',
         subtitle: 'High-Energy Soundtracks',
         artistName: 'Ranbir Kapoor & B Praak',
-        artistAvatar: 'https://c.saavncdn.com/artists/B_Praak_500x500.jpg',
+        artistAvatar: 'https://c.saavncdn.com/828/Backbone-Punjabi-2017-500x500.jpg',
         img: 'https://c.saavncdn.com/092/ANIMAL-Hindi-2023-20260724191152-500x500.jpg'
       },
       {
@@ -1035,7 +1035,7 @@
         subtitle: 'Because you listen late at night',
         artistName: 'A.R. Rahman & Mohit Chauhan',
         artistAvatar: 'https://c.saavncdn.com/artists/Mohit_Chauhan_500x500.jpg',
-        img: 'https://c.saavncdn.com/152/Rockstar-Hindi-2011-20221212022139-500x500.jpg'
+        img: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg'
       },
       {
         query: 'Late Night Hindi Lo-Fi Chill',
@@ -1050,7 +1050,7 @@
         title: 'Anuv Jain & Prateek Kuhad • Stargazing Indie',
         subtitle: 'Acoustic Guitar Whispers',
         artistName: 'Anuv Jain',
-        artistAvatar: 'https://c.saavncdn.com/artists/Anuv_Jain_500x500.jpg',
+        artistAvatar: 'https://c.saavncdn.com/504/Arz-Kiya-Hai-Coke-Studio-Bharat-Hindi-2025-20250818054005-500x500.jpg',
         img: 'https://c.saavncdn.com/artists/Prateek_Kuhad_500x500.jpg'
       },
       {
@@ -1069,7 +1069,7 @@
         subtitle: 'Start your morning with peace',
         artistName: 'Arijit Singh & Jasleen Royal',
         artistAvatar: 'https://c.saavncdn.com/artists/Jasleen_Royal_500x500.jpg',
-        img: 'https://c.saavncdn.com/464/Heeriye-feat-Arijit-Singh-Hindi-2023-20230928050405-500x500.jpg'
+        img: 'https://c.saavncdn.com/022/Heeriye-feat-Arijit-Singh-Hindi-2023-20230928050405-500x500.jpg'
       },
       {
         query: '90s Melodies Golden Classics Morning',
@@ -1184,19 +1184,29 @@
       });
     });
 
-    // View button on each slide
+    // Make entire hero slide (big photo banner) clickable to play immediately
     slides.forEach((slide) => {
+      slide.style.cursor = 'pointer';
+      const playSlideSong = async () => {
+        const query = slide.dataset.query || slide.querySelector('.hero-view-btn')?.dataset.query || slide.querySelector('.hero-title')?.textContent;
+        if (query) {
+          if (window.showToast) window.showToast(`Playing ${query.replace(/•.*$/, '').trim()}...`);
+          const songs = await searchSongs(query);
+          if (songs && songs.length > 0) {
+            playSong(songs[0], songs);
+          }
+        }
+      };
+
+      slide.addEventListener('click', (e) => {
+        playSlideSong();
+      });
+
       const btn = slide.querySelector('.hero-view-btn');
       if (btn) {
-        btn.addEventListener('click', async (e) => {
+        btn.addEventListener('click', (e) => {
           e.stopPropagation();
-          const query = btn.dataset.query || slide.dataset.query;
-          if (query) {
-            const songs = await searchSongs(query);
-            if (songs.length > 0) {
-              playSong(songs[0], songs);
-            }
-          }
+          playSlideSong();
         });
       }
     });
@@ -1357,7 +1367,7 @@
       const raw = localStorage.getItem('mochy_user') || localStorage.getItem('aura_auth_user') || localStorage.getItem('auramusic_current_user');
       if (raw) {
         const u = JSON.parse(raw);
-        if (u && (u.isSignedIn || u.isCustomized || (u.email && u.email !== 'listener@nonstopmusic.app' && u.email !== '') || u.phone)) {
+        if (u && u.isSignedIn === true && !u.isGuest && (u.email || u.phone)) {
           return true;
         }
       }
@@ -1578,6 +1588,10 @@
     const loginBtn = document.getElementById('btn-profile-login');
     const logoutBtn = document.getElementById('btn-profile-logout');
 
+    const quickEditBtn = document.getElementById('btn-profile-tab-edit-quick');
+    const avatarEditBtn = document.getElementById('profile-hero-avatar-edit-btn');
+    const editSubtabBtn = document.querySelector('.profile-subtab-btn[data-subtab="edit"]');
+
     if (signedIn && user.avatar) {
       if (heroGuestIcon) heroGuestIcon.style.display = 'none';
       if (heroAvatar) {
@@ -1587,7 +1601,10 @@
       if (heroName) heroName.textContent = user.name || 'Listener';
       if (heroEmail) heroEmail.textContent = user.email || 'Signed In Listener';
       if (loginBtn) loginBtn.style.display = 'none';
+      if (quickEditBtn) quickEditBtn.style.display = 'inline-flex';
       if (logoutBtn) logoutBtn.style.display = 'flex';
+      if (avatarEditBtn) avatarEditBtn.style.display = 'flex';
+      if (editSubtabBtn) editSubtabBtn.style.display = 'inline-flex';
     } else {
       if (heroGuestIcon) heroGuestIcon.style.display = 'block';
       if (heroAvatar) {
@@ -1595,21 +1612,23 @@
         heroAvatar.style.display = 'none';
       }
       if (heroName) heroName.textContent = 'Guest Listener';
-      if (heroEmail) heroEmail.textContent = 'Sign in or edit avatar to customize your profile';
+      if (heroEmail) heroEmail.textContent = 'Sign up to sync your liked songs and playlists across devices';
       if (loginBtn) {
         loginBtn.style.display = 'inline-flex';
+        loginBtn.textContent = 'Sign Up / Sign In';
         if (!loginBtn.dataset.bound) {
           loginBtn.dataset.bound = 'true';
           loginBtn.addEventListener('click', () => {
             if (window.openAuraAuthModal) {
               window.openAuraAuthModal();
-            } else {
-              setProfileSubTab('edit');
             }
           });
         }
       }
+      if (quickEditBtn) quickEditBtn.style.display = 'none'; // Guest cannot edit, must sign up
       if (logoutBtn) logoutBtn.style.display = 'none';
+      if (avatarEditBtn) avatarEditBtn.style.display = 'none';
+      if (editSubtabBtn) editSubtabBtn.style.display = 'none';
     }
 
     const likedCount = document.getElementById('profile-liked-count');
@@ -1717,12 +1736,20 @@
     const topLogo = document.getElementById('top-mochy-logo');
     if (topLogo) topLogo.addEventListener('click', () => switchScreen('home'));
 
-    // Top profile button -> Open Profile & Edit screen
+    // Top profile button -> Open Auth Modal for Guest, or Profile for signed-in user
+    const openUserAuthOrProfile = () => {
+      if (!isUserSignedIn()) {
+        if (typeof window.openAuraAuthModal === 'function') {
+          window.openAuraAuthModal();
+          return;
+        }
+      }
+      switchScreen('profile');
+    };
+
     const topProfile = document.getElementById('top-profile-btn');
     if (topProfile) {
-      topProfile.addEventListener('click', () => {
-        switchScreen('profile');
-      });
+      topProfile.addEventListener('click', openUserAuthOrProfile);
     }
 
     // Dynamic Home Mood Selector Buttons
@@ -2238,13 +2265,7 @@
     // Search header profile button
     const searchProfile = document.getElementById('search-profile-btn');
     if (searchProfile) {
-      searchProfile.addEventListener('click', () => {
-        if (typeof window.openAuraOtpModal === 'function') {
-          window.openAuraOtpModal();
-        } else if (typeof window.openAuraLogin === 'function') {
-          window.openAuraLogin();
-        }
-      });
+      searchProfile.addEventListener('click', openUserAuthOrProfile);
     }
 
     // Search Input Listener (PREVENTS SPACEBAR DELETION / OVERWRITE)

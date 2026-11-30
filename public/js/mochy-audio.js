@@ -97,8 +97,8 @@ class MochyAudioEngine {
   async resolveStreamUrl(track) {
     if (!track) return null;
     if (typeof track === 'string') track = { id: track, title: track };
-    if (track.src) return track.src;
-    if (track.streamUrl) return track.streamUrl;
+    if (track.src && track.src.startsWith('http') && !track.src.includes('/api/v1/stream/resolve')) return track.src;
+    if (track.streamUrl && track.streamUrl.startsWith('http') && !track.streamUrl.includes('/api/v1/stream/resolve')) return track.streamUrl;
     if (track.id === 'ttnjNg04') return 'https://aac.saavncdn.com/093/fc77a4b6fadd4d2cc68af13975bed179_320.mp4';
 
     const query = `${track.title || track.name || ''} ${track.artist || ''}`.trim();
@@ -106,7 +106,7 @@ class MochyAudioEngine {
       return 'https://aac.saavncdn.com/093/fc77a4b6fadd4d2cc68af13975bed179_320.mp4';
     }
 
-    // 1. User's ultra-fast 320kbps decryption resolver
+    // 1. Direct Saavn search & decryption via local stream resolver
     if (query) {
       try {
         const res = await fetch(`/api/v1/stream/resolve?q=${encodeURIComponent(query)}`);
@@ -117,30 +117,8 @@ class MochyAudioEngine {
       } catch (e) {}
     }
 
-    // 2. Local song ID route
-    if (track.id) {
-      const cleanId = String(track.id).replace(/^yt[-_]/, '').trim();
-      try {
-        const res = await fetch(`/api/song/${encodeURIComponent(cleanId)}/stream`);
-        if (res.ok) {
-          const d = await res.json();
-          if (d.streamUrl) return d.streamUrl;
-        }
-      } catch (e) {}
-
-      // 3. Mochy API fallback
-      try {
-        const res = await fetch(`https://mochy-music-api.vercel.app/api/song/${encodeURIComponent(cleanId)}/stream`);
-        if (res.ok) {
-          const d = await res.json();
-          if (d.streamUrl) return d.streamUrl;
-        }
-      } catch (e) {}
-
-      return `/api/yt/stream?id=${encodeURIComponent(cleanId)}`;
-    }
-
-    return null;
+    // 2. Fallback to /api/yt/stream redirect
+    return `/api/yt/stream?id=${encodeURIComponent(track.id || '')}&q=${encodeURIComponent(query)}`;
   }
 
   /**
@@ -152,12 +130,13 @@ class MochyAudioEngine {
     this._updateMediaSessionMetadata(track);
 
     let streamUrl = track.src || track.streamUrl;
-    if (!streamUrl) {
-      streamUrl = await this.resolveStreamUrl(track);
+    if (streamUrl && streamUrl.includes('/api/v1/stream/resolve')) {
+      streamUrl = null;
     }
+
     if (!streamUrl) {
-      console.warn('Could not resolve stream URL for track', track);
-      return;
+      const q = `${track.title || track.name || ''} ${track.artist || ''}`.trim();
+      streamUrl = `/api/yt/stream?id=${encodeURIComponent(track.id || '')}&q=${encodeURIComponent(q)}`;
     }
 
     this.audio.src = streamUrl;
@@ -165,7 +144,16 @@ class MochyAudioEngine {
     try {
       await this.audio.play();
     } catch (err) {
-      console.warn('[MochyAudio] Playback started/interaction needed:', err.message);
+      console.warn('[MochyAudio] Direct stream play error:', err.message);
+      // Secondary fallback
+      try {
+        const resolved = await this.resolveStreamUrl(track);
+        if (resolved && resolved !== streamUrl) {
+          this.audio.src = resolved;
+          this.audio.load();
+          await this.audio.play();
+        }
+      } catch (e2) {}
     }
   }
 
