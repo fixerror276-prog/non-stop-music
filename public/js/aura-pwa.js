@@ -5,25 +5,26 @@
 
   // Standalone PWA / WebAPK Detection
   function isStandaloneMode() {
-    return (
-      window.matchMedia('(display-mode: standalone)').matches ||
-      window.matchMedia('(display-mode: fullscreen)').matches ||
-      window.matchMedia('(display-mode: minimal-ui)').matches ||
-      window.navigator.standalone === true ||
-      document.referrer.includes('android-app://') ||
-      window.location.search.includes('mode=standalone') ||
-      localStorage.getItem('nonstop_pwa_installed') === 'true'
-    );
+    const isStandaloneDisplay = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    const isIOSStandalone = window.navigator.standalone === true;
+    const isAndroidTWA = document.referrer.includes('android-app://');
+    return Boolean(isStandaloneDisplay || isIOSStandalone || isAndroidTWA);
   }
 
   function applyStandaloneUI() {
+    const stadiumBtn = document.getElementById('btn-stadium-install');
     if (isStandaloneMode()) {
       document.body.classList.add('is-standalone-pwa');
-      const stadiumBtn = document.getElementById('btn-stadium-install');
       if (stadiumBtn) stadiumBtn.style.display = 'none';
       const headerBtn = document.getElementById('aura-header-install-btn');
       if (headerBtn) headerBtn.style.display = 'none';
       console.log('📱 [WebAPK] App running in installed standalone mode - Install buttons hidden.');
+    } else {
+      document.body.classList.remove('is-standalone-pwa');
+      if (stadiumBtn) stadiumBtn.style.display = 'flex';
+      try {
+        localStorage.removeItem('nonstop_pwa_installed');
+      } catch (e) {}
     }
   }
 
@@ -106,11 +107,15 @@
           </div>
         </div>
 
-        <div class="aura-install-actions">
+        <div class="aura-install-actions" style="display: flex; flex-direction: column; gap: 10px; width: 100%;">
           <button id="aura-modal-webapk-btn" class="aura-install-btn primary" style="width: 100%;">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m9 12v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m4-9 5 5 5-5"/></svg>
-            <span>Install WebAPK / App</span>
+            <span>Install Web App (Instant)</span>
           </button>
+          <a href="${APK_DOWNLOAD_URL}" download="NonStopMusic.apk" class="aura-install-btn secondary" style="width: 100%; text-decoration: none; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: 99px; background: rgba(255,255,255,0.08); color: #ffffff; font-weight: 700; font-size: 0.88rem; border: 1px solid rgba(255,255,255,0.16);">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            <span>Download Android APK (.apk)</span>
+          </a>
         </div>
       </div>
     `;

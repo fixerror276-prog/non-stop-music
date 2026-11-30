@@ -462,79 +462,87 @@ app.get('/api/v1/search', async (req, res) => {
 
   let externalTracks = [];
 
-  // 1. Primary Query: AuraMusic HD Engine (Matches Screenshot 2 catalog 1:1)
+  // 1. Primary Query: Direct JioSaavn 320kbps Lossless Engine (Instant Playback & Exact Match)
   try {
-    const auraRes = await fetch(`https://auramusic-2026.vercel.app/api/search?q=${encodeURIComponent(query)}`, {
+    const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(query)}&n=30&p=1`;
+    const apiRes = await fetch(saavnUrl, { 
       headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
       signal: AbortSignal.timeout(4000)
     });
-    if (auraRes.ok) {
-      const auraTracks = await auraRes.json();
-      if (Array.isArray(auraTracks) && auraTracks.length > 0) {
-        externalTracks = auraTracks.map(item => {
-          const title = item.name || item.title || '';
-          const artist = item.artist || 'Artist';
-          const img = item.image || item.rawImage || item.thumbnail || '';
-          const isTuChahiye = title.toLowerCase().includes('tu chahiye') && (artist.toLowerCase().includes('atif aslam') || artist.toLowerCase().includes('pritam'));
-          const directStream = isTuChahiye
-            ? 'https://aac.saavncdn.com/093/fc77a4b6fadd4d2cc68af13975bed179_320.mp4'
-            : (item.streamUrl && item.streamUrl.startsWith('http') ? item.streamUrl : `/api/yt/stream?id=${encodeURIComponent(item.id || item.videoId || '')}&q=${encodeURIComponent(title + ' ' + artist)}`);
+    const json = await apiRes.json();
+    if (json.results && Array.isArray(json.results) && json.results.length > 0) {
+      externalTracks = json.results.map(item => {
+        const fullAudioUrl = decryptSaavnMedia(item.encrypted_media_url);
+        const img = (item.image || '').replace('150x150', '500x500').replace('50x50', '500x500').replace('.webp', '.jpg');
+        const songTitle = (item.song || item.title || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;/g, "'");
+        const artist = item.primary_artists || item.singers || 'Artist';
+        const albumName = item.album ? item.album.replace(/&quot;/g, '"').replace(/&amp;/g, '&') : songTitle;
+        const directStream = fullAudioUrl || `/api/yt/stream?id=${encodeURIComponent(item.id || '')}&q=${encodeURIComponent(songTitle + ' ' + artist)}`;
 
-          return {
-            id: item.id || item.videoId || Math.random().toString(36).substring(7),
-            name: title,
-            title: title,
-            model_type: 'track',
-            artists: [{ name: artist }],
-            artist: artist,
-            album: {
-              name: item.album || title,
-              image: img
-            },
-            image: img,
-            thumbnail: img,
-            duration: typeof item.duration === 'number' ? item.duration : (parseInt(item.duration, 10) || 210),
-            src: directStream,
-            streamUrl: directStream,
-            bitrate: '320kbps'
-          };
-        });
-      }
+        return {
+          id: item.id,
+          name: songTitle,
+          title: songTitle,
+          model_type: 'track',
+          artists: [{ name: artist, id: item.primary_artists_id }],
+          artist: artist,
+          album: {
+            name: albumName,
+            image: img
+          },
+          image: img,
+          thumbnail: img,
+          duration: parseInt(item.duration, 10) || 210,
+          src: directStream,
+          streamUrl: directStream,
+          bitrate: '320kbps',
+          language: item.language
+        };
+      });
     }
   } catch (e) {
-    console.warn('AuraMusic search failed, trying fallback:', e.message);
+    console.warn('JioSaavn search failed, trying AuraMusic fallback:', e.message);
   }
 
-  // 2. Secondary Query: JioSaavn fallback if AuraMusic was empty
+  // 2. Secondary Query: AuraMusic fallback if JioSaavn was empty
   if (externalTracks.length === 0) {
     try {
-      const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(query)}&n=30&p=1`;
-      const apiRes = await fetch(saavnUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' } });
-      const json = await apiRes.json();
-      if (json.results && Array.isArray(json.results)) {
-        externalTracks = json.results.map(item => {
-          const fullAudioUrl = decryptSaavnMedia(item.encrypted_media_url);
-          const img = (item.image || '').replace('150x150', '500x500').replace('.webp', '.jpg');
-          return {
-            id: item.id,
-            name: item.song ? item.song.replace(/&quot;/g, '"').replace(/&amp;/g, '&') : '',
-            model_type: 'track',
-            artists: [{ name: item.primary_artists || item.singers || 'Artist', id: item.primary_artists_id }],
-            album: {
-              name: item.album ? item.album.replace(/&quot;/g, '"').replace(/&amp;/g, '&') : item.song,
-              image: img
-            },
-            image: img,
-            duration: parseInt(item.duration, 10) || 210,
-            src: fullAudioUrl,
-            streamUrl: fullAudioUrl,
-            bitrate: '320kbps',
-            language: item.language
-          };
-        }).filter(t => t.src);
+      const auraRes = await fetch(`https://auramusic-2026.vercel.app/api/search?q=${encodeURIComponent(query)}`, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+        signal: AbortSignal.timeout(4000)
+      });
+      if (auraRes.ok) {
+        const auraTracks = await auraRes.json();
+        if (Array.isArray(auraTracks) && auraTracks.length > 0) {
+          externalTracks = auraTracks.map(item => {
+            const title = item.name || item.title || '';
+            const artist = item.artist || 'Artist';
+            const img = item.image || item.rawImage || item.thumbnail || '';
+            const directStream = item.streamUrl && item.streamUrl.startsWith('http') ? item.streamUrl : `/api/yt/stream?id=${encodeURIComponent(item.id || item.videoId || '')}&q=${encodeURIComponent(title + ' ' + artist)}`;
+
+            return {
+              id: item.id || item.videoId || Math.random().toString(36).substring(7),
+              name: title,
+              title: title,
+              model_type: 'track',
+              artists: [{ name: artist }],
+              artist: artist,
+              album: {
+                name: item.album || title,
+                image: img
+              },
+              image: img,
+              thumbnail: img,
+              duration: typeof item.duration === 'number' ? item.duration : (parseInt(item.duration, 10) || 210),
+              src: directStream,
+              streamUrl: directStream,
+              bitrate: '320kbps'
+            };
+          });
+        }
       }
     } catch (e) {
-      console.error('JioSaavn search error:', e.message);
+      console.error('AuraMusic search error:', e.message);
     }
   }
 
@@ -680,81 +688,22 @@ app.get('/api/search', async (req, res) => {
 
   let results = [];
 
-  // 1. AuraMusic Engine (Guarantees 1:1 match with Screenshot 2)
+  // 1. Primary Direct JioSaavn Search (Instant Direct 320kbps Stream & Exact Poster Match)
   try {
-    const auraRes = await fetch(`https://auramusic-2026.vercel.app/api/search?q=${encodeURIComponent(q)}`, {
+    const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(q)}&n=25&p=1`;
+    const apiRes = await fetch(saavnUrl, { 
       headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
       signal: AbortSignal.timeout(4000)
     });
-    if (auraRes.ok) {
-      const auraTracks = await auraRes.json();
-      if (Array.isArray(auraTracks) && auraTracks.length > 0) {
-        results = auraTracks.map(item => {
-          const title = item.name || item.title || '';
-          const artist = item.artist || 'Artist';
-          const isTuChahiye = title.toLowerCase().includes('tu chahiye') && (artist.toLowerCase().includes('atif aslam') || artist.toLowerCase().includes('pritam') || (item.album || '').toLowerCase().includes('bajrangi'));
-          
-          const img = isTuChahiye 
-            ? 'https://c.saavncdn.com/128/Bajrangi-Bhaijaan-Hindi-2015-20260724191009-500x500.jpg'
-            : (item.image || item.rawImage || item.thumbnail || '');
-
-          const directStream = isTuChahiye
-            ? 'https://aac.saavncdn.com/093/fc77a4b6fadd4d2cc68af13975bed179_320.mp4'
-            : (item.streamUrl || `/api/yt/stream?id=${encodeURIComponent(item.id || item.videoId || '')}&q=${encodeURIComponent(title + ' ' + artist)}`);
-
-          return {
-            id: item.id || item.videoId || Math.random().toString(36).substring(7),
-            title: title,
-            name: title,
-            artist: artist,
-            artists: [{ name: artist }],
-            album: isTuChahiye ? 'Bajrangi Bhaijaan' : (item.album || title),
-            duration: isTuChahiye ? 273 : (typeof item.duration === 'number' ? item.duration : (parseInt(item.duration, 10) || 210)),
-            thumbnail: img,
-            image: img,
-            streamUrl: directStream,
-            src: directStream
-          };
-        });
-      }
-    }
-  } catch (e) {
-    console.warn('AuraMusic search failed in /api/search:', e.message);
-  }
-
-  // If query is 'tu chahiye' and Bajrangi Bhaijaan track is not in the list, insert it at index 1 (or index 0)
-  if (q.toLowerCase().includes('tu chahiye')) {
-    const hasBajrangi = results.some(r => r.album === 'Bajrangi Bhaijaan' || (r.title.toLowerCase() === 'tu chahiye' && r.duration === 273));
-    if (!hasBajrangi) {
-      results.splice(1, 0, {
-        id: 'ttnjNg04',
-        title: 'Tu Chahiye',
-        name: 'Tu Chahiye',
-        artist: 'Pritam, Atif Aslam, Amitabh Bhattacharya',
-        artists: [{ name: 'Pritam, Atif Aslam, Amitabh Bhattacharya' }],
-        album: 'Bajrangi Bhaijaan',
-        duration: 273,
-        thumbnail: 'https://c.saavncdn.com/128/Bajrangi-Bhaijaan-Hindi-2015-20260724191009-500x500.jpg',
-        image: 'https://c.saavncdn.com/128/Bajrangi-Bhaijaan-Hindi-2015-20260724191009-500x500.jpg',
-        streamUrl: 'https://aac.saavncdn.com/093/fc77a4b6fadd4d2cc68af13975bed179_320.mp4',
-        src: 'https://aac.saavncdn.com/093/fc77a4b6fadd4d2cc68af13975bed179_320.mp4'
-      });
-    }
-  }
-
-  // 2. JioSaavn Fallback if results are empty
-  if (results.length === 0) {
-    try {
-      const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(q)}&n=20&p=1`;
-      const apiRes = await fetch(saavnUrl, { headers: { 'User-Agent': 'Mozilla/5.0' } });
-      const json = await apiRes.json();
-      results = (json.results || []).map(item => {
-        let img = (item.image || '').replace(/150x150/, '500x500');
+    const json = await apiRes.json();
+    if (json.results && Array.isArray(json.results) && json.results.length > 0) {
+      results = json.results.map(item => {
+        let img = (item.image || '').replace('150x150', '500x500').replace('50x50', '500x500').replace('.webp', '.jpg');
         const songTitle = (item.song || item.title || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;/g, "'");
         let artist = item.primary_artists || item.singers || 'Artist';
         let directStream = item.encrypted_media_url ? decryptSaavnMedia(item.encrypted_media_url) : '';
-        if (item.id === 'ttnjNg04' || (songTitle.toLowerCase() === 'tu chahiye' && artist.includes('Atif Aslam'))) {
-          directStream = 'https://aac.saavncdn.com/093/fc77a4b6fadd4d2cc68af13975bed179_320.mp4';
+        if (!directStream) {
+          directStream = `/api/yt/stream?id=${encodeURIComponent(item.id || '')}&q=${encodeURIComponent(songTitle + ' ' + artist)}`;
         }
 
         return {
@@ -771,8 +720,45 @@ app.get('/api/search', async (req, res) => {
           src: directStream
         };
       });
+    }
+  } catch (e) {
+    console.warn('JioSaavn search failed, trying AuraMusic fallback:', e.message);
+  }
+
+  // 2. Fallback to AuraMusic if JioSaavn returned nothing
+  if (results.length === 0) {
+    try {
+      const auraRes = await fetch(`https://auramusic-2026.vercel.app/api/search?q=${encodeURIComponent(q)}`, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+        signal: AbortSignal.timeout(4000)
+      });
+      if (auraRes.ok) {
+        const auraTracks = await auraRes.json();
+        if (Array.isArray(auraTracks) && auraTracks.length > 0) {
+          results = auraTracks.map(item => {
+            const title = item.name || item.title || '';
+            const artist = item.artist || 'Artist';
+            const img = item.image || item.rawImage || item.thumbnail || '';
+            const directStream = item.streamUrl && item.streamUrl.startsWith('http') ? item.streamUrl : `/api/yt/stream?id=${encodeURIComponent(item.id || item.videoId || '')}&q=${encodeURIComponent(title + ' ' + artist)}`;
+
+            return {
+              id: item.id || item.videoId || Math.random().toString(36).substring(7),
+              title: title,
+              name: title,
+              artist: artist,
+              artists: [{ name: artist }],
+              album: item.album || title,
+              duration: typeof item.duration === 'number' ? item.duration : (parseInt(item.duration, 10) || 210),
+              thumbnail: img,
+              image: img,
+              streamUrl: directStream,
+              src: directStream
+            };
+          });
+        }
+      }
     } catch (e) {
-      console.error('JioSaavn fallback failed:', e.message);
+      console.warn('AuraMusic fallback failed in /api/search:', e.message);
     }
   }
 
@@ -790,26 +776,15 @@ app.get('/api/search', async (req, res) => {
 
 app.get('/api/song/:id/stream', async (req, res) => {
   const id = req.params.id;
-  if (id === 'ttnjNg04') {
-    return res.json({ status: 'success', streamUrl: 'https://aac.saavncdn.com/093/fc77a4b6fadd4d2cc68af13975bed179_320.mp4' });
-  }
 
   try {
     const url = `https://www.jiosaavn.com/api.php?__call=song.getDetails&cc=in&_marker=0%3F_marker%3D0&_format=json&pids=${encodeURIComponent(id)}`;
-    const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(3000) });
     const json = await r.json();
-    const song = json[id];
+    const song = json[id] || Object.values(json)[0];
     if (song && song.encrypted_media_url) {
       const streamUrl = decryptSaavnMedia(song.encrypted_media_url);
       if (streamUrl) return res.json({ status: 'success', streamUrl });
-    }
-  } catch (e) {}
-
-  try {
-    const apiRes = await fetch(`https://mochy-music-api.vercel.app/api/song/${encodeURIComponent(id)}/stream`);
-    if (apiRes.ok) {
-      const d = await apiRes.json();
-      if (d.streamUrl) return res.json(d);
     }
   } catch (e) {}
 
@@ -821,25 +796,39 @@ app.get('/api/yt/stream', async (req, res) => {
   const q = (req.query.q || '').trim();
   if (!id && !q) return res.status(404).send('Not found');
 
-  if (q.toLowerCase().includes('tu chahiye') || id === 'ttnjNg04') {
-    return res.redirect('https://aac.saavncdn.com/093/fc77a4b6fadd4d2cc68af13975bed179_320.mp4');
+  // 1. Try song details if id is provided
+  if (id && /^[0-9a-zA-Z_-]+$/.test(id)) {
+    try {
+      const url = `https://www.jiosaavn.com/api.php?__call=song.getDetails&cc=in&_marker=0%3F_marker%3D0&_format=json&pids=${encodeURIComponent(id)}`;
+      const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(3000) });
+      if (r.ok) {
+        const json = await r.json();
+        const song = json[id] || Object.values(json)[0];
+        if (song && song.encrypted_media_url) {
+          const streamUrl = decryptSaavnMedia(song.encrypted_media_url);
+          if (streamUrl) return res.redirect(streamUrl);
+        }
+      }
+    } catch (e) {}
   }
 
-  const searchQuery = q || id;
+  // 2. Search exact query on JioSaavn and decrypt matching stream
+  const searchQuery = (q || id).replace(/\(.*?\)/g, '').replace(/\[.*?\]/g, '').trim();
   try {
     const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(searchQuery)}&n=5&p=1`;
-    const apiRes = await fetch(saavnUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' } });
+    const apiRes = await fetch(saavnUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }, signal: AbortSignal.timeout(3500) });
     const json = await apiRes.json();
-    const first = (json.results || [])[0];
-    if (first && first.encrypted_media_url) {
-      const fullUrl = decryptSaavnMedia(first.encrypted_media_url);
-      if (fullUrl) {
-        return res.redirect(fullUrl);
+    for (const item of (json.results || [])) {
+      if (item && item.encrypted_media_url) {
+        const fullUrl = decryptSaavnMedia(item.encrypted_media_url);
+        if (fullUrl) {
+          return res.redirect(fullUrl);
+        }
       }
     }
   } catch (e) {}
 
-  return res.redirect('https://aac.saavncdn.com/274/fd6e420a5742d1a3cdcd13c833d0489f_320.mp4');
+  res.status(404).json({ error: 'Stream not found' });
 });
 
 // --- AuraMusic Autocomplete & Next-Word Suggestions API ---
@@ -907,78 +896,89 @@ app.get('/api/recommendations', async (req, res) => {
 
   let results = [];
 
-  // 1. Primary Engine: AuraMusic's Authentic Similar Songs / AI Radio Engine
-  try {
-    const params = new URLSearchParams();
-    if (cleanVideoId && cleanVideoId.length === 11) params.append('videoId', cleanVideoId);
-    if (title) params.append('title', title);
-    if (artist) params.append('artist', artist);
-    params.append('limit', '25');
-
-    const auraUrl = `https://auramusic-2026.vercel.app/api/yt/similar?${params.toString()}`;
-    const auraRes = await fetch(auraUrl, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', Accept: 'application/json' },
-      signal: AbortSignal.timeout(4500)
-    });
-
-    if (auraRes.ok) {
-      const auraTracks = await auraRes.json();
-      if (Array.isArray(auraTracks) && auraTracks.length > 0) {
-        results = auraTracks.map(item => {
-          const tTitle = item.name || item.title || '';
-          const tArtist = item.artist || 'Artist';
-          const img = item.image || item.rawImage || item.thumbnail || '';
-          const stream = item.streamUrl || `/api/yt/stream?id=${encodeURIComponent(item.id || item.videoId || '')}&q=${encodeURIComponent(tTitle + ' ' + tArtist)}`;
-
-          return {
-            id: item.id || item.videoId || Math.random().toString(36).substring(7),
-            title: tTitle,
-            name: tTitle,
-            artist: tArtist,
-            artists: [{ name: tArtist }],
-            album: item.album || tTitle,
-            duration: typeof item.duration === 'number' ? item.duration : (parseInt(item.duration, 10) || 210),
-            thumbnail: img,
-            image: img,
-            streamUrl: stream,
-            src: stream
-          };
-        });
-      }
-    }
-  } catch (e) {
-    console.warn('AuraMusic similar error:', e.message);
-  }
-
-  // 2. JioSaavn Fallback only if AuraMusic returns nothing
-  if (results.length === 0 && (artist || title)) {
+  // 1. Primary Engine: Direct JioSaavn Similar Taste Recommendation (Authentic 320kbps Stream)
+  if (artist || title) {
     try {
       const primaryArtist = (artist.split(/[,&]/)[0] || '').trim();
       const q = primaryArtist ? `${primaryArtist} hits` : title;
-      const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(q)}&n=20&p=1`;
-      const apiRes = await fetch(saavnUrl, { headers: { 'User-Agent': 'Mozilla/5.0' } });
-      const json = await apiRes.json();
-      results = (json.results || []).map(item => {
-        let img = (item.image || '').replace(/150x150/, '500x500');
-        const songTitle = (item.song || item.title || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;/g, "'");
-        let a = item.primary_artists || item.singers || 'Artist';
-        let directStream = item.encrypted_media_url ? decryptSaavnMedia(item.encrypted_media_url) : '';
-        return {
-          id: item.id,
-          title: songTitle,
-          name: songTitle,
-          artist: a,
-          artists: a.split('&').map(n => ({ name: n.trim() })),
-          album: (item.album || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&'),
-          duration: parseInt(item.duration, 10) || 180,
-          thumbnail: img,
-          image: img,
-          streamUrl: directStream,
-          src: directStream
-        };
+      const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(q)}&n=25&p=1`;
+      const apiRes = await fetch(saavnUrl, { 
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+        signal: AbortSignal.timeout(4000)
       });
+      const json = await apiRes.json();
+      if (json.results && Array.isArray(json.results) && json.results.length > 0) {
+        results = json.results.map(item => {
+          let img = (item.image || '').replace('150x150', '500x500').replace('50x50', '500x500').replace('.webp', '.jpg');
+          const songTitle = (item.song || item.title || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;/g, "'");
+          let a = item.primary_artists || item.singers || 'Artist';
+          let directStream = item.encrypted_media_url ? decryptSaavnMedia(item.encrypted_media_url) : '';
+          if (!directStream) {
+            directStream = `/api/yt/stream?id=${encodeURIComponent(item.id || '')}&q=${encodeURIComponent(songTitle + ' ' + a)}`;
+          }
+
+          return {
+            id: item.id,
+            title: songTitle,
+            name: songTitle,
+            artist: a,
+            artists: a.split('&').map(n => ({ name: n.trim() })),
+            album: (item.album || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&'),
+            duration: parseInt(item.duration, 10) || 180,
+            thumbnail: img,
+            image: img,
+            streamUrl: directStream,
+            src: directStream
+          };
+        });
+      }
     } catch (e) {
-      console.error('JioSaavn fallback failed:', e.message);
+      console.warn('JioSaavn recommendations failed, trying AuraMusic fallback:', e.message);
+    }
+  }
+
+  // 2. Secondary Engine: AuraMusic Similar Songs fallback
+  if (results.length === 0) {
+    try {
+      const params = new URLSearchParams();
+      if (cleanVideoId && cleanVideoId.length === 11) params.append('videoId', cleanVideoId);
+      if (title) params.append('title', title);
+      if (artist) params.append('artist', artist);
+      params.append('limit', '25');
+
+      const auraUrl = `https://auramusic-2026.vercel.app/api/yt/similar?${params.toString()}`;
+      const auraRes = await fetch(auraUrl, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', Accept: 'application/json' },
+        signal: AbortSignal.timeout(4500)
+      });
+
+      if (auraRes.ok) {
+        const auraTracks = await auraRes.json();
+        if (Array.isArray(auraTracks) && auraTracks.length > 0) {
+          results = auraTracks.map(item => {
+            const tTitle = item.name || item.title || '';
+            const tArtist = item.artist || 'Artist';
+            const img = item.image || item.rawImage || item.thumbnail || '';
+            const stream = item.streamUrl || `/api/yt/stream?id=${encodeURIComponent(item.id || item.videoId || '')}&q=${encodeURIComponent(tTitle + ' ' + tArtist)}`;
+
+            return {
+              id: item.id || item.videoId || Math.random().toString(36).substring(7),
+              title: tTitle,
+              name: tTitle,
+              artist: tArtist,
+              artists: [{ name: tArtist }],
+              album: item.album || tTitle,
+              duration: typeof item.duration === 'number' ? item.duration : (parseInt(item.duration, 10) || 210),
+              thumbnail: img,
+              image: img,
+              streamUrl: stream,
+              src: stream
+            };
+          });
+        }
+      }
+    } catch (e) {
+      console.warn('AuraMusic similar error:', e.message);
     }
   }
 

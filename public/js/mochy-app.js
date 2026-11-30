@@ -632,12 +632,7 @@
 
     row.addEventListener('click', (e) => {
       if (e.target.closest('.aura-action-btn')) return;
-      const current = state.currentTrack && (String(state.currentTrack.id) === String(song.id) || state.currentTrack.title === song.title);
-      if (current) {
-        window.MochyAudio.togglePlay();
-      } else {
-        playSong(song, songList);
-      }
+      playSong(song, songList);
     });
 
     const likeBtn = row.querySelector('.btn-like-song');
@@ -2159,19 +2154,13 @@
         if (el.topCardArtist) el.topCardArtist.innerHTML = `${top.artist} <span class="badge-song">SONG</span>`;
         if (el.auraTopCard) {
           el.auraTopCard.onclick = () => {
-            const isThis = state.currentTrack && (String(state.currentTrack.id) === String(top.id) || state.currentTrack.title === top.title);
-            if (isThis) {
-              window.MochyAudio.togglePlay();
-            } else {
-              playSong(top, songs);
-            }
+            playSong(top, songs);
           };
         }
         if (el.btnTopCardPlay) {
           el.btnTopCardPlay.onclick = (e) => {
             e.stopPropagation();
-            const isThis = state.currentTrack && (String(state.currentTrack.id) === String(top.id) || state.currentTrack.title === top.title);
-            if (isThis) {
+            if (state.currentTrack && String(state.currentTrack.id) === String(top.id)) {
               window.MochyAudio.togglePlay();
             } else {
               playSong(top, songs);

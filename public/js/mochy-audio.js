@@ -99,12 +99,8 @@ class MochyAudioEngine {
     if (typeof track === 'string') track = { id: track, title: track };
     if (track.src && track.src.startsWith('http') && !track.src.includes('/api/v1/stream/resolve')) return track.src;
     if (track.streamUrl && track.streamUrl.startsWith('http') && !track.streamUrl.includes('/api/v1/stream/resolve')) return track.streamUrl;
-    if (track.id === 'ttnjNg04') return 'https://aac.saavncdn.com/093/fc77a4b6fadd4d2cc68af13975bed179_320.mp4';
 
     const query = `${track.title || track.name || ''} ${track.artist || ''}`.trim();
-    if (query.toLowerCase().includes('tu chahiye')) {
-      return 'https://aac.saavncdn.com/093/fc77a4b6fadd4d2cc68af13975bed179_320.mp4';
-    }
 
     // 1. Direct Saavn search & decryption via local stream resolver
     if (query) {
@@ -117,12 +113,13 @@ class MochyAudioEngine {
       } catch (e) {}
     }
 
-    // 2. Fallback to /api/yt/stream redirect
+    // 2. Direct ID or query stream endpoint
     return `/api/yt/stream?id=${encodeURIComponent(track.id || '')}&q=${encodeURIComponent(query)}`;
   }
 
   /**
    * Play a track object { id, title, artist, thumbnail }
+   * Guarantees instant 1-tap playback without interruption errors
    */
   async playTrack(track) {
     if (!track) return;
@@ -134,26 +131,37 @@ class MochyAudioEngine {
       streamUrl = null;
     }
 
-    if (!streamUrl) {
+    if (!streamUrl || (!streamUrl.startsWith('http') && !streamUrl.startsWith('/'))) {
       const q = `${track.title || track.name || ''} ${track.artist || ''}`.trim();
       streamUrl = `/api/yt/stream?id=${encodeURIComponent(track.id || '')}&q=${encodeURIComponent(q)}`;
     }
 
-    this.audio.src = streamUrl;
-    this.audio.load();
     try {
-      await this.audio.play();
+      // Avoid interrupting the audio element if the exact same stream is already loaded
+      if (this.audio.src !== streamUrl) {
+        this.audio.pause();
+        this.audio.src = streamUrl;
+        this.audio.load();
+      }
+
+      const p = this.audio.play();
+      if (p !== undefined) {
+        await p;
+      }
     } catch (err) {
-      console.warn('[MochyAudio] Direct stream play error:', err.message);
-      // Secondary fallback
+      console.warn('[MochyAudio] Primary play attempt error:', err.message);
+      // Fast fallback resolution
       try {
         const resolved = await this.resolveStreamUrl(track);
-        if (resolved && resolved !== streamUrl) {
+        if (resolved && resolved !== this.audio.src) {
           this.audio.src = resolved;
           this.audio.load();
-          await this.audio.play();
+          const p2 = this.audio.play();
+          if (p2 !== undefined) await p2;
         }
-      } catch (e2) {}
+      } catch (e2) {
+        console.warn('[MochyAudio] Secondary play fallback error:', e2.message);
+      }
     }
   }
 
