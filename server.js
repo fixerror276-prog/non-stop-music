@@ -12,6 +12,63 @@ const PORT = process.env.PORT || 3000;
 
 app.use(cors());
 app.use(express.json());
+
+// Dynamic PWA WebAPK Manifest Endpoint (Supports Dynamic App Icon Switching)
+app.get(['/manifest.json', '/api/manifest.json'], (req, res) => {
+  const iconId = parseInt(req.query.icon || '13', 10);
+  const validId = (iconId >= 1 && iconId <= 14) ? iconId : 13;
+  const iconPath = `/app-icons/icon-${validId}.jpg`;
+
+  res.setHeader('Content-Type', 'application/manifest+json');
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+
+  return res.json({
+    name: "Non Stop Music",
+    short_name: "Non Stop Music",
+    description: "Unlimited 320kbps Lossless Music Streaming with Zero Ads & Full Background Audio Playback",
+    start_url: "/?mode=standalone",
+    id: "/",
+    scope: "/",
+    display: "standalone",
+    orientation: "portrait",
+    background_color: "#090a0f",
+    theme_color: "#090a0f",
+    categories: ["music", "entertainment", "audio"],
+    icons: [
+      {
+        src: iconPath,
+        sizes: "192x192",
+        type: "image/jpeg",
+        purpose: "any maskable"
+      },
+      {
+        src: iconPath,
+        sizes: "512x512",
+        type: "image/jpeg",
+        purpose: "any maskable"
+      },
+      {
+        src: iconPath,
+        sizes: "1024x1024",
+        type: "image/jpeg",
+        purpose: "any maskable"
+      }
+    ],
+    shortcuts: [
+      {
+        name: "Romantic Songs",
+        url: "/?vibe=romantic",
+        description: "Listen to soulful romantic tracks"
+      },
+      {
+        name: "Party Top 20",
+        url: "/?vibe=party-top-20",
+        description: "High-energy dance hits"
+      }
+    ]
+  });
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 // --- Non Stop Music Secure Auth & OTP Storage ---

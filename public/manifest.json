@@ -1,5 +1,5 @@
 {
-  "name": "Non Stop Music | Lossless Music Player",
+  "name": "Non Stop Music",
   "short_name": "Non Stop Music",
   "description": "Unlimited 320kbps Lossless Music Streaming with Zero Ads & Full Background Audio Playback",
   "start_url": "/?mode=standalone",
@@ -12,21 +12,21 @@
   "categories": ["music", "entertainment", "audio"],
   "icons": [
     {
-      "src": "/icon-192.png",
+      "src": "/app-icons/icon-13.jpg",
       "sizes": "192x192",
-      "type": "image/png",
+      "type": "image/jpeg",
       "purpose": "any maskable"
     },
     {
-      "src": "/icon-512.png",
+      "src": "/app-icons/icon-13.jpg",
       "sizes": "512x512",
-      "type": "image/png",
+      "type": "image/jpeg",
       "purpose": "any maskable"
     },
     {
-      "src": "/logo.png",
+      "src": "/app-icons/icon-13.jpg",
       "sizes": "1024x1024",
-      "type": "image/png",
+      "type": "image/jpeg",
       "purpose": "any maskable"
     }
   ],

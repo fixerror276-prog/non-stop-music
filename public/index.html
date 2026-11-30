@@ -7,7 +7,9 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Non Stop Music | Lossless Android Experience</title>
+  <meta name="application-name" content="Non Stop Music" />
+  <meta name="apple-mobile-web-app-title" content="Non Stop Music" />
+  <title>Non Stop Music</title>
   
   <link rel="icon" type="image/png" id="app-favicon" href="/app-icons/icon-13.jpg" />
   <link rel="manifest" href="/manifest.json" />
@@ -363,14 +365,17 @@
       <!-- Browse Mode Hub (When search box is empty) -->
       <div id="search-hub-container">
 
-        <!-- 1. YOUR RECENT SEARCHES (with Green Clock Icon & Clear Button) -->
+        <!-- 1. YOUR RECENT SEARCHES (with Green Clock Icon & Clear Cut Button) -->
         <div class="search-hub-section" id="hub-recent-section">
           <div class="search-hub-section-title" style="display: flex; justify-content: space-between; align-items: center;">
             <div style="display: flex; align-items: center; gap: 8px;">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#1ed760" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
               <span>YOUR RECENT SEARCHES</span>
             </div>
-            <button id="btn-clear-hub-recent" class="hub-clear-btn" title="Clear Recent Searches">Clear</button>
+            <button id="btn-clear-hub-recent" class="hub-clear-btn" title="Clear All Recent Searches" style="display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px;">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              <span>Clear</span>
+            </button>
           </div>
           <div class="hub-chips-wrap" id="hub-recent-chips">
             <!-- Dynamically populated or saved in localStorage -->
@@ -724,18 +729,56 @@
         </div>
       </div>
 
-      <!-- TAB 4: ABOUT -->
+      <!-- TAB 4: ABOUT & DEVELOPER -->
       <div id="profile-panel-about" class="profile-subpanel winter-frost" style="display: none; background: #181818; border-radius: 16px; padding: 24px; border: 1px solid rgba(255,255,255,0.06); position: relative;">
-        <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 16px;">
-          <img class="app-brand-logo-img" id="profile-about-logo" src="/app-icons/icon-13.jpg" alt="Logo" style="width: 48px; height: 48px; border-radius: 50%; object-fit: cover;" />
+        <!-- Brand Header -->
+        <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 18px;">
+          <img class="app-brand-logo-img" id="profile-about-logo" src="/app-icons/icon-13.jpg" alt="Logo" style="width: 52px; height: 52px; border-radius: 14px; object-fit: cover; box-shadow: 0 4px 16px rgba(0,0,0,0.5);" />
           <div>
-            <h2 style="font-size: 1.2rem; font-weight: 900; color: #ffffff; margin: 0;">Non Stop Music</h2>
-            <p style="font-size: 0.75rem; color: #1ed760; margin: 2px 0 0 0;">v2.5.0 • Lossless Edition</p>
+            <h2 style="font-size: 1.25rem; font-weight: 900; color: #ffffff; margin: 0;">Non Stop Music</h2>
+            <p style="font-size: 0.78rem; color: #1ed760; margin: 2px 0 0 0; font-weight: 700;">v2.6.0 • Official Edition</p>
           </div>
         </div>
-        <p style="font-size: 0.85rem; color: #b3b3b3; line-height: 1.6; margin: 0;">
+
+        <p style="font-size: 0.85rem; color: #b3b3b3; line-height: 1.6; margin: 0 0 20px 0;">
           Non Stop Music provides 100% free, unlimited, ad-free music streaming with lossless 320kbps audio quality, lockscreen controls, and offline listening.
         </p>
+
+        <!-- Developer Attribution Card -->
+        <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 16px; margin-bottom: 16px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: rgba(30, 215, 96, 0.15); color: #1ed760; font-size: 14px;">⚡</span>
+              <span style="font-size: 0.95rem; font-weight: 800; color: #ffffff; letter-spacing: 0.02em;">Developer</span>
+            </div>
+            <span style="background: #1ed760; color: #000000; font-size: 0.72rem; font-weight: 800; padding: 2px 8px; border-radius: 99px;">CREATOR</span>
+          </div>
+          <div style="font-size: 1.15rem; font-weight: 900; color: #ffffff; margin-bottom: 4px; letter-spacing: 0.01em;">
+            Made by Pankaj ❤️
+          </div>
+          <p style="font-size: 0.78rem; color: #9ca3af; margin: 0;">
+            Handcrafted with precision by Pankaj for seamless lossless listening.
+          </p>
+        </div>
+
+        <!-- Support Email Option (Click opens Mailbox directly) -->
+        <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 16px;">
+          <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+            <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: rgba(254, 69, 89, 0.15); color: #fe4559; font-size: 14px;">✉️</span>
+            <span style="font-size: 0.95rem; font-weight: 800; color: #ffffff;">Support &amp; Feedback</span>
+          </div>
+          <p style="font-size: 0.8rem; color: #b3b3b3; margin: 0 0 12px 0;">
+            Have queries, bugs, or feature suggestions? Tap below to open your mailbox and send an email directly.
+          </p>
+          <a href="mailto:pankaj200721@gmail.com?subject=Non%20Stop%20Music%20Support%20%26%20Feedback" 
+             style="display: flex; align-items: center; justify-content: center; gap: 8px; background: #fe4559; color: #ffffff; font-weight: 700; font-size: 0.88rem; text-decoration: none; padding: 12px 16px; border-radius: 12px; transition: transform 0.15s ease, background 0.15s ease; box-shadow: 0 4px 14px rgba(254,69,89,0.35);">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+              <polyline points="22,6 12,13 2,6"></polyline>
+            </svg>
+            <span>pankaj200721@gmail.com</span>
+          </a>
+        </div>
       </div>
 
     </main>

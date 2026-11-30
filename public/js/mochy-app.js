@@ -2074,16 +2074,19 @@
     // ========================================================================
     // SEARCH HUB (Recent Searches, Trending Searches & Categories)
     // ========================================================================
-    const DEFAULT_RECENT_SEARCHES = ["tu chahiye", "Tu chachiye", "Tu", "Tu c", "tu chand hai ek dhadakta hua", "Tu cha", "Tu ch", "Tu v"];
+    const DEFAULT_RECENT_SEARCHES = ["Arijit Singh", "Tu Chahiye", "Tum Ho", "Kesariya", "Tauba Tauba", "Bholi Si Surat"];
     const TRENDING_SEARCHES = ["Arijit Singh", "Karan Aujla", "Diljit Dosanjh", "Saiyaara", "Bollywood Workout", "Hindi Sad Songs", "Punjabi Party", "Chill Lo-Fi", "90s Bollywood"];
 
     function getRecentSearches() {
       try {
-        const stored = JSON.parse(localStorage.getItem('mochy_recent_searches'));
-        if (Array.isArray(stored) && stored.length > 0) return stored;
+        const stored = localStorage.getItem('mochy_recent_searches');
+        if (stored !== null) {
+          const parsed = JSON.parse(stored);
+          return Array.isArray(parsed) ? parsed : [];
+        }
         return DEFAULT_RECENT_SEARCHES;
       } catch (e) {
-        return DEFAULT_RECENT_SEARCHES;
+        return [];
       }
     }
 
@@ -2099,8 +2102,21 @@
       renderRecentSearches();
     }
 
+    function deleteRecentSearch(itemToDelete) {
+      let list = getRecentSearches().filter(item => item.toLowerCase() !== itemToDelete.toLowerCase());
+      try {
+        localStorage.setItem('mochy_recent_searches', JSON.stringify(list));
+      } catch (e) {}
+      renderRecentSearches();
+    }
+
     function renderRecentSearches() {
       const list = getRecentSearches();
+      const clearBtn = document.getElementById('btn-clear-hub-recent');
+      if (clearBtn) {
+        clearBtn.style.display = list.length > 0 ? 'inline-flex' : 'none';
+      }
+
       if (el.hubRecentChips) {
         el.hubRecentChips.innerHTML = '';
         if (list.length === 0) {
@@ -2110,9 +2126,22 @@
             const chip = document.createElement('div');
             chip.className = 'hub-chip hub-recent-chip';
             chip.dataset.q = item;
-            chip.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#1ed760" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg><span>${item}</span>`;
-            chip.addEventListener('click', () => {
+            chip.style.display = 'inline-flex';
+            chip.style.alignItems = 'center';
+            chip.style.gap = '6px';
+            chip.innerHTML = `
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#1ed760" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+              <span class="chip-query-label" style="cursor: pointer;">${item}</span>
+              <button class="chip-delete-btn" title="Remove" style="background: none; border: none; padding: 2px 4px; margin-left: 2px; color: rgba(255,255,255,0.45); cursor: pointer; display: flex; align-items: center; border-radius: 50%;">
+                <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              </button>
+            `;
+            chip.querySelector('.chip-query-label').addEventListener('click', () => {
               triggerSearch(item, true);
+            });
+            chip.querySelector('.chip-delete-btn').addEventListener('click', (e) => {
+              e.stopPropagation();
+              deleteRecentSearch(item);
             });
             el.hubRecentChips.appendChild(chip);
           });
@@ -2407,6 +2436,7 @@
         localStorage.setItem('mochy_recent_searches', '[]');
       } catch (e) {}
       renderRecentSearches();
+      if (window.showToast) window.showToast('Recent searches cleared');
     };
     if (el.btnClearRecent) el.btnClearRecent.addEventListener('click', clearSearchesHandler);
     if (el.btnClearHubRecent) el.btnClearHubRecent.addEventListener('click', clearSearchesHandler);
@@ -2518,6 +2548,16 @@
     if (favicon) favicon.href = found.src;
     const appleIcon = document.getElementById('app-apple-icon');
     if (appleIcon) appleIcon.href = found.src;
+
+    // Dynamically update PWA / WebAPK manifest with selected icon & title
+    let manifestEl = document.querySelector('link[rel="manifest"]');
+    if (!manifestEl) {
+      manifestEl = document.createElement('link');
+      manifestEl.rel = 'manifest';
+      document.head.appendChild(manifestEl);
+    }
+    manifestEl.href = `/manifest.json?icon=${found.id}&v=${Date.now()}`;
+    document.title = 'Non Stop Music';
 
     // Update current badge
     const badge = document.getElementById('current-icon-badge');
