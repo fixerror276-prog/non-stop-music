@@ -3121,6 +3121,16 @@
       });
     }
 
+    const CLIENT_POPULAR_PRESETS = [
+      "tu aake dekh le", "tum hi ho", "tum ho", "tum ho toh", "tu chahiye", "tu hai kahan", 
+      "tu jaane na", "tu mileya", "tu mil jaye", "tu mera koi na hoke bhi kuch laage", 
+      "tu hai to mujhe phir aur kya chahiye", "tum se hi", "tum kya mile", "tum mile",
+      "kesariya", "tauba tauba", "saiyaara", "o maahi", "maan meri jaan", "kahani suno",
+      "channa mereya", "apna bana le", "raataan lambiyan", "lut gaye", "dil diyan gallan",
+      "agar tum saath ho", "hawayein", "gerua", "shayad", "chaleya", "heeriye",
+      "satranga", "pehle bhi main", "arjan vailly"
+    ];
+
     const clientSuggestionsCache = new Map();
     let suggestionAbortController = null;
     async function renderSuggestions(query) {
@@ -3159,17 +3169,13 @@
         return;
       }
 
-      // Immediate fallback so there's zero UI delay
-      const quickExtensions = [
-        q,
-        `${q} song`,
-        `${q} full song`,
-        `${q} lyrics`,
-        `${q} remix`
-      ];
-      renderChips(quickExtensions);
+      // Immediate 0ms prefix suggestions matching user query (e.g. "tu" -> "tu aake dekh le", "tum hi ho", "tum ho")
+      const instantMatches = CLIENT_POPULAR_PRESETS.filter(p => p.startsWith(qKey) || p.includes(qKey)).slice(0, 5);
+      if (instantMatches.length > 0) {
+        renderChips(instantMatches);
+      }
 
-      // Live next-word autocomplete suggestions from JioSaavn API
+      // Live next-word autocomplete suggestions from server API
       try {
         if (suggestionAbortController) suggestionAbortController.abort();
         suggestionAbortController = new AbortController();

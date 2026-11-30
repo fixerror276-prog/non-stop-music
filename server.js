@@ -1158,72 +1158,101 @@ app.get('/api/yt/stream', async (req, res) => {
 });
 
 // --- AuraMusic Autocomplete & Next-Word Suggestions API ---
+const POPULAR_SEARCH_PRESETS = [
+  "tu aake dekh le", "tum hi ho", "tum ho", "tum ho toh", "tu chahiye", "tu hai kahan", 
+  "tu jaane na", "tu mileya", "tu mil jaye", "tu mera koi na hoke bhi kuch laage", 
+  "tu hai to mujhe phir aur kya chahiye", "tum se hi", "tum kya mile", "tum mile",
+  "kesariya", "tauba tauba", "saiyaara", "o maahi", "maan meri jaan", "kahani suno",
+  "channa mereya", "apna bana le", "raataan lambiyan", "lut gaye", "dil diyan gallan",
+  "agar tum saath ho", "hawayein", "gerua", "shayad", "chaleya", "heeriye",
+  "satranga", "pehle bhi main", "arjan vailly", "tera yaar hoon main", "pal pal dil ke paas",
+  "kaise hua", "bekhayali", "tujhe kitna chahne lage", "thodi jagah", "dua karo",
+  "hona tha pyar", "dil sambhal ja zara", "jeene laga hoon", "pehli nazar mein",
+  "main rang sharbaton ka", "tere sang yaara", "deva deva", "tera ban jaunga",
+  "dil galti kar baitha hai", "meri aashiqui", "khairiyat", "tujhe dekha to ye jana sanam"
+];
+
 app.get('/api/suggestions', async (req, res) => {
   const q = (req.query.q || '').trim();
   if (!q) return res.json({ suggestions: [] });
 
-  const cacheKey = q.toLowerCase();
+  const cacheKey = 'sugg_v3:' + q.toLowerCase();
   const cached = suggestionsServerCache.get(cacheKey);
   if (cached && (Date.now() - cached.timestamp) < SEARCH_CACHE_TTL) {
     return res.json({ suggestions: cached.suggestions });
   }
 
-  try {
-    const saavnUrl = `https://www.jiosaavn.com/api.php?__call=autocomplete.get&query=${encodeURIComponent(q)}&_format=json&_marker=0&ctx=android`;
-    const apiRes = await fetch(saavnUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' } });
-    const json = await apiRes.json();
-    const suggestions = [];
+  const queryLower = q.toLowerCase();
+  const suggestions = [];
+  const seen = new Set();
 
-    const cleanTitle = (str) => {
-      if (!str) return '';
-      return str
-        .replace(/&quot;/g, '')
-        .replace(/&amp;/g, '&')
-        .replace(/&#039;/g, "'")
-        .replace(/\(From\s*.*?\)/gi, '')
-        .replace(/\[From\s*.*?\]/gi, '')
-        .replace(/\s+/g, ' ')
-        .trim();
-    };
-
-    if (json.topquery && Array.isArray(json.topquery.data)) {
-      json.topquery.data.forEach(item => {
-        const t = cleanTitle(item.title);
-        if (t && !suggestions.includes(t)) suggestions.push(t);
-      });
-    }
-
-    if (json.songs && Array.isArray(json.songs.data)) {
-      json.songs.data.forEach(item => {
-        const t = cleanTitle(item.title);
-        if (t && !suggestions.includes(t)) suggestions.push(t);
-      });
-    }
-
-    if (json.albums && Array.isArray(json.albums.data)) {
-      json.albums.data.forEach(item => {
-        const t = cleanTitle(item.title);
-        if (t && !suggestions.includes(t)) suggestions.push(t);
-      });
-    }
-
-    // Add smart next-word extensions if suggestions are few
-    const commonExtensions = [`${q} song`, `${q} lyrics`, `${q} remix`, `${q} status`];
-    commonExtensions.forEach(ext => {
-      if (!suggestions.includes(ext)) suggestions.push(ext);
-    });
-
-    const finalSugg = suggestions.slice(0, 8);
-    suggestionsServerCache.set(cacheKey, { suggestions: finalSugg, timestamp: Date.now() });
-    if (suggestionsServerCache.size > 500) {
-      const oldestKey = suggestionsServerCache.keys().next().value;
-      suggestionsServerCache.delete(oldestKey);
-    }
-
-    res.json({ suggestions: finalSugg });
-  } catch (err) {
-    res.json({ suggestions: [q, `${q} song`, `${q} lyrics`, `${q} remix`] });
+  function addSuggestion(str) {
+    if (!str) return;
+    const clean = str
+      .replace(/&quot;/g, '')
+      .replace(/&amp;/g, '&')
+      .replace(/&#039;/g, "'")
+      .replace(/\(From\s*.*?\)/gi, '')
+      .replace(/\[From\s*.*?\]/gi, '')
+      .replace(/\(.*?\)/g, '')
+      .replace(/\[.*?\]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!clean) return;
+    const lower = clean.toLowerCase();
+    if (seen.has(lower)) return;
+    if (lower.includes('episode') || lower.includes('serial') || lower.includes('full movie') || lower.includes('vlog')) return;
+    seen.add(lower);
+    suggestions.push(clean);
   }
+
+  // 1. Instant Prefix Matches from Popular Song Presets (e.g. "tu" -> "tu aake dekh le", "tum hi ho", "tum ho")
+  for (const preset of POPULAR_SEARCH_PRESETS) {
+    if (preset.startsWith(queryLower)) {
+      addSuggestion(preset);
+    }
+  }
+
+  // 2. Fetch YouTube Music Suggestions & JioSaavn in parallel
+  try {
+    const ytUrl = `https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&q=${encodeURIComponent(q)}`;
+    const saavnUrl = `https://www.jiosaavn.com/api.php?__call=autocomplete.get&query=${encodeURIComponent(q)}&_format=json&_marker=0&ctx=android`;
+
+    const [ytRes, saavnRes] = await Promise.all([
+      fetch(ytUrl, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(2500) }).then(r => r.json()).catch(() => null),
+      fetch(saavnUrl, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(2500) }).then(r => r.json()).catch(() => null)
+    ]);
+
+    // Add YouTube Music real-time search queries
+    if (ytRes && Array.isArray(ytRes[1])) {
+      for (const item of ytRes[1]) {
+        addSuggestion(item);
+      }
+    }
+
+    // Add JioSaavn song titles
+    if (saavnRes && saavnRes.songs && Array.isArray(saavnRes.songs.data)) {
+      for (const item of saavnRes.songs.data) {
+        addSuggestion(item.title || item.song);
+      }
+    }
+  } catch (err) {}
+
+  // 3. Fallback to containing matches in Popular Presets
+  for (const preset of POPULAR_SEARCH_PRESETS) {
+    if (preset.includes(queryLower)) {
+      addSuggestion(preset);
+    }
+  }
+
+  const finalSugg = suggestions.slice(0, 8);
+  suggestionsServerCache.set(cacheKey, { suggestions: finalSugg, timestamp: Date.now() });
+  if (suggestionsServerCache.size > 500) {
+    const oldestKey = suggestionsServerCache.keys().next().value;
+    suggestionsServerCache.delete(oldestKey);
+  }
+
+  res.json({ suggestions: finalSugg });
 });
 
 // --- AuraMusic Authentic Same-Taste AI Radio Engine (/api/recommendations) ---
