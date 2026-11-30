@@ -14,20 +14,24 @@ app.use(cors());
 app.use(express.json());
 
 // Dynamic PWA WebAPK Manifest Endpoint (Supports Dynamic App Icon Switching)
-app.get(['/manifest.json', '/api/manifest.json'], (req, res) => {
-  const iconId = parseInt(req.query.icon || '13', 10);
+app.get(['/manifest.json', '/api/manifest.json', '/manifest.webmanifest'], (req, res) => {
+  const cookieMatch = req.headers.cookie ? req.headers.cookie.match(/(?:^|; )nonstop_app_icon=([^;]*)/) : null;
+  const cookieIcon = cookieMatch ? cookieMatch[1] : null;
+  const iconId = parseInt(req.query.icon || cookieIcon || '13', 10);
   const validId = (iconId >= 1 && iconId <= 14) ? iconId : 13;
   const iconPath = `/app-icons/icon-${validId}.jpg`;
 
   res.setHeader('Content-Type', 'application/manifest+json');
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
 
   return res.json({
     name: "Non Stop Music",
     short_name: "Non Stop Music",
     description: "Unlimited 320kbps Lossless Music Streaming with Zero Ads & Full Background Audio Playback",
-    start_url: "/?mode=standalone",
-    id: "/",
+    start_url: `/?icon=${validId}&mode=standalone`,
+    id: `/?icon=${validId}`,
     scope: "/",
     display: "standalone",
     orientation: "portrait",

@@ -1,8 +1,7 @@
-const CACHE_NAME = 'nonstop-music-webapk-v10.1';
+const CACHE_NAME = 'nonstop-music-webapk-v11.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
-  '/manifest.json',
   '/logo.png',
   '/icon-192.png',
   '/icon-512.png',
@@ -47,8 +46,9 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // Bypass cache for audio streams & dynamic APIs
+  // Bypass cache for manifest, audio streams & dynamic APIs
   if (
+    url.pathname.includes('manifest') ||
     url.pathname.startsWith('/api/') ||
     url.hostname.includes('saavncdn') ||
     url.hostname.includes('googlevideo') ||
