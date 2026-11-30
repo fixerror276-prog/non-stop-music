@@ -988,7 +988,8 @@
         lang: 'Hindi',
         songsCount: '30 songs',
         query: `${mainArtist} Top Romantic Songs`,
-        thumbnail: song.thumbnail || 'https://c.saavncdn.com/047/Jawan-Hindi-2023-20230921190854-500x500.jpg'
+        thumbnail: song.thumbnail || 'https://c.saavncdn.com/047/Jawan-Hindi-2023-20230921190854-500x500.jpg',
+        initialSong: song
       };
       // Place as first card
       activeTastePlaylists = [dynamicArtistCard, ...activeTastePlaylists.filter(p => p.title !== dynamicArtistCard.title)];
@@ -1011,17 +1012,57 @@
       <div class="aura-taste-card-title">${pl.title}</div>
       <div class="aura-taste-card-songs">${pl.songsCount || '25 songs'}</div>
     `;
-    card.addEventListener('click', async () => {
-      showToast(`Playing ${pl.title}...`);
-      updateTasteBadges(pl.title);
-      const songs = await searchSongs(pl.query, 'songs');
-      if (songs && songs.length > 0) {
-        playSong(songs[0], songs);
-      } else {
-        triggerSearch(pl.query, true);
-        switchScreen('search');
+
+    const handleTasteClick = async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      // 1. Prime audio synchronously inside direct user touch (prevents mobile autoplay block)
+      if (window.MochyAudio && window.MochyAudio.primeAudio) {
+        window.MochyAudio.primeAudio();
       }
-    });
+
+      showToast(`Playing ${pl.title}...`);
+
+      // 2. Gently update pill badges without wiping DOM mid-interaction
+      const clean = String(pl.title).replace(/&quot;/g, '').replace(/\(.*\)/g, '').replace(/\[.*\]/g, '').trim();
+      const label = clean.length > 16 ? clean.slice(0, 16) + '...' : clean;
+      const hubPill = document.getElementById('hub-taste-pill');
+      const homePill = document.getElementById('home-taste-pill');
+      if (hubPill) hubPill.textContent = `✨ ${label}`;
+      if (homePill) homePill.textContent = `✨ ${label}`;
+
+      // 3. Instant seed playback if available
+      if (pl.initialSong) {
+        playSong(pl.initialSong, [pl.initialSong], true);
+      } else {
+        const seedSong = {
+          id: 'seed_' + Math.random().toString(36).substring(7),
+          title: pl.title,
+          artist: pl.caption || 'Top Artist',
+          thumbnail: pl.thumbnail,
+          streamUrl: `/api/yt/stream?id=&q=${encodeURIComponent(pl.query)}`,
+          src: `/api/yt/stream?id=&q=${encodeURIComponent(pl.query)}`
+        };
+        playSong(seedSong, [seedSong], true);
+      }
+
+      // 4. Fetch full playlist tracks in background & build seamless queue
+      try {
+        const songs = await searchSongs(pl.query);
+        if (songs && songs.length > 0) {
+          state.queue = [...songs];
+          state.queueIndex = 0;
+          if (!pl.initialSong || songs[0].id !== state.currentTrack?.id) {
+            playSong(songs[0], songs, true);
+          }
+        }
+      } catch (err) {
+        console.warn('Suggested playlist load error:', err);
+      }
+    };
+
+    card.addEventListener('click', handleTasteClick);
     return card;
   }
 
@@ -1332,23 +1373,46 @@
     slides.forEach((slide) => {
       slide.style.cursor = 'pointer';
       const playSlideSong = async () => {
+        // 1. Prime audio synchronously inside direct user touch (prevents mobile autoplay block)
+        if (window.MochyAudio && window.MochyAudio.primeAudio) {
+          window.MochyAudio.primeAudio();
+        }
+
         const query = slide.dataset.query || slide.querySelector('.hero-view-btn')?.dataset.query || slide.querySelector('.hero-title')?.textContent || '';
         const title = (slide.querySelector('.hero-title')?.textContent || '').split('•')[0].replace(/\(.*?\)/g, '').trim();
         const artist = (slide.querySelector('.hero-artist-name')?.textContent || '').trim();
+        const img = slide.querySelector('.hero-bg-single')?.src || '';
 
         if (window.showToast) window.showToast(`Playing ${title || query.replace(/•.*$/, '').trim()}...`);
 
-        let songs = await searchSongs(query);
-        if (!songs || songs.length === 0) {
-          songs = await searchSongs(`${title} ${artist}`);
-        }
-        if (!songs || songs.length === 0) {
-          songs = await searchSongs(artist || title);
-        }
+        // Instant seed playback
+        const seedHero = {
+          id: 'hero_' + Math.random().toString(36).substring(7),
+          title: title || query,
+          artist: artist || 'Featured Artist',
+          thumbnail: img || '/icon-192.png',
+          streamUrl: `/api/yt/stream?id=&q=${encodeURIComponent(query)}`,
+          src: `/api/yt/stream?id=&q=${encodeURIComponent(query)}`
+        };
+        playSong(seedHero, [seedHero]);
 
-        if (songs && songs.length > 0) {
-          playSong(songs[0], songs);
-        }
+        try {
+          let songs = await searchSongs(query);
+          if (!songs || songs.length === 0) {
+            songs = await searchSongs(`${title} ${artist}`);
+          }
+          if (!songs || songs.length === 0) {
+            songs = await searchSongs(artist || title);
+          }
+
+          if (songs && songs.length > 0) {
+            state.queue = [...songs];
+            state.queueIndex = 0;
+            if (songs[0].id !== state.currentTrack?.id) {
+              playSong(songs[0], songs);
+            }
+          }
+        } catch (e) {}
       };
 
       slide.addEventListener('click', (e) => {

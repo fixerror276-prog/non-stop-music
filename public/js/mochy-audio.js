@@ -66,6 +66,28 @@ class MochyAudioEngine {
     }
   }
 
+  /**
+   * Prime & unlock audio synchronously inside direct physical user gesture/tap
+   * Bypasses strict mobile browser (Android Chrome / iOS) autoplay restrictions
+   */
+  primeAudio() {
+    try {
+      this._initAudioContext();
+      if (this.audioCtx && this.audioCtx.state === 'suspended') {
+        this.audioCtx.resume();
+      }
+      if (this.audio) {
+        if (!this.audio.src) {
+          this.audio.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+        }
+        const p = this.audio.play();
+        if (p !== undefined) {
+          p.catch(() => {});
+        }
+      }
+    } catch (e) {}
+  }
+
   _setupListeners() {
     this._initMediaSession();
 
