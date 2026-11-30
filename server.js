@@ -30,7 +30,9 @@ function maskIdentifier(val) {
   return val.slice(0, 3) + '***' + val.slice(-4);
 }
 
-// 0. AUTH & OTP API
+// 0. AUTH & OTP API (Dual Auth System: Brevo SMTP OTP + Google One-Tap/OAuth + Session Sync)
+const authRouter = require('./auth_routes.js');
+app.use('/api/v1/auth', authRouter);
 
 // Request OTP
 app.post('/api/v1/auth/otp/request', (req, res) => {

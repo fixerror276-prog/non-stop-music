@@ -1,0 +1,17 @@
+{
+  "users": [
+    {
+      "id": "usr_dev_admin",
+      "name": "Non Stop Listener",
+      "email": "listener@nonstopmusic.app",
+      "passwordHash": "8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918",
+      "avatar": "/avatars/p2.jpg",
+      "authProvider": "email",
+      "createdAt": "2026-11-25T00:00:00.000Z",
+      "updatedAt": "2026-11-25T00:00:00.000Z"
+    }
+  ],
+  "pendingRegistrations": {},
+  "passwordResets": {},
+  "activeSessions": {}
+}

@@ -1460,6 +1460,9 @@
     if (tabName === 'edit') {
       populateProfileEditForm();
     }
+    if (tabName === 'settings') {
+      renderAppIconSelector();
+    }
   }
 
   function populateProfileEditForm() {
@@ -2380,12 +2383,109 @@
     };
   }
 
+  // =========================================================================
+  // 14 APP ICON PRESETS & CUSTOMIZATION SYSTEM
+  // =========================================================================
+  const APP_ICONS = [
+    { id: 1, name: "Tanjiro Red Music", src: "/app-icons/icon-1.jpg" },
+    { id: 2, name: "Spider Neon Beats", src: "/app-icons/icon-2.jpg" },
+    { id: 3, name: "Levi Dark Music", src: "/app-icons/icon-3.jpg" },
+    { id: 4, name: "Spider-Man Spotify", src: "/app-icons/icon-4.jpg" },
+    { id: 5, name: "Flork King Beats", src: "/app-icons/icon-5.jpg" },
+    { id: 6, name: "Kaneki Soundwave", src: "/app-icons/icon-6.jpg" },
+    { id: 7, name: "Itachi Akatsuki", src: "/app-icons/icon-7.jpg" },
+    { id: 8, name: "L Lawliet Sound", src: "/app-icons/icon-8.jpg" },
+    { id: 9, name: "Megumi Green Beats", src: "/app-icons/icon-9.jpg" },
+    { id: 10, name: "Sasuke Chidori", src: "/app-icons/icon-10.jpg" },
+    { id: 11, name: "Spider-Man Street", src: "/app-icons/icon-11.jpg" },
+    { id: 12, name: "Spider-Man Holiday", src: "/app-icons/icon-12.jpg" },
+    { id: 13, name: "Miles Morales Cyber", src: "/app-icons/icon-13.jpg" },
+    { id: 14, name: "Killua Lightning", src: "/app-icons/icon-14.jpg" }
+  ];
+
+  function getActiveAppIconId() {
+    const saved = localStorage.getItem('nonstop_app_icon');
+    return saved ? parseInt(saved, 10) : 13; // Default to Icon 13
+  }
+
+  function applyAppIcon(iconId, persist = true) {
+    const id = parseInt(iconId, 10) || 13;
+    const found = APP_ICONS.find(i => i.id === id) || APP_ICONS[12]; // default 13
+
+    if (persist) {
+      localStorage.setItem('nonstop_app_icon', found.id.toString());
+      if (window.showToast) {
+        window.showToast(`Active App Icon: #${found.id} ${found.name}`);
+      }
+    }
+
+    // Update all app-brand-logo-img elements
+    document.querySelectorAll('.app-brand-logo-img').forEach(img => {
+      img.src = found.src;
+    });
+
+    const aboutLogo = document.getElementById('profile-about-logo');
+    if (aboutLogo) aboutLogo.src = found.src;
+
+    // Update favicon & apple-touch-icon
+    const favicon = document.getElementById('app-favicon');
+    if (favicon) favicon.href = found.src;
+    const appleIcon = document.getElementById('app-apple-icon');
+    if (appleIcon) appleIcon.href = found.src;
+
+    // Update current badge
+    const badge = document.getElementById('current-icon-badge');
+    if (badge) {
+      badge.textContent = `Icon ${found.id} Active`;
+    }
+
+    // Refresh active state in grid if rendered
+    renderAppIconSelector(found.id);
+  }
+
+  function renderAppIconSelector(activeId) {
+    const grid = document.getElementById('app-icon-selector-grid');
+    if (!grid) return;
+
+    const currentId = activeId || getActiveAppIconId();
+
+    grid.innerHTML = APP_ICONS.map(icon => {
+      const isActive = icon.id === currentId;
+      return `
+        <div class="app-icon-card ${isActive ? 'active' : ''}" 
+             onclick="window.applyAppIcon(${icon.id})" 
+             style="cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px; border-radius: 12px; transition: transform 0.18s ease, background 0.18s ease; ${isActive ? 'background: rgba(254,69,89,0.14);' : 'background: rgba(255,255,255,0.03);'}"
+             onmouseover="this.style.transform='translateY(-2px)'"
+             onmouseout="this.style.transform='translateY(0)'">
+          <div style="position: relative; width: 62px; height: 62px; border-radius: 16px; overflow: hidden; border: ${isActive ? '2.5px solid #fe4559' : '1px solid rgba(255,255,255,0.1)'}; box-shadow: ${isActive ? '0 0 14px rgba(254,69,89,0.5)' : 'none'};">
+            <img src="${icon.src}" alt="${icon.name}" style="width: 100%; height: 100%; object-fit: cover; display: block;" />
+            ${isActive ? `
+              <div style="position: absolute; bottom: 2px; right: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fe4559; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,0.6);">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </div>
+            ` : ''}
+          </div>
+          <span style="font-size: 0.68rem; font-weight: ${isActive ? '700' : '500'}; color: ${isActive ? '#ffffff' : '#a0a0a0'}; text-align: center; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+            #${icon.id}
+          </span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  window.applyAppIcon = applyAppIcon;
+  window.renderAppIconSelector = renderAppIconSelector;
+
   document.addEventListener('DOMContentLoaded', () => {
     initElements();
     if (window.MochyLyrics && el.playerLyricsDisplay) {
       window.MochyLyrics.init(el.playerLyricsDisplay);
     }
     setupEvents();
+    // Apply user selected or default Icon 13 immediately
+    applyAppIcon(getActiveAppIconId(), false);
     loadHome();
   });
 })();

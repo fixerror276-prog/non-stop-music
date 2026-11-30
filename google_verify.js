@@ -1,54 +1,84 @@
-const https = require('https');
+/**
+ * Secure Google Token Verifier (Zero third-party SDK dependencies)
+ * Validates Google ID tokens (GIS One-Tap) and Access tokens via Google TokenInfo & UserInfo endpoints
+ */
 
-const DEFAULT_WEB_CLIENT_ID = '254466692985-6f6a09ehv1dvg2g4cr14m0ktqu2553vh.apps.googleusercontent.com';
-const TOKENINFO_URL = 'https://oauth2.googleapis.com/tokeninfo';
-const USERINFO_URL = 'https://www.googleapis.com/oauth2/v3/userinfo';
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '254466692985-6f6a09ehv1dvg2g4cr14m0ktqu2553vh.apps.googleusercontent.com';
 
-function getJson(url) {
-  return new Promise((resolve, reject) => {
-    https.get(url, (res) => {
-      let data = '';
-      res.on('data', chunk => data += chunk);
-      res.on('end', () => {
-        try {
-          const parsed = JSON.parse(data);
-          if (res.statusCode >= 200 && res.statusCode < 300) {
-            resolve(parsed);
-          } else {
-            reject(new Error(parsed.error_description || parsed.error || `HTTP ${res.statusCode}`));
-          }
-        } catch (e) {
-          reject(e);
-        }
-      });
-    }).on('error', reject);
-  });
-}
+async function verifyGoogleToken(credential, accessToken = null) {
+  if (!credential && !accessToken) {
+    throw new Error('No Google token provided for verification');
+  }
 
-async function verifyGoogleToken(idToken, accessToken) {
-  if (idToken) {
-    const info = await getJson(`${TOKENINFO_URL}?id_token=${encodeURIComponent(idToken)}`);
-    if (!info.email) throw new Error('No email found in Google token.');
+  // 1. If ID Token (credential from Google One-Tap or GIS Sign-In)
+  if (credential) {
+    const tokenUrl = `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`;
+    const response = await fetch(tokenUrl);
+    
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(`Google tokeninfo verification failed (${response.status}): ${errText}`);
+    }
+
+    const payload = await response.json();
+
+    // Verify audience if GOOGLE_CLIENT_ID is configured
+    if (GOOGLE_CLIENT_ID && payload.aud && payload.aud !== GOOGLE_CLIENT_ID) {
+      console.warn(`[Google Verify] Token audience mismatch: token aud="${payload.aud}", expected="${GOOGLE_CLIENT_ID}"`);
+      if (process.env.STRICT_GOOGLE_AUD_CHECK === 'true') {
+        throw new Error('Google token audience does not match this application.');
+      }
+    }
+
+    // Verify expiration
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (payload.exp && Number(payload.exp) < nowSec) {
+      throw new Error('Google token has expired. Please sign in again.');
+    }
+
+    if (!payload.email) {
+      throw new Error('Google token did not contain a verified email address.');
+    }
+
     return {
-      email: info.email.toLowerCase(),
-      name: info.name || info.email.split('@')[0],
-      picture: info.picture || '/avatars/p1.jpg',
-      sub: info.sub
-    };
-  } else if (accessToken) {
-    const info = await getJson(`${USERINFO_URL}?access_token=${encodeURIComponent(accessToken)}`);
-    if (!info.email) throw new Error('No email found in Google profile.');
-    return {
-      email: info.email.toLowerCase(),
-      name: info.name || info.email.split('@')[0],
-      picture: info.picture || '/avatars/p1.jpg',
-      sub: info.sub
+      sub: payload.sub,
+      email: payload.email.toLowerCase(),
+      name: payload.name || payload.email.split('@')[0],
+      picture: payload.picture || '/avatars/p1.jpg',
+      emailVerified: payload.email_verified === 'true' || payload.email_verified === true
     };
   }
-  throw new Error('Either idToken or accessToken is required.');
+
+  // 2. If OAuth2 Access Token (from mobile or custom flow)
+  if (accessToken) {
+    const userinfoUrl = 'https://www.googleapis.com/oauth2/v3/userinfo';
+    const response = await fetch(userinfoUrl, {
+      headers: { Authorization: `Bearer ${accessToken}` }
+    });
+
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(`Google userinfo verification failed (${response.status}): ${errText}`);
+    }
+
+    const payload = await response.json();
+    if (!payload.email) {
+      throw new Error('Google userinfo response did not contain an email address.');
+    }
+
+    return {
+      sub: payload.sub,
+      email: payload.email.toLowerCase(),
+      name: payload.name || payload.email.split('@')[0],
+      picture: payload.picture || '/avatars/p1.jpg',
+      emailVerified: payload.email_verified === true
+    };
+  }
+
+  throw new Error('Invalid token verification parameters');
 }
 
 module.exports = {
   verifyGoogleToken,
-  DEFAULT_WEB_CLIENT_ID
+  GOOGLE_CLIENT_ID
 };

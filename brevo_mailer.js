@@ -1,14 +1,28 @@
 const net = require('net');
 const tls = require('tls');
 
-function sendBrevoOtpEmail({ host = 'smtp-relay.brevo.com', port = 587, user, pass, from = 'ytpr621@gmail.com', to, otpCode, resetLink, subject, isPasswordReset = false }) {
+function sendBrevoOtpEmail({
+  host = process.env.SMTP_HOST || 'smtp-relay.brevo.com',
+  port = Number(process.env.SMTP_PORT) || 587,
+  user = process.env.SMTP_USERNAME || 'c33031001@smtp-brevo.com',
+  pass = process.env.SMTP_PASSWORD || '',
+  from = process.env.SMTP_FROM_EMAIL || 'ytpr621@gmail.com',
+  to,
+  otpCode,
+  isPasswordReset = false,
+  subject = null
+}) {
   return new Promise((resolve, reject) => {
+    if (!to || !otpCode) {
+      return reject(new Error('Recipient email and OTP code are required.'));
+    }
+
     let socket = net.createConnection(port, host, () => {
       console.log(`[BREVO SMTP] Connected to ${host}:${port}`);
     });
 
     socket.setEncoding('utf8');
-    socket.setTimeout(15000);
+    socket.setTimeout(20000);
 
     let state = 'INIT';
 
@@ -17,7 +31,6 @@ function sendBrevoOtpEmail({ host = 'smtp-relay.brevo.com', port = 587, user, pa
     }
 
     function onData(data) {
-      console.log('[BREVO SMTP <]', data.trim());
       const lines = data.split('\r\n').filter(Boolean);
       const lastLine = lines[lines.length - 1] || '';
       const code = parseInt(lastLine.slice(0, 3), 10);
@@ -48,7 +61,7 @@ function sendBrevoOtpEmail({ host = 'smtp-relay.brevo.com', port = 587, user, pa
           });
 
           secureSocket.setEncoding('utf8');
-          secureSocket.setTimeout(15000);
+          secureSocket.setTimeout(20000);
           socket = secureSocket;
           socket.on('data', onData);
           socket.on('error', (err) => {
@@ -81,16 +94,8 @@ function sendBrevoOtpEmail({ host = 'smtp-relay.brevo.com', port = 587, user, pa
         } else if (state === 'DATA' && code === 354) {
           state = 'SENDING_CONTENT';
           const emailSubject = subject || (isPasswordReset 
-            ? `Your Non Stop Music / AuraMusic Password Reset Code: ${otpCode}`
-            : `Your Non Stop Music / AuraMusic Verification Code: ${otpCode}`);
-
-          const resetLinkHtml = resetLink ? `
-            <div style="margin: 28px 0 20px;">
-              <a href="${resetLink}" style="display: inline-block; background-color: #fe4559; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 15px; padding: 14px 28px; border-radius: 9999px; box-shadow: 0 4px 15px rgba(254, 69, 89, 0.4);">
-                Click to Reset Password
-              </a>
-            </div>
-          ` : '';
+            ? `Your Non Stop Music Password Reset Code: ${otpCode}`
+            : `Your Non Stop Music Verification Code: ${otpCode}`);
 
           const emailMessage = [
             `From: "Non Stop Music" <${from}>`,
@@ -100,22 +105,24 @@ function sendBrevoOtpEmail({ host = 'smtp-relay.brevo.com', port = 587, user, pa
             `Content-Type: text/html; charset=UTF-8`,
             ``,
             `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #121316; padding: 40px 20px; color: #f2f2f2;">`,
-            `  <div style="max-width: 480px; margin: 0 auto; background-color: #1c1d22; border-radius: 16px; padding: 36px 32px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); text-align: center; border: 1px solid rgba(255,255,255,0.08);">`,
-            `    <h2 style="color: #fe4559; margin-top: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.5px;">Non Stop Music / AuraMusic</h2>`,
-            `    <p style="color: #cbd5e1; font-size: 15px; margin: 16px 0 24px; line-height: 1.5;">`,
-            `      ${isPasswordReset ? 'You requested a password reset. Use your 6-digit code below:' : 'Use the 6-digit confirmation code below to verify your Gmail account:'}`,
+            `  <div style="max-width: 480px; margin: 0 auto; background-color: #1c1d22; border-radius: 16px; padding: 36px 32px; box-shadow: 0 16px 40px rgba(0,0,0,0.7); text-align: center; border: 1px solid rgba(255,255,255,0.08);">`,
+            `    <div style="margin-bottom: 20px;">`,
+            `      <span style="display: inline-block; background: #fe4559; color: #fff; font-weight: 900; font-size: 18px; padding: 6px 14px; border-radius: 99px; letter-spacing: -0.5px;">Non Stop Music</span>`,
+            `    </div>`,
+            `    <h2 style="color: #ffffff; margin-top: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px;">${isPasswordReset ? 'Reset Your Password' : 'Verify Your Email'}</h2>`,
+            `    <p style="color: #cbd5e1; font-size: 14px; margin: 16px 0 24px; line-height: 1.6;">`,
+            `      ${isPasswordReset ? 'We received a request to reset your password. Use the 6-digit security code below to complete the reset:' : 'Thank you for choosing Non Stop Music. Enter the 6-digit confirmation code below to verify your account:'}`,
             `    </p>`,
-            resetLinkHtml,
-            `    <div style="font-size: 13px; color: #94a3b8; margin-bottom: 8px;">6-Digit Security Code:</div>`,
-            `    <div style="background-color: #141518; border: 2px solid #fe4559; border-radius: 10px; padding: 16px 24px; font-size: 34px; font-weight: 800; letter-spacing: 8px; color: #fe4559; margin: 12px 0 24px; user-select: all;">`,
+            `    <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: #94a3b8; letter-spacing: 1px; margin-bottom: 8px;">6-Digit Security Code</div>`,
+            `    <div style="background-color: #141518; border: 2px solid #fe4559; border-radius: 12px; padding: 18px 24px; font-size: 36px; font-weight: 800; letter-spacing: 10px; color: #fe4559; margin: 12px 0 24px; user-select: all; text-shadow: 0 0 15px rgba(254,69,89,0.3);">`,
             `      ${otpCode}`,
             `    </div>`,
             `    <p style="color: #94a3b8; font-size: 13px; line-height: 1.5; margin-bottom: 24px;">`,
-            `      ⏱️ This code will expire in <b>5 minutes</b>.<br/>`,
-            `      If you didn't request this code, you can safely ignore this email.`,
+            `      ⏱️ This code will expire in <b>10 minutes</b>.<br/>`,
+            `      🔒 For your security, never share this code with anyone.`,
             `    </p>`,
-            `    <div style="border-top: 1px solid rgba(255,255,255,0.1); padding-top: 16px; font-size: 12px; color: #64748b;">`,
-            `      Non Stop Music • Ultra-Fast 320kbps Audio`,
+            `    <div style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 20px; font-size: 12px; color: #64748b;">`,
+            `      Non Stop Music • Ultra-Fast 320kbps Audio Streaming`,
             `    </div>`,
             `  </div>`,
             `</div>`,
