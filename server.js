@@ -762,7 +762,7 @@ app.post('/api/v1/likes/toggle', (req, res) => {
 // --- In-Memory Caching for Blazing Fast Instant Search (<5ms) ---
 const searchServerCache = new Map();
 const suggestionsServerCache = new Map();
-const SEARCH_CACHE_TTL = 10 * 60 * 1000; // 10 minutes
+const SEARCH_CACHE_TTL = 3 * 60 * 1000; // 3 minutes
 
 // Helper: Calculate Song Relevance Score (Prioritizes Original Official Releases over Slowed/Reverb/Remix)
 function calculateSongRelevanceScore(song, query) {
@@ -831,7 +831,7 @@ app.get('/api/search', async (req, res) => {
   const q = (req.query.q || '').trim();
   if (!q) return res.json({ results: [], songs: [] });
 
-  const cacheKey = q.toLowerCase();
+  const cacheKey = 'v3:' + q.toLowerCase();
   const cached = searchServerCache.get(cacheKey);
   if (cached && (Date.now() - cached.timestamp) < SEARCH_CACHE_TTL) {
     return res.json({ results: cached.results, songs: cached.results });
@@ -863,40 +863,47 @@ app.get('/api/search', async (req, res) => {
         const topAutoList = (autoJson?.songs?.data || []).slice(0, 3);
         const pids = topAutoList.map(s => s.id).filter(Boolean);
         if (pids.length > 0) {
-          const dUrl = `https://www.jiosaavn.com/api.php?__call=song.getDetails&cc=in&_marker=0%3F_marker%3D0&_format=json&pids=${encodeURIComponent(pids.join(','))}`;
-          const dRes = await fetch(dUrl, { 
-            headers: { 'User-Agent': 'Mozilla/5.0' },
-            signal: AbortSignal.timeout(3000)
-          });
-          if (dRes.ok) {
-            const dJson = await dRes.json();
-            for (const pid of pids) {
-              const item = dJson[pid];
-              if (item && !existingIds.has(item.id)) {
-                let img = (item.image || '').replace('150x150', '500x500').replace('50x50', '500x500').replace('.webp', '.jpg');
-                const songTitle = (item.song || item.title || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;/g, "'");
-                let artist = item.primary_artists || item.singers || 'Artist';
-                let directStream = item.encrypted_media_url ? decryptSaavnMedia(item.encrypted_media_url) : '';
-                if (!directStream) {
-                  directStream = `/api/yt/stream?id=${encodeURIComponent(item.id || '')}&q=${encodeURIComponent(songTitle + ' ' + artist)}`;
-                }
-
-                results.push({
-                  id: item.id,
-                  title: songTitle,
-                  name: songTitle,
-                  artists: artist.split('&').map(n => ({ name: n.trim() })),
-                  artist: artist,
-                  album: (item.album || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&'),
-                  duration: parseInt(item.duration, 10) || 180,
-                  thumbnail: img,
-                  image: img,
-                  streamUrl: directStream,
-                  src: directStream,
-                  isTopAutocomplete: true
-                });
-                existingIds.add(item.id);
+          const detailPromises = pids.map(async (pid) => {
+            try {
+              const dUrl = `https://www.jiosaavn.com/api.php?__call=song.getDetails&cc=in&_marker=0%3F_marker%3D0&_format=json&pids=${encodeURIComponent(pid)}`;
+              const dRes = await fetch(dUrl, { 
+                headers: { 'User-Agent': 'Mozilla/5.0' },
+                signal: AbortSignal.timeout(2800)
+              });
+              if (dRes.ok) {
+                const dJson = await dRes.json();
+                return dJson[pid] || Object.values(dJson)[0];
               }
+            } catch (e) {}
+            return null;
+          });
+
+          const detailItems = await Promise.all(detailPromises);
+          for (const item of detailItems) {
+            if (item && item.id && !existingIds.has(item.id)) {
+              let img = (item.image || '').replace('150x150', '500x500').replace('50x50', '500x500').replace('.webp', '.jpg');
+              const songTitle = (item.song || item.title || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;/g, "'");
+              let artist = item.primary_artists || item.singers || 'Artist';
+              let directStream = item.encrypted_media_url ? decryptSaavnMedia(item.encrypted_media_url) : '';
+              if (!directStream) {
+                directStream = `/api/yt/stream?id=${encodeURIComponent(item.id || '')}&q=${encodeURIComponent(songTitle + ' ' + artist)}`;
+              }
+
+              results.push({
+                id: item.id,
+                title: songTitle,
+                name: songTitle,
+                artists: artist.split('&').map(n => ({ name: n.trim() })),
+                artist: artist,
+                album: (item.album || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&'),
+                duration: parseInt(item.duration, 10) || 180,
+                thumbnail: img,
+                image: img,
+                streamUrl: directStream,
+                src: directStream,
+                isTopAutocomplete: true
+              });
+              existingIds.add(item.id);
             }
           }
         }
