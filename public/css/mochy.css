@@ -563,13 +563,38 @@ button, a, input, [role="button"],
   transition: width 0.25s ease, transform 0.25s ease !important;
 }
 
-/* Standalone PWA Mode: hide install buttons and reduce bottom bar width */
-body.is-standalone-pwa #btn-stadium-install,
-body.is-standalone-pwa #aura-header-install-btn,
-body.is-standalone-pwa .header-install-btn {
-  display: none !important;
+/* Standalone PWA / WebAPK Mode: Hide install button strictly in installed app / WebAPK */
+@media all and (display-mode: standalone),
+       all and (display-mode: fullscreen),
+       all and (display-mode: minimal-ui),
+       all and (display-mode: window-controls-overlay) {
+  #btn-stadium-install,
+  #aura-header-install-btn,
+  .header-install-btn,
+  [data-install-btn] {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+  .stadium-bottom-bar {
+    width: min(290px, calc(100% - 32px)) !important;
+  }
 }
 
+html.is-standalone-pwa #btn-stadium-install,
+body.is-standalone-pwa #btn-stadium-install,
+html.is-standalone-pwa #aura-header-install-btn,
+body.is-standalone-pwa #aura-header-install-btn,
+html.is-standalone-pwa .header-install-btn,
+body.is-standalone-pwa .header-install-btn,
+html.is-standalone-pwa [data-install-btn],
+body.is-standalone-pwa [data-install-btn] {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+html.is-standalone-pwa .stadium-bottom-bar,
 body.is-standalone-pwa .stadium-bottom-bar {
   width: min(290px, calc(100% - 32px)) !important;
 }

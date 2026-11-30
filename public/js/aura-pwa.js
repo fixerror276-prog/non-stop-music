@@ -5,15 +5,51 @@
 
   // Standalone PWA / WebAPK Detection
   function isStandaloneMode() {
-    const isStandaloneMQ = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
-    const isFullscreenMQ = window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches;
-    const isMinimalUiMQ = window.matchMedia && window.matchMedia('(display-mode: minimal-ui)').matches;
-    const isNavStandalone = window.navigator && window.navigator.standalone === true;
-    const isAndroidTWA = document.referrer && document.referrer.includes('android-app://');
-    const isUrlStandalone = window.location.search.includes('standalone') || window.location.search.includes('mode=standalone');
-    const isInstalledFlag = localStorage.getItem('nonstop_pwa_installed') === 'true' && (isStandaloneMQ || isFullscreenMQ || isMinimalUiMQ || isAndroidTWA || isUrlStandalone);
+    // 1. Session Storage flag (persisted for the WebAPK window session)
+    let isSession = false;
+    try {
+      isSession = sessionStorage.getItem('nonstop_is_webapk') === 'true';
+    } catch(e) {}
 
-    return Boolean(isStandaloneMQ || isFullscreenMQ || isMinimalUiMQ || isNavStandalone || isAndroidTWA || isUrlStandalone || isInstalledFlag);
+    // 2. Query params when launched from home screen / WebAPK
+    const search = window.location.search || '';
+    const isUrl = search.includes('mode=standalone') ||
+                  search.includes('standalone') ||
+                  search.includes('webapk') ||
+                  search.includes('pwa');
+
+    // 3. Media query display-mode checks
+    const isStandaloneMQ = window.matchMedia && (
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.matchMedia('(display-mode: fullscreen)').matches ||
+      window.matchMedia('(display-mode: minimal-ui)').matches ||
+      window.matchMedia('(display-mode: window-controls-overlay)').matches
+    );
+
+    // 4. iOS Safari standalone
+    const isNavStandalone = window.navigator && window.navigator.standalone === true;
+
+    // 5. Android TWA / WebAPK referrer
+    const isAndroidTWA = document.referrer && document.referrer.includes('android-app://');
+
+    // 6. Mobile viewport check: launched without browser address bar (Android WebAPK / Shortcut)
+    const isMobileNoAddressBar = (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) &&
+      (window.screen.availHeight > 450) &&
+      (window.screen.availHeight - window.innerHeight < 35);
+
+    // 7. Check if document element already tagged
+    const hasClass = document.documentElement.classList.contains('is-standalone-pwa') ||
+                     (document.body && document.body.classList.contains('is-standalone-pwa'));
+
+    const result = Boolean(isSession || isUrl || isStandaloneMQ || isNavStandalone || isAndroidTWA || isMobileNoAddressBar || hasClass);
+
+    if (result) {
+      try {
+        sessionStorage.setItem('nonstop_is_webapk', 'true');
+      } catch(e) {}
+    }
+
+    return result;
   }
 
   function applyStandaloneUI() {
@@ -22,12 +58,15 @@
     const headerInstallBtn = document.getElementById('aura-header-install-btn');
 
     if (standalone) {
-      document.body.classList.add('is-standalone-pwa');
+      document.documentElement.classList.add('is-standalone-pwa');
+      if (document.body) document.body.classList.add('is-standalone-pwa');
       if (stadiumBtn) stadiumBtn.style.setProperty('display', 'none', 'important');
       if (headerInstallBtn) headerInstallBtn.style.setProperty('display', 'none', 'important');
     } else {
-      document.body.classList.remove('is-standalone-pwa');
+      document.documentElement.classList.remove('is-standalone-pwa');
+      if (document.body) document.body.classList.remove('is-standalone-pwa');
       if (stadiumBtn) stadiumBtn.style.display = 'flex';
+      if (headerInstallBtn) headerInstallBtn.style.display = 'flex';
     }
   }
 
