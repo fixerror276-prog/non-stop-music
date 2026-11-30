@@ -89,12 +89,23 @@
     lastQueue = JSON.parse(localStorage.getItem('mochy_last_queue'));
   } catch (e) {}
 
+  let storedPlaylists = [];
+  try {
+    storedPlaylists = JSON.parse(localStorage.getItem('nonstop_custom_playlists') || '[]');
+  } catch (e) {
+    storedPlaylists = [];
+  }
+
   const state = {
     currentScreen: 'home',
     queue: (Array.isArray(lastQueue) && lastQueue.length > 0) ? lastQueue : (lastPlayedSong ? [lastPlayedSong] : [...DEFAULT_FALLBACK_SONGS]),
     queueIndex: 0,
     likedSongs: storedLiked,
     history: storedHistory,
+    customPlaylists: storedPlaylists,
+    activePlaylistId: null,
+    libraryFilter: 'all',
+    librarySearchQuery: '',
     playHistoryStack: [],
     isShuffle: false,
     repeatMode: 'off',
@@ -162,10 +173,30 @@
     el.hubSuggestedPlaylists = document.getElementById('hub-suggested-playlists');
     el.hubRecentSection = document.getElementById('hub-recent-section');
 
-    // Library
+    // Library System Elements
+    el.libHomeView = document.getElementById('lib-home-view');
+    el.libPlaylistDetailView = document.getElementById('lib-playlist-detail-view');
     el.libraryList = document.getElementById('library-list-container');
-    el.libFilterLiked = document.getElementById('lib-filter-liked');
-    el.libFilterHistory = document.getElementById('lib-filter-history');
+    el.libPillAll = document.getElementById('lib-pill-all');
+    el.libPillPlaylists = document.getElementById('lib-pill-playlists');
+    el.libPillHistory = document.getElementById('lib-pill-history');
+    el.libSearchInput = document.getElementById('lib-search-input');
+    el.heroLikedSongsCard = document.getElementById('hero-liked-songs-card');
+    el.heroLikedSongsCount = document.getElementById('hero-liked-songs-count');
+    el.btnPlayLikedHero = document.getElementById('btn-play-liked-hero');
+    el.btnCreatePlaylistTop = document.getElementById('btn-create-playlist-top');
+    el.btnCreatePlaylistCard = document.getElementById('btn-create-playlist-card');
+    el.libCustomPlaylistsGrid = document.getElementById('lib-custom-playlists-grid');
+    el.btnPlaylistBack = document.getElementById('btn-playlist-back');
+    el.btnPlPlayAll = document.getElementById('btn-pl-play-all');
+    el.btnPlShuffle = document.getElementById('btn-pl-shuffle');
+    el.playlistSongsList = document.getElementById('playlist-songs-list');
+    el.plDetailBanner = document.getElementById('pl-detail-banner-card');
+    el.plDetailThumbImg = document.getElementById('pl-detail-thumb-img');
+    el.plDetailBadge = document.getElementById('pl-detail-badge');
+    el.plDetailTitle = document.getElementById('pl-detail-title');
+    el.plDetailSub = document.getElementById('pl-detail-sub');
+    el.plDetailManageBtns = document.getElementById('pl-detail-manage-btns');
 
     // Mini Player
     el.miniPlayerBar = document.getElementById('mini-player-bar');
@@ -688,11 +719,13 @@
 
     const likeBtn = row.querySelector('.btn-like-song');
     if (likeBtn) {
+      const isLiked = state.likedSongs.some(s => s.id === song.id);
+      likeBtn.style.color = isLiked ? '#fe4559' : '#a1a1aa';
       likeBtn.onclick = (e) => {
         e.stopPropagation();
-        toggleLike(song);
-        const isLiked = state.likedSongs.some(s => s.id === song.id);
-        likeBtn.style.color = isLiked ? '#fe4559' : '#a1a1aa';
+        handleSongAddOrLike(song);
+        const nowLiked = state.likedSongs.some(s => s.id === song.id);
+        likeBtn.style.color = nowLiked ? '#fe4559' : '#a1a1aa';
       };
     }
 
@@ -700,7 +733,7 @@
     if (addBtn) {
       addBtn.onclick = (e) => {
         e.stopPropagation();
-        if (window.showToast) window.showToast(`Added "${song.title}" to playlist!`);
+        handleSongAddOrLike(song, true);
       };
     }
 
@@ -1446,27 +1479,736 @@
     }, { passive: true });
   }
 
-  // Render Library
-  function renderLibrary() {
-    if (!el.libraryList) return;
-    el.libraryList.innerHTML = '';
+  // ==========================================================================
+  // PLAYLISTS & LIBRARY MANAGEMENT SYSTEM (Non Stop Music 1:1)
+  // ==========================================================================
+  let draggedPlIndex = null;
 
-    const isLiked = !el.libFilterLiked || el.libFilterLiked.classList.contains('active');
-    const list = isLiked ? state.likedSongs : state.history;
+  function saveCustomPlaylists() {
+    try {
+      localStorage.setItem('nonstop_custom_playlists', JSON.stringify(state.customPlaylists));
+    } catch (e) {}
+  }
 
-    if (list.length === 0) {
-      el.libraryList.innerHTML = `
-        <div style="text-align:center; padding: 60px 20px; color:var(--text-muted);">
-          <div style="font-size:2rem; margin-bottom:8px;">🎵</div>
-          No songs here yet. Start listening!
+  function createCustomPlaylist(name, initialSong = null) {
+    const trimmed = (name || '').trim();
+    if (!trimmed) return null;
+    const newPl = {
+      id: 'pl_' + Date.now(),
+      name: trimmed,
+      createdAt: Date.now(),
+      songs: initialSong ? [initialSong] : []
+    };
+    if (!Array.isArray(state.customPlaylists)) state.customPlaylists = [];
+    state.customPlaylists.unshift(newPl);
+    saveCustomPlaylists();
+    if (window.showToast) {
+      window.showToast(`Playlist "${newPl.name}" created! 🎉`);
+    }
+    renderLibrary();
+    return newPl;
+  }
+
+  function deleteCustomPlaylist(playlistId) {
+    const idx = state.customPlaylists.findIndex(p => p.id === playlistId);
+    if (idx !== -1) {
+      const name = state.customPlaylists[idx].name;
+      state.customPlaylists.splice(idx, 1);
+      saveCustomPlaylists();
+      if (state.activePlaylistId === playlistId) {
+        state.activePlaylistId = null;
+      }
+      if (window.showToast) {
+        window.showToast(`Deleted playlist "${name}"`);
+      }
+      renderLibrary();
+    }
+  }
+
+  function addSongToCustomPlaylist(playlistId, song) {
+    const pl = state.customPlaylists.find(p => p.id === playlistId);
+    if (!pl) return;
+    if (!Array.isArray(pl.songs)) pl.songs = [];
+    if (!pl.songs.some(s => s.id === song.id)) {
+      pl.songs.unshift(song);
+      saveCustomPlaylists();
+      if (window.showToast) {
+        window.showToast(`Added to "${pl.name}"`);
+      }
+    }
+  }
+
+  function removeSongFromCustomPlaylist(playlistId, songId) {
+    const pl = state.customPlaylists.find(p => p.id === playlistId);
+    if (!pl || !Array.isArray(pl.songs)) return;
+    pl.songs = pl.songs.filter(s => s.id !== songId);
+    saveCustomPlaylists();
+    if (state.activePlaylistId === playlistId) {
+      renderPlaylistDetail(playlistId);
+    }
+  }
+
+  function updateHeroLikedCount() {
+    const countEl = document.getElementById('hero-liked-songs-count');
+    if (countEl) {
+      const count = Array.isArray(state.likedSongs) ? state.likedSongs.length : 0;
+      countEl.textContent = `${count} liked song${count === 1 ? '' : 's'}`;
+    }
+  }
+
+  function showCreatePlaylistPrompt(callback) {
+    const existing = document.getElementById('create-playlist-prompt-modal');
+    if (existing) existing.remove();
+
+    const modal = document.createElement('div');
+    modal.id = 'create-playlist-prompt-modal';
+    modal.className = 'aura-install-overlay';
+    modal.style.cssText = 'position: fixed; inset: 0; z-index: 99999999; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.85); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); padding: 16px;';
+
+    modal.innerHTML = `
+      <div class="aura-install-card" style="width: 100%; max-width: 340px; background: #181922; border: 1px solid rgba(255,255,255,0.15); border-radius: 22px; padding: 24px 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.9); text-align: center; box-sizing: border-box;">
+        <h3 style="font-size: 1.25rem; font-weight: 800; color: #fff; margin: 0 0 4px;">New Playlist</h3>
+        <p style="font-size: 0.8rem; color: #8e8e93; margin: 0 0 16px;">Give your playlist a name</p>
+
+        <input type="text" id="input-new-pl-name" placeholder="e.g. My Favorites, Gym Energy" autofocus style="width: 100%; box-sizing: border-box; background: rgba(255,255,255,0.07); border: 1.5px solid rgba(255,255,255,0.15); border-radius: 12px; padding: 12px 14px; color: #fff; font-size: 0.92rem; outline: none; margin-bottom: 20px; font-family: inherit;" />
+
+        <div style="display: flex; gap: 10px;">
+          <button type="button" id="btn-cancel-create-pl" style="flex: 1; padding: 11px; border-radius: 99px; background: rgba(255,255,255,0.08); color: #aaa; border: none; font-weight: 700; font-size: 0.85rem; cursor: pointer;">Cancel</button>
+          <button type="button" id="btn-confirm-create-pl" style="flex: 1; padding: 11px; border-radius: 99px; background: #1ed760; color: #000; border: none; font-weight: 800; font-size: 0.88rem; cursor: pointer;">Create</button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(modal);
+    const input = modal.querySelector('#input-new-pl-name');
+    input.focus();
+
+    const close = () => modal.remove();
+    modal.querySelector('#btn-cancel-create-pl').onclick = close;
+
+    const confirm = () => {
+      const val = input.value.trim();
+      close();
+      if (val) {
+        if (callback) callback(val);
+        else createCustomPlaylist(val);
+      }
+    };
+
+    modal.querySelector('#btn-confirm-create-pl').onclick = confirm;
+    input.onkeydown = (e) => {
+      if (e.key === 'Enter') confirm();
+      if (e.key === 'Escape') close();
+    };
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) close();
+    });
+  }
+
+  // Smart Add to Playlist or Auto-Like Dispatcher
+  function handleSongAddOrLike(song, forceModal = false) {
+    if (!song) return;
+
+    // Rule: Auto like to Liked Songs until user creates a custom playlist
+    if ((!state.customPlaylists || state.customPlaylists.length === 0) && !forceModal) {
+      const isLiked = state.likedSongs.some(s => s.id === song.id);
+      if (isLiked) {
+        state.likedSongs = state.likedSongs.filter(s => s.id !== song.id);
+        if (window.showToast) window.showToast('Removed from Liked Songs');
+      } else {
+        state.likedSongs.unshift(song);
+        if (window.showToast) window.showToast('Added to Liked Songs ❤️');
+      }
+      localStorage.setItem('mochy_liked_songs', JSON.stringify(state.likedSongs));
+      updateLikeStatus(song.id);
+      updateHeroLikedCount();
+      if (state.currentScreen === 'library') renderLibrary();
+      return;
+    }
+
+    // User has custom playlists (or explicitly pressed +): open the Add to Playlist modal!
+    showAddToPlaylistModal(song);
+  }
+
+  // "Add to playlist" Modal matching Screenshot 2
+  function showAddToPlaylistModal(song) {
+    if (!song) return;
+    const existing = document.getElementById('add-to-playlist-modal');
+    if (existing) existing.remove();
+
+    const modal = document.createElement('div');
+    modal.id = 'add-to-playlist-modal';
+    modal.className = 'aura-install-overlay';
+    modal.style.cssText = 'position: fixed; inset: 0; z-index: 9999999; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); padding: 16px;';
+
+    const renderModalContent = (lastActionMessage = '') => {
+      const currentlyLiked = state.likedSongs.some(s => s.id === song.id);
+
+      modal.innerHTML = `
+        <div class="aura-install-card" style="position: relative; width: 100%; max-width: 370px; background: #161720; border: 1px solid rgba(255,255,255,0.14); border-radius: 24px; padding: 22px 20px; box-shadow: 0 24px 60px rgba(0,0,0,0.9); box-sizing: border-box;">
+          
+          <button id="btn-modal-pl-close-x" style="position: absolute; top: 16px; right: 16px; background: rgba(255,255,255,0.08); border: none; border-radius: 50%; width: 30px; height: 30px; color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+
+          <h3 style="font-size: 1.25rem; font-weight: 800; color: #ffffff; margin: 0 0 4px;">Add to playlist</h3>
+          <p style="font-size: 0.8rem; color: #9e9eb0; margin: 0 0 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 290px;">
+            "${song.title} - ${song.artist || ''}"
+          </p>
+
+          ${lastActionMessage ? `
+            <div style="background: rgba(30, 215, 96, 0.15); border: 1px solid rgba(30, 215, 96, 0.3); color: #1ed760; font-weight: 700; font-size: 0.8rem; padding: 8px 12px; border-radius: 10px; margin-bottom: 14px; text-align: center;">
+              ${lastActionMessage}
+            </div>
+          ` : (currentlyLiked ? `
+            <div style="background: rgba(30, 215, 96, 0.15); border: 1px solid rgba(30, 215, 96, 0.3); color: #1ed760; font-weight: 700; font-size: 0.8rem; padding: 8px 12px; border-radius: 10px; margin-bottom: 14px; text-align: center;">
+              ✓ Added to Liked Songs
+            </div>
+          ` : '')}
+
+          <!-- Destinations List -->
+          <div style="max-height: 250px; overflow-y: auto; margin-bottom: 18px; display: flex; flex-direction: column; gap: 8px;" class="custom-scroll">
+            
+            <!-- Option 1: Liked Songs -->
+            <div class="modal-pl-row ${currentlyLiked ? 'is-selected' : ''}" id="row-toggle-liked" style="display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,0.04); cursor: pointer; border: 1px solid ${currentlyLiked ? 'rgba(30, 215, 96, 0.4)' : 'rgba(255,255,255,0.06)'}; transition: all 0.15s ease;">
+              <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+                <div style="width: 42px; height: 42px; border-radius: 10px; background: linear-gradient(135deg, #4f39b8, #7c58d3); display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 4px 12px rgba(79, 57, 184, 0.4);">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="#ffffff"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+                </div>
+                <div style="min-width: 0;">
+                  <div style="font-weight: 700; font-size: 0.92rem; color: #fff;">Liked Songs</div>
+                  <div style="font-size: 0.74rem; color: #8e8e93;">${state.likedSongs.length} tracks • Auto Sync</div>
+                </div>
+              </div>
+              <div class="modal-pl-check" style="width: 24px; height: 24px; border-radius: 50%; border: 2px solid ${currentlyLiked ? '#1ed760' : 'rgba(255,255,255,0.25)'}; background: ${currentlyLiked ? '#1ed760' : 'transparent'}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                ${currentlyLiked ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#000" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>' : ''}
+              </div>
+            </div>
+
+            <!-- Custom Playlists -->
+            ${(state.customPlaylists || []).map(pl => {
+              const inPl = pl.songs && pl.songs.some(s => s.id === song.id);
+              const plThumb = pl.songs && pl.songs[0] ? pl.songs[0].thumbnail : '/app-icons/icon-13.jpg';
+              return `
+                <div class="modal-pl-row ${inPl ? 'is-selected' : ''}" data-plid="${pl.id}" style="display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,0.04); cursor: pointer; border: 1px solid ${inPl ? 'rgba(30, 215, 96, 0.4)' : 'rgba(255,255,255,0.06)'}; transition: all 0.15s ease;">
+                  <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+                    <img src="${plThumb}" style="width: 42px; height: 42px; border-radius: 10px; object-fit: cover; flex-shrink: 0; background: #222;" />
+                    <div style="min-width: 0;">
+                      <div style="font-weight: 700; font-size: 0.92rem; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px;">${pl.name}</div>
+                      <div style="font-size: 0.74rem; color: #8e8e93;">${pl.songs ? pl.songs.length : 0} tracks</div>
+                    </div>
+                  </div>
+                  <div class="modal-pl-check" style="width: 24px; height: 24px; border-radius: 50%; border: 2px solid ${inPl ? '#1ed760' : 'rgba(255,255,255,0.25)'}; background: ${inPl ? '#1ed760' : 'transparent'}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    ${inPl ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#000" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>' : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+
+            ${(!state.customPlaylists || state.customPlaylists.length === 0) ? `
+              <div style="text-align: center; color: #8e8e93; font-size: 0.8rem; padding: 12px 0;">
+                No custom playlists yet. Create one below!
+              </div>
+            ` : ''}
+
+          </div>
+
+          <!-- Bottom Action Buttons: + New playlist & Done -->
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+            <button type="button" id="btn-modal-new-pl" style="flex: 1; padding: 11px 14px; border-radius: 99px; background: rgba(255,255,255,0.07); color: #ffffff; border: 1px solid rgba(255,255,255,0.15); font-weight: 700; font-size: 0.84rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+              <span>New playlist</span>
+            </button>
+            <button type="button" id="btn-modal-done" style="padding: 11px 24px; border-radius: 99px; background: #ffffff; color: #000000; border: none; font-weight: 800; font-size: 0.88rem; cursor: pointer;">
+              Done
+            </button>
+          </div>
+        </div>
+      `;
+
+      // Wire close buttons
+      const close = () => {
+        modal.remove();
+        updateLikeStatus(song.id);
+        updateHeroLikedCount();
+        if (state.currentScreen === 'library') renderLibrary();
+      };
+      const closeX = modal.querySelector('#btn-modal-pl-close-x');
+      if (closeX) closeX.onclick = close;
+      const doneBtn = modal.querySelector('#btn-modal-done');
+      if (doneBtn) doneBtn.onclick = close;
+
+      // Toggle Liked
+      const rowLiked = modal.querySelector('#row-toggle-liked');
+      if (rowLiked) {
+        rowLiked.onclick = () => {
+          const idx = state.likedSongs.findIndex(s => s.id === song.id);
+          let msg = '';
+          if (idx !== -1) {
+            state.likedSongs.splice(idx, 1);
+            msg = 'Removed from Liked Songs';
+          } else {
+            state.likedSongs.unshift(song);
+            msg = 'Added to Liked Songs ❤️';
+          }
+          localStorage.setItem('mochy_liked_songs', JSON.stringify(state.likedSongs));
+          updateLikeStatus(song.id);
+          renderModalContent(msg);
+        };
+      }
+
+      // Toggle Custom Playlists
+      modal.querySelectorAll('.modal-pl-row[data-plid]').forEach(row => {
+        row.onclick = () => {
+          const plId = row.dataset.plid;
+          const pl = state.customPlaylists.find(p => p.id === plId);
+          if (pl) {
+            if (!Array.isArray(pl.songs)) pl.songs = [];
+            const idx = pl.songs.findIndex(s => s.id === song.id);
+            let msg = '';
+            if (idx !== -1) {
+              pl.songs.splice(idx, 1);
+              msg = `Removed from "${pl.name}"`;
+            } else {
+              pl.songs.unshift(song);
+              msg = `Added to "${pl.name}" 🎉`;
+            }
+            saveCustomPlaylists();
+            renderModalContent(msg);
+          }
+        };
+      });
+
+      // New Playlist Prompt
+      const btnNew = modal.querySelector('#btn-modal-new-pl');
+      if (btnNew) {
+        btnNew.onclick = () => {
+          showCreatePlaylistPrompt((newName) => {
+            if (newName) {
+              createCustomPlaylist(newName, song);
+              renderModalContent(`Created & Added to "${newName}" 🎉`);
+            }
+          });
+        };
+      }
+    };
+
+    renderModalContent();
+    document.body.appendChild(modal);
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        modal.remove();
+        updateLikeStatus(song.id);
+        updateHeroLikedCount();
+        if (state.currentScreen === 'library') renderLibrary();
+      }
+    });
+  }
+
+  // Reordering Logic: Drag & Drop and Mobile Arrow Buttons
+  function movePlaylistItem(playlistId, fromIdx, toIdx) {
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0) return;
+    if (playlistId === 'liked') {
+      if (fromIdx >= state.likedSongs.length || toIdx >= state.likedSongs.length) return;
+      const [item] = state.likedSongs.splice(fromIdx, 1);
+      state.likedSongs.splice(toIdx, 0, item);
+      localStorage.setItem('mochy_liked_songs', JSON.stringify(state.likedSongs));
+      renderPlaylistDetail('liked');
+    } else {
+      const pl = state.customPlaylists.find(p => p.id === playlistId);
+      if (!pl || !Array.isArray(pl.songs) || fromIdx >= pl.songs.length || toIdx >= pl.songs.length) return;
+      const [item] = pl.songs.splice(fromIdx, 1);
+      pl.songs.splice(toIdx, 0, item);
+      saveCustomPlaylists();
+      renderPlaylistDetail(playlistId);
+    }
+  }
+
+  // Render Playlist Detail View (Liked Songs or Custom Playlist)
+  function renderPlaylistDetail(playlistId) {
+    const isLiked = playlistId === 'liked';
+    let title = 'Liked Songs';
+    let songs = [];
+    let thumb = '/app-icons/icon-13.jpg';
+
+    if (isLiked) {
+      songs = state.likedSongs || [];
+      thumb = songs.length > 0 ? songs[0].thumbnail : '/app-icons/icon-13.jpg';
+      if (el.plDetailBanner) el.plDetailBanner.classList.add('is-liked-banner');
+      if (el.plDetailBadge) el.plDetailBadge.textContent = 'PLAYLIST';
+      if (el.plDetailTitle) el.plDetailTitle.textContent = 'Liked Songs';
+      if (el.plDetailSub) el.plDetailSub.textContent = `${songs.length} liked songs • Non Stop Music`;
+      if (el.plDetailThumbImg) el.plDetailThumbImg.src = thumb;
+      if (el.plDetailManageBtns) el.plDetailManageBtns.innerHTML = '';
+    } else {
+      const pl = state.customPlaylists.find(p => p.id === playlistId);
+      if (!pl) {
+        state.activePlaylistId = null;
+        renderLibrary();
+        return;
+      }
+      title = pl.name;
+      songs = pl.songs || [];
+      thumb = songs.length > 0 ? songs[0].thumbnail : '/app-icons/icon-13.jpg';
+      if (el.plDetailBanner) el.plDetailBanner.classList.remove('is-liked-banner');
+      if (el.plDetailBadge) el.plDetailBadge.textContent = 'CUSTOM PLAYLIST';
+      if (el.plDetailTitle) el.plDetailTitle.textContent = pl.name;
+      if (el.plDetailSub) el.plDetailSub.textContent = `${songs.length} songs • Non Stop Music`;
+      if (el.plDetailThumbImg) el.plDetailThumbImg.src = thumb;
+
+      if (el.plDetailManageBtns) {
+        el.plDetailManageBtns.innerHTML = `
+          <button type="button" class="pl-detail-back-btn" id="btn-delete-pl-action" style="color: #fe4559; border-color: rgba(254,69,89,0.3);">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+            <span>Delete</span>
+          </button>
+        `;
+        const delBtn = document.getElementById('btn-delete-pl-action');
+        if (delBtn) {
+          delBtn.onclick = () => {
+            if (confirm(`Are you sure you want to delete "${pl.name}"?`)) {
+              deleteCustomPlaylist(playlistId);
+            }
+          };
+        }
+      }
+    }
+
+    // Play All Button
+    if (el.btnPlPlayAll) {
+      el.btnPlPlayAll.onclick = () => {
+        if (songs.length > 0) {
+          state.isShuffle = false;
+          playSong(songs[0], songs, true);
+        } else {
+          if (window.showToast) window.showToast('No songs in this playlist!');
+        }
+      };
+    }
+
+    // Shuffle Play Button
+    if (el.btnPlShuffle) {
+      el.btnPlShuffle.onclick = () => {
+        if (songs.length > 0) {
+          const shuffled = [...songs].sort(() => Math.random() - 0.5);
+          state.isShuffle = true;
+          playSong(shuffled[0], shuffled, true);
+          if (window.showToast) window.showToast(`🔀 Shuffling ${title}`);
+        } else {
+          if (window.showToast) window.showToast('No songs in this playlist!');
+        }
+      };
+    }
+
+    // Back Button
+    if (el.btnPlaylistBack) {
+      el.btnPlaylistBack.onclick = () => {
+        state.activePlaylistId = null;
+        renderLibrary();
+      };
+    }
+
+    // Render Songs List with Drag & Drop and Mobile Arrows
+    const listContainer = document.getElementById('playlist-songs-list');
+    if (!listContainer) return;
+    listContainer.innerHTML = '';
+
+    if (songs.length === 0) {
+      listContainer.innerHTML = `
+        <div style="text-align: center; padding: 48px 20px; color: #8e8e93;">
+          <div style="font-size: 2.2rem; margin-bottom: 8px;">🎵</div>
+          <div style="font-weight: 700; color: #fff; margin-bottom: 4px;">No songs in this playlist yet</div>
+          <p style="font-size: 0.82rem; margin: 0;">Tap the (+) button on any song to add it here!</p>
         </div>
       `;
       return;
     }
 
-    list.forEach(song => {
-      el.libraryList.appendChild(createSongRow(song, list));
+    songs.forEach((song, idx) => {
+      const row = document.createElement('div');
+      row.className = 'pl-song-item';
+      row.draggable = true;
+      row.dataset.index = idx;
+
+      const isThis = state.currentTrack && state.currentTrack.id === song.id;
+
+      row.innerHTML = `
+        <div class="pl-drag-handle" title="Hold & Drag to reorder">☰</div>
+        <div class="pl-mobile-arrows">
+          <button type="button" class="pl-arrow-btn btn-move-up" title="Move Up" ${idx === 0 ? 'disabled style="opacity:0.2;"' : ''}>▲</button>
+          <button type="button" class="pl-arrow-btn btn-move-down" title="Move Down" ${idx === songs.length - 1 ? 'disabled style="opacity:0.2;"' : ''}>▼</button>
+        </div>
+        <img src="${song.thumbnail || '/app-icons/icon-13.jpg'}" class="pl-song-thumb" alt="${song.title}" loading="lazy" />
+        <div class="pl-song-meta">
+          <div class="pl-song-title" style="${isThis ? 'color: #1ed760;' : ''}">${song.title}</div>
+          <div class="pl-song-artist">${song.artist || 'Unknown Artist'}</div>
+        </div>
+        <div class="pl-song-dur">${formatDur(song.duration)}</div>
+        <button type="button" class="pl-remove-btn" title="Remove song">×</button>
+      `;
+
+      // Tap to play
+      row.querySelector('.pl-song-meta').onclick = () => {
+        playSong(song, songs, true);
+      };
+      row.querySelector('.pl-song-thumb').onclick = () => {
+        playSong(song, songs, true);
+      };
+
+      // Arrow move
+      row.querySelector('.btn-move-up').onclick = (e) => {
+        e.stopPropagation();
+        movePlaylistItem(playlistId, idx, idx - 1);
+      };
+      row.querySelector('.btn-move-down').onclick = (e) => {
+        e.stopPropagation();
+        movePlaylistItem(playlistId, idx, idx + 1);
+      };
+
+      // Remove button
+      row.querySelector('.pl-remove-btn').onclick = (e) => {
+        e.stopPropagation();
+        if (isLiked) {
+          state.likedSongs.splice(idx, 1);
+          localStorage.setItem('mochy_liked_songs', JSON.stringify(state.likedSongs));
+          updateLikeStatus(song.id);
+          renderPlaylistDetail('liked');
+        } else {
+          removeSongFromCustomPlaylist(playlistId, song.id);
+        }
+      };
+
+      // HTML5 Drag & Drop
+      row.ondragstart = (e) => {
+        draggedPlIndex = idx;
+        row.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', idx);
+      };
+
+      row.ondragend = () => {
+        row.classList.remove('dragging');
+        document.querySelectorAll('.pl-song-item').forEach(el => {
+          el.classList.remove('drag-over-top', 'drag-over-bottom');
+        });
+      };
+
+      row.ondragover = (e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        const rect = row.getBoundingClientRect();
+        const mid = rect.top + rect.height / 2;
+        if (e.clientY < mid) {
+          row.classList.add('drag-over-top');
+          row.classList.remove('drag-over-bottom');
+        } else {
+          row.classList.add('drag-over-bottom');
+          row.classList.remove('drag-over-top');
+        }
+      };
+
+      row.ondragleave = () => {
+        row.classList.remove('drag-over-top', 'drag-over-bottom');
+      };
+
+      row.ondrop = (e) => {
+        e.preventDefault();
+        row.classList.remove('drag-over-top', 'drag-over-bottom');
+        const rect = row.getBoundingClientRect();
+        const mid = rect.top + rect.height / 2;
+        const targetIdx = (e.clientY < mid) ? idx : Math.min(songs.length - 1, idx + 1);
+        if (draggedPlIndex !== null && draggedPlIndex !== targetIdx) {
+          movePlaylistItem(playlistId, draggedPlIndex, targetIdx);
+        }
+        draggedPlIndex = null;
+      };
+
+      listContainer.appendChild(row);
     });
+  }
+
+  // Render Full Library System
+  function renderLibrary() {
+    const homeView = document.getElementById('lib-home-view');
+    const detailView = document.getElementById('lib-playlist-detail-view');
+    const listContainer = document.getElementById('library-list-container');
+    const heroCard = document.getElementById('hero-liked-songs-card');
+    const playlistsGrid = document.getElementById('lib-custom-playlists-grid');
+
+    // 1. If currently inside a playlist detail view, display detail view
+    if (state.activePlaylistId) {
+      if (homeView) homeView.style.display = 'none';
+      if (detailView) detailView.style.display = 'block';
+      renderPlaylistDetail(state.activePlaylistId);
+      return;
+    }
+
+    // 2. Otherwise show Library Home View
+    if (homeView) homeView.style.display = 'block';
+    if (detailView) detailView.style.display = 'none';
+    updateHeroLikedCount();
+
+    // Wire Liked Songs Hero Card click -> open Liked detail
+    if (heroCard) {
+      heroCard.onclick = (e) => {
+        if (e.target.closest('#btn-play-liked-hero')) return;
+        state.activePlaylistId = 'liked';
+        renderLibrary();
+      };
+    }
+
+    // Wire Liked Songs Hero Play button -> play all liked songs
+    const playLikedBtn = document.getElementById('btn-play-liked-hero');
+    if (playLikedBtn) {
+      playLikedBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (state.likedSongs && state.likedSongs.length > 0) {
+          playSong(state.likedSongs[0], state.likedSongs, true);
+        } else {
+          if (window.showToast) window.showToast('No liked songs yet!');
+        }
+      };
+    }
+
+    // Wire Top & Card "+ Create playlist" buttons
+    const btnTopCreate = document.getElementById('btn-create-playlist-top');
+    if (btnTopCreate) {
+      btnTopCreate.onclick = () => showCreatePlaylistPrompt();
+    }
+    const btnCardCreate = document.getElementById('btn-create-playlist-card');
+    if (btnCardCreate) {
+      btnCardCreate.onclick = () => showCreatePlaylistPrompt();
+    }
+
+    // Filter pills wiring
+    const pillAll = document.getElementById('lib-pill-all');
+    const pillPlaylists = document.getElementById('lib-pill-playlists');
+    const pillHistory = document.getElementById('lib-pill-history');
+
+    const updatePills = (activePill) => {
+      [pillAll, pillPlaylists, pillHistory].forEach(p => {
+        if (p) p.classList.toggle('active', p === activePill);
+      });
+    };
+
+    if (pillAll) {
+      pillAll.onclick = () => {
+        state.libraryFilter = 'all';
+        updatePills(pillAll);
+        renderLibrary();
+      };
+    }
+    if (pillPlaylists) {
+      pillPlaylists.onclick = () => {
+        state.libraryFilter = 'playlists';
+        updatePills(pillPlaylists);
+        renderLibrary();
+      };
+    }
+    if (pillHistory) {
+      pillHistory.onclick = () => {
+        state.libraryFilter = 'history';
+        updatePills(pillHistory);
+        renderLibrary();
+      };
+    }
+
+    // Search input in Library
+    const searchInput = document.getElementById('lib-search-input');
+    if (searchInput) {
+      searchInput.oninput = (e) => {
+        state.librarySearchQuery = e.target.value.toLowerCase().trim();
+        renderLibraryGrid();
+      };
+    }
+
+    renderLibraryGrid();
+
+    function renderLibraryGrid() {
+      // If History view
+      if (state.libraryFilter === 'history') {
+        if (heroCard) heroCard.style.display = 'none';
+        if (playlistsGrid) playlistsGrid.style.display = 'none';
+        if (listContainer) {
+          listContainer.style.display = 'block';
+          listContainer.innerHTML = '';
+          const hist = state.history || [];
+          if (hist.length === 0) {
+            listContainer.innerHTML = `<div style="text-align:center; padding: 40px; color:#888;">No listening history yet!</div>`;
+          } else {
+            hist.forEach(s => listContainer.appendChild(createSongRow(s, hist)));
+          }
+        }
+        return;
+      }
+
+      // If All or Playlists view
+      if (listContainer) listContainer.style.display = 'none';
+      if (heroCard) heroCard.style.display = 'block';
+      if (playlistsGrid) playlistsGrid.style.display = 'grid';
+
+      // Keep the Create Playlist Card at position 0
+      const createCardHtml = `
+        <div class="lib-card-create-dashed" id="btn-create-playlist-card" title="Create Playlist">
+          <div class="create-circle-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          </div>
+          <div class="create-card-title">Create playlist</div>
+          <div class="create-card-sub">Build your own ad-free collection</div>
+        </div>
+      `;
+
+      let filteredPls = state.customPlaylists || [];
+      if (state.librarySearchQuery) {
+        filteredPls = filteredPls.filter(p => p.name.toLowerCase().includes(state.librarySearchQuery));
+      }
+
+      const customCardsHtml = filteredPls.map(pl => {
+        const thumb = (pl.songs && pl.songs[0]) ? pl.songs[0].thumbnail : '/app-icons/icon-13.jpg';
+        return `
+          <div class="lib-playlist-card" data-plid="${pl.id}" title="${pl.name}">
+            <img src="${thumb}" class="lib-playlist-thumb" alt="${pl.name}" loading="lazy" />
+            <button type="button" class="lib-playlist-play-badge btn-quick-play-pl" data-plid="${pl.id}" title="Play Playlist">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="#000"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+            </button>
+            <div class="lib-playlist-name">${pl.name}</div>
+            <div class="lib-playlist-meta">${(pl.songs || []).length} songs</div>
+          </div>
+        `;
+      }).join('');
+
+      playlistsGrid.innerHTML = createCardHtml + customCardsHtml;
+
+      // Re-bind create playlist card
+      const cCard = document.getElementById('btn-create-playlist-card');
+      if (cCard) cCard.onclick = () => showCreatePlaylistPrompt();
+
+      // Bind custom playlist card clicks -> open detail view
+      playlistsGrid.querySelectorAll('.lib-playlist-card').forEach(card => {
+        card.onclick = (e) => {
+          if (e.target.closest('.btn-quick-play-pl')) return;
+          const plId = card.dataset.plid;
+          state.activePlaylistId = plId;
+          renderLibrary();
+        };
+      });
+
+      // Bind quick play button on playlist cards
+      playlistsGrid.querySelectorAll('.btn-quick-play-pl').forEach(btn => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          const plId = btn.dataset.plid;
+          const pl = state.customPlaylists.find(p => p.id === plId);
+          if (pl && pl.songs && pl.songs.length > 0) {
+            playSong(pl.songs[0], pl.songs, true);
+          } else {
+            if (window.showToast) window.showToast('No songs in this playlist!');
+          }
+        };
+      });
+    }
   }
 
   // ==========================================================================
@@ -1959,7 +2701,8 @@
     if (el.miniLikeBtn) {
       el.miniLikeBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        toggleLikeCurrent();
+        const curSong = state.queue[state.queueIndex] || state.currentTrack;
+        if (curSong) handleSongAddOrLike(curSong);
       });
     }
 
@@ -1967,15 +2710,8 @@
     if (el.miniPlaylistBtn) {
       el.miniPlaylistBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        const curSong = state.queue[state.queueIndex];
-        if (curSong) {
-          const exists = state.likedSongs.some(s => s.id === curSong.id);
-          if (!exists) {
-            state.likedSongs.unshift(curSong);
-            localStorage.setItem('mochy_liked_songs', JSON.stringify(state.likedSongs));
-            updateLikeStatus(curSong.id);
-          }
-        }
+        const curSong = state.queue[state.queueIndex] || state.currentTrack;
+        if (curSong) handleSongAddOrLike(curSong, true);
       });
     }
 
@@ -2035,7 +2771,12 @@
     if (el.btnPlayerPrev) el.btnPlayerPrev.addEventListener('click', playPrev);
 
     // Player Like
-    if (el.playerLikeBtn) el.playerLikeBtn.addEventListener('click', toggleLikeCurrent);
+    if (el.playerLikeBtn) {
+      el.playerLikeBtn.addEventListener('click', () => {
+        const curSong = state.queue[state.queueIndex] || state.currentTrack;
+        if (curSong) handleSongAddOrLike(curSong);
+      });
+    }
 
     // Shuffle & Repeat
     if (el.btnPlayerShuffle) {
