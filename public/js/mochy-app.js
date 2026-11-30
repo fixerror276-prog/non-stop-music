@@ -3323,15 +3323,15 @@
     return saved ? parseInt(saved, 10) : 13; // Default to Icon 13
   }
 
-  function applyAppIcon(iconId, persist = true, showModal = true) {
+  function applyAppIcon(iconId, persist = true) {
     const id = parseInt(iconId, 10) || 13;
     const found = APP_ICONS.find(i => i.id === id) || APP_ICONS[12]; // default 13
 
     if (persist) {
+      // 100% individual client-side preference - strictly local to this device
       localStorage.setItem('nonstop_app_icon', found.id.toString());
-      document.cookie = `nonstop_app_icon=${found.id}; path=/; max-age=31536000; SameSite=Lax`;
       if (window.showToast) {
-        window.showToast(`Active App Icon: #${found.id} ${found.name}`);
+        window.showToast(`App icon changed to #${found.id} ${found.name}`);
       }
     }
 
@@ -3362,95 +3362,14 @@
     fetch(manifestUrl).catch(() => {});
     document.title = 'Non Stop Music';
 
-    // Update current badge
+    // Update current badge in Settings
     const badge = document.getElementById('current-icon-badge');
     if (badge) {
       badge.textContent = `Icon ${found.id} Active`;
     }
 
-    // Refresh active state in grid if rendered
+    // Refresh active state in grid immediately
     renderAppIconSelector(found.id);
-
-    // If user clicked this icon to switch, show the Home Screen Sync modal
-    if (persist && showModal) {
-      showIconHomeScreenSyncModal(found);
-    }
-  }
-
-  function showIconHomeScreenSyncModal(found) {
-    const existing = document.getElementById('icon-sync-modal');
-    if (existing) existing.remove();
-
-    const modal = document.createElement('div');
-    modal.id = 'icon-sync-modal';
-    modal.className = 'aura-install-overlay';
-    modal.style.cssText = 'position: fixed; inset: 0; z-index: 9999999; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.85); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); padding: 16px;';
-    
-    modal.innerHTML = `
-      <div class="aura-install-card" style="position: relative; width: 100%; max-width: 350px; background: #13141b; border: 1px solid rgba(254,69,89,0.3); border-radius: 24px; padding: 26px 20px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.9);">
-        <button id="btn-sync-close-x" style="position: absolute; top: 14px; right: 14px; background: rgba(255,255,255,0.08); border: none; border-radius: 50%; width: 30px; height: 30px; color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center;">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
-        </button>
-
-        <div style="position: relative; width: 84px; height: 84px; margin: 0 auto 14px; border-radius: 22px; overflow: hidden; border: 3px solid #fe4559; box-shadow: 0 8px 24px rgba(254,69,89,0.45);">
-          <img src="${found.src}" alt="${found.name}" style="width: 100%; height: 100%; object-fit: cover; display: block;" />
-          <div style="position: absolute; bottom: 3px; right: 3px; background: #fe4559; border-radius: 50%; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,0.6);">
-            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
-          </div>
-        </div>
-
-        <h3 style="font-size: 1.22rem; font-weight: 800; color: #ffffff; margin: 0 0 4px;">Icon #${found.id} Activated!</h3>
-        <p style="font-size: 0.82rem; color: #a5a5b5; margin: 0 0 16px;">${found.name}</p>
-
-        <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 12px 14px; margin-bottom: 18px; text-align: left; font-size: 0.8rem; color: #d5d5e5; line-height: 1.45;">
-          <div style="display: flex; gap: 8px; margin-bottom: 4px; align-items: center;">
-            <span style="font-size: 1rem;">📱</span>
-            <strong style="color: #ffffff;">Phone Home Screen Par Naya Icon:</strong>
-          </div>
-          <div style="color: #9e9eb0; font-size: 0.77rem; padding-left: 24px;">
-            Neeche diye button se is naye icon ko Home Screen par pin karein, ya Chrome menu (⋮) me ja kar <strong>"Add to Home screen"</strong> karein!
-          </div>
-        </div>
-
-        <div style="display: flex; flex-direction: column; gap: 10px;">
-          <button id="btn-sync-add-homescreen" style="width: 100%; padding: 13px; border-radius: 99px; background: linear-gradient(135deg, #fe4559 0%, #d82b3f 100%); color: #ffffff; border: none; font-weight: 800; font-size: 0.9rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 6px 20px rgba(254,69,89,0.4);">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 15V3m9 12v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m4-9 5 5 5-5"/>
-            </svg>
-            <span>Add Icon #${found.id} to Home Screen</span>
-          </button>
-
-          <button id="btn-sync-close" style="width: 100%; padding: 10px; border-radius: 99px; background: rgba(255,255,255,0.06); color: #aaaaaa; border: 1px solid rgba(255,255,255,0.1); font-weight: 600; font-size: 0.82rem; cursor: pointer;">
-            Theek Hai / Done
-          </button>
-        </div>
-      </div>
-    `;
-
-    document.body.appendChild(modal);
-
-    const closeModal = () => modal.remove();
-    modal.addEventListener('click', (e) => {
-      if (e.target === modal) closeModal();
-    });
-    const closeX = modal.querySelector('#btn-sync-close-x');
-    if (closeX) closeX.addEventListener('click', closeModal);
-    const closeBtn = modal.querySelector('#btn-sync-close');
-    if (closeBtn) closeBtn.addEventListener('click', closeModal);
-
-    const addBtn = modal.querySelector('#btn-sync-add-homescreen');
-    if (addBtn) {
-      addBtn.addEventListener('click', () => {
-        closeModal();
-        if (window.AuraPWA && window.AuraPWA.triggerInstallPrompt) {
-          window.AuraPWA.triggerInstallPrompt();
-        } else {
-          alert('Chrome Menu (⋮) par tap karein aur "Add to Home screen" select karein!');
-        }
-      });
-    }
   }
 
   function renderAppIconSelector(activeId) {
