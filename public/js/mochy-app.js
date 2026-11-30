@@ -325,26 +325,38 @@
     };
   }
 
-  // Fast Search API fetcher (User's direct JioSaavn lossless endpoints)
+  // Fast Search API fetcher (User's direct JioSaavn lossless endpoints with client caching & active abort)
+  const clientSearchCache = new Map();
+  let activeSearchAbortController = null;
+
   async function searchSongs(query) {
     if (!query || !query.trim()) return [];
+    const qKey = query.trim().toLowerCase();
+    if (clientSearchCache.has(qKey)) {
+      return clientSearchCache.get(qKey);
+    }
+
+    if (activeSearchAbortController) {
+      try { activeSearchAbortController.abort(); } catch (e) {}
+    }
+    activeSearchAbortController = new AbortController();
+    const signal = activeSearchAbortController.signal;
+
     let raw = [];
     try {
-      const res = await fetch(`/api/search?q=${encodeURIComponent(query.trim())}`, {
-        signal: AbortSignal.timeout(4500)
-      });
+      const res = await fetch(`/api/search?q=${encodeURIComponent(query.trim())}`, { signal });
       if (res.ok) {
         const d = await res.json();
         raw = d.results || d.songs || [];
       }
-    } catch (e) {}
+    } catch (e) {
+      if (e.name === 'AbortError') return [];
+    }
 
     // Fallback to local /api/v1/search
     if (!raw || raw.length === 0) {
       try {
-        const res = await fetch(`/api/v1/search?q=${encodeURIComponent(query.trim())}`, {
-          signal: AbortSignal.timeout(4500)
-        });
+        const res = await fetch(`/api/v1/search?q=${encodeURIComponent(query.trim())}`, { signal });
         if (res.ok) {
           const d = await res.json();
           raw = d.tracks || [];
@@ -352,7 +364,15 @@
       } catch (e) {}
     }
 
-    return (raw || []).map(normalizeSong).filter(Boolean);
+    const normalized = (raw || []).map(normalizeSong).filter(Boolean);
+    if (normalized.length > 0) {
+      clientSearchCache.set(qKey, normalized);
+      if (clientSearchCache.size > 150) {
+        const first = clientSearchCache.keys().next().value;
+        clientSearchCache.delete(first);
+      }
+    }
+    return normalized;
   }
 
   // AuraMusic Radio System: Fetch similar taste songs and build smart radio queue
@@ -850,7 +870,7 @@
         caption: 'Romantic Essentials',
         lang: 'Hindi',
         songsCount: '30 songs',
-        query: 'Tu Chahiye Atif Aslam Bajrangi Bhaijaan',
+        query: 'Tu Chahiye Bajrangi Bhaijaan',
         thumbnail: 'https://c.saavncdn.com/128/Bajrangi-Bhaijaan-Hindi-2015-20260724191009-500x500.jpg'
       },
       {
@@ -874,7 +894,7 @@
         caption: 'Valentine Mashup',
         lang: 'Hindi',
         songsCount: '30 songs',
-        query: 'Valentine Mashup 2026 Dynameets Pritam',
+        query: 'Valentine Mashup 2026',
         thumbnail: 'https://c.saavncdn.com/030/Valentine-Mashup-2026-Hindi-2026-20260213171140-500x500.jpg'
       },
       {
@@ -882,7 +902,7 @@
         caption: 'Midnight Soul',
         lang: 'Hindi',
         songsCount: '28 songs',
-        query: 'Rockstar Tum Ho Mohit Chauhan AR Rahman',
+        query: 'Rockstar Tum Ho Mohit Chauhan',
         thumbnail: 'https://c.saavncdn.com/152/Rockstar-Hindi-2011-20221212022139-500x500.jpg'
       },
       {
@@ -908,7 +928,7 @@
         caption: 'India Trending',
         lang: 'Hindi/Punjabi',
         songsCount: '30 songs',
-        query: 'Tauba Tauba Bad Newz Karan Aujla Party Hits',
+        query: 'Tauba Tauba Karan Aujla Bad Newz',
         thumbnail: 'https://c.saavncdn.com/992/Bad-Newz-Hindi-2024-20250730113701-500x500.jpg'
       },
       {
@@ -924,7 +944,7 @@
         caption: 'High Octane',
         lang: 'Hindi',
         songsCount: '25 songs',
-        query: 'Animal Movie Songs Ranbir B Praak',
+        query: 'Animal Movie Songs',
         thumbnail: 'https://c.saavncdn.com/092/ANIMAL-Hindi-2023-20260724191152-500x500.jpg'
       },
       {
@@ -1030,7 +1050,7 @@
           caption: 'Made for your taste',
           lang: 'Hindi',
           songsCount: '30 songs',
-          query: `${mainArtist} Top Romantic Songs`,
+          query: `${mainArtist} Romantic Hits`,
           thumbnail: song.thumbnail || 'https://c.saavncdn.com/047/Jawan-Hindi-2023-20230921190854-500x500.jpg',
           initialSong: song
         };
@@ -1074,13 +1094,14 @@
       showToast(`Playing ${pl.title}...`);
 
       const cleanTitle = pl.title.split('&')[0].replace(/Favourites/i, '').trim();
+      const directSearchQuery = cleanTitle || (pl.query || '').split(/\s+/).slice(0, 3).join(' ');
       const seedSong = pl.initialSong || {
         id: 'taste_' + (pl.query || pl.title).toLowerCase().replace(/[^a-z0-9]/g, '_'),
         title: cleanTitle || pl.title,
         artist: pl.caption || 'AuraMusic Playlist',
         thumbnail: pl.thumbnail,
-        streamUrl: `/api/yt/stream?q=${encodeURIComponent(pl.query)}`,
-        src: `/api/yt/stream?q=${encodeURIComponent(pl.query)}`
+        streamUrl: `/api/yt/stream?q=${encodeURIComponent(directSearchQuery)}`,
+        src: `/api/yt/stream?q=${encodeURIComponent(directSearchQuery)}`
       };
 
       // 2. PLAY INSTANTLY on 1-tap in the synchronous user activation frame!
@@ -1089,10 +1110,26 @@
       // 3. Load full 25+ songs in background without interrupting playback
       (async () => {
         try {
-          const songs = await searchSongs(pl.query);
-          if (songs && songs.length > 0 && state.currentTrack && state.currentTrack.id === seedSong.id) {
+          let songs = await searchSongs(pl.query);
+          if (!songs || songs.length === 0) {
+            songs = await searchSongs(directSearchQuery);
+          }
+          if (songs && songs.length > 0) {
             state.queue = songs;
-            state.queueIndex = 0;
+            if (state.currentTrack && state.currentTrack.id === seedSong.id) {
+              const realSong = songs[0];
+              state.currentTrack = realSong;
+              if (window.MochyAudio && window.MochyAudio.audio && (window.MochyAudio.audio.paused || window.MochyAudio.audio.error)) {
+                playSong(realSong, songs, true);
+                return;
+              }
+              if (el.miniPlayerTitle) el.miniPlayerTitle.textContent = realSong.title;
+              if (el.miniPlayerArtist) el.miniPlayerArtist.textContent = realSong.artist;
+              if (el.miniPlayerCover) el.miniPlayerCover.src = realSong.thumbnail;
+              if (el.playerFullTitle) el.playerFullTitle.textContent = realSong.title;
+              if (el.playerFullArtist) el.playerFullArtist.textContent = realSong.artist;
+              if (el.playerModalImg) el.playerModalImg.src = realSong.thumbnail;
+            }
             try {
               localStorage.setItem('mochy_last_queue', JSON.stringify(state.queue));
             } catch (e) {}
@@ -1429,13 +1466,14 @@
 
         if (window.showToast) window.showToast(`Playing ${title || 'featured song'}...`);
 
+        const cleanSearch = (title || query).replace(/\(.*?\)/g, '').replace(/•.*/, '').trim();
         const seedSong = {
           id: 'hero_' + (query || title).toLowerCase().replace(/[^a-z0-9]/g, '_'),
           title: title || 'Featured Song',
           artist: artist || 'Featured Artist',
           thumbnail: img,
-          streamUrl: `/api/yt/stream?q=${encodeURIComponent(query || title)}`,
-          src: `/api/yt/stream?q=${encodeURIComponent(query || title)}`
+          streamUrl: `/api/yt/stream?q=${encodeURIComponent(cleanSearch)}`,
+          src: `/api/yt/stream?q=${encodeURIComponent(cleanSearch)}`
         };
 
         // 1. PLAY IMMEDIATELY on user tap (0ms) within synchronous user gesture!
@@ -1448,9 +1486,22 @@
             if (!songs || songs.length === 0) {
               songs = await searchSongs(`${title} ${artist}`);
             }
-            if (songs && songs.length > 0 && state.currentTrack && state.currentTrack.id === seedSong.id) {
+            if (songs && songs.length > 0) {
               state.queue = songs;
-              state.queueIndex = 0;
+              if (state.currentTrack && state.currentTrack.id === seedSong.id) {
+                const realSong = songs[0];
+                state.currentTrack = realSong;
+                if (window.MochyAudio && window.MochyAudio.audio && (window.MochyAudio.audio.paused || window.MochyAudio.audio.error)) {
+                  playSong(realSong, songs, true);
+                  return;
+                }
+                if (el.miniPlayerTitle) el.miniPlayerTitle.textContent = realSong.title;
+                if (el.miniPlayerArtist) el.miniPlayerArtist.textContent = realSong.artist;
+                if (el.miniPlayerCover) el.miniPlayerCover.src = realSong.thumbnail;
+                if (el.playerFullTitle) el.playerFullTitle.textContent = realSong.title;
+                if (el.playerFullArtist) el.playerFullArtist.textContent = realSong.artist;
+                if (el.playerModalImg) el.playerModalImg.src = realSong.thumbnail;
+              }
               try {
                 localStorage.setItem('mochy_last_queue', JSON.stringify(state.queue));
               } catch (err) {}
@@ -3070,6 +3121,7 @@
       });
     }
 
+    const clientSuggestionsCache = new Map();
     let suggestionAbortController = null;
     async function renderSuggestions(query) {
       if (!el.suggestionsRow) return;
@@ -3079,6 +3131,7 @@
         return;
       }
       const q = query.trim();
+      const qKey = q.toLowerCase();
 
       const renderChips = (list) => {
         el.suggestionsRow.innerHTML = list.map(s => `
@@ -3090,11 +3143,21 @@
         el.suggestionsRow.style.display = 'flex';
 
         el.suggestionsRow.querySelectorAll('.aura-suggestion-chip').forEach(chip => {
-          chip.addEventListener('click', () => {
-            triggerSearch(chip.dataset.q, true);
+          chip.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const targetQ = chip.dataset.q;
+            if (targetQ) {
+              triggerSearch(targetQ, true);
+            }
           });
         });
       };
+
+      if (clientSuggestionsCache.has(qKey)) {
+        renderChips(clientSuggestionsCache.get(qKey));
+        return;
+      }
 
       // Immediate fallback so there's zero UI delay
       const quickExtensions = [
@@ -3114,6 +3177,11 @@
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data.suggestions) && data.suggestions.length > 0) {
+            clientSuggestionsCache.set(qKey, data.suggestions);
+            if (clientSuggestionsCache.size > 150) {
+              const first = clientSuggestionsCache.keys().next().value;
+              clientSuggestionsCache.delete(first);
+            }
             renderChips(data.suggestions);
           }
         }
@@ -3277,9 +3345,21 @@
       searchProfile.addEventListener('click', openUserAuthOrProfile);
     }
 
-    // Search Input Listener (PREVENTS SPACEBAR DELETION / OVERWRITE)
+    // Search Input Listener (PREVENTS SPACEBAR DELETION / OVERWRITE, ADDS ENTER KEY FAST SEARCH)
     let searchTimer = null;
     if (el.searchInput) {
+      el.searchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          clearTimeout(searchTimer);
+          const q = el.searchInput.value.trim();
+          if (q) {
+            el.searchInput.blur();
+            triggerSearch(q, false);
+          }
+        }
+      });
+
       el.searchInput.addEventListener('input', (e) => {
         const raw = e.target.value;
         const q = raw.trim();
@@ -3304,7 +3384,7 @@
         searchTimer = setTimeout(() => {
           // Pass updateInput = false so the user's typing (including spaces) is NEVER overwritten!
           triggerSearch(q, false);
-        }, 220);
+        }, 300);
       });
     }
 

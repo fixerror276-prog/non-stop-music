@@ -759,10 +759,21 @@ app.post('/api/v1/likes/toggle', (req, res) => {
   res.json({ status: 'success', liked: !isLiked, count: likedTrackIds.size });
 });
 
+// --- In-Memory Caching for Blazing Fast Instant Search (<5ms) ---
+const searchServerCache = new Map();
+const suggestionsServerCache = new Map();
+const SEARCH_CACHE_TTL = 10 * 60 * 1000; // 10 minutes
+
 // --- Mochy Music Compatibility APIs ---
 app.get('/api/search', async (req, res) => {
   const q = (req.query.q || '').trim();
   if (!q) return res.json({ results: [], songs: [] });
+
+  const cacheKey = q.toLowerCase();
+  const cached = searchServerCache.get(cacheKey);
+  if (cached && (Date.now() - cached.timestamp) < SEARCH_CACHE_TTL) {
+    return res.json({ results: cached.results, songs: cached.results });
+  }
 
   let results = [];
 
@@ -849,6 +860,14 @@ app.get('/api/search', async (req, res) => {
     });
   }
 
+  if (results && results.length > 0) {
+    searchServerCache.set(cacheKey, { results, timestamp: Date.now() });
+    if (searchServerCache.size > 500) {
+      const oldestKey = searchServerCache.keys().next().value;
+      searchServerCache.delete(oldestKey);
+    }
+  }
+
   return res.json({ results, songs: results });
 });
 
@@ -869,38 +888,121 @@ app.get('/api/song/:id/stream', async (req, res) => {
   res.json({ status: 'error', message: 'Stream not found' });
 });
 
+const streamServerCache = new Map();
+
 app.get('/api/yt/stream', async (req, res) => {
   const id = (req.query.id || '').trim();
   const q = (req.query.q || '').trim();
   if (!id && !q) return res.status(404).send('Not found');
 
-  // 1. Try song details if id is provided
-  if (id && /^[0-9a-zA-Z_-]+$/.test(id)) {
+  const cacheKey = `${id}:::${q}`.toLowerCase();
+  if (streamServerCache.has(cacheKey)) {
+    const cachedUrl = streamServerCache.get(cacheKey);
+    return res.redirect(cachedUrl);
+  }
+
+  // 1. Try JioSaavn song details ONLY if id is purely numeric (real JioSaavn PID)
+  if (/^\d+$/.test(id)) {
     try {
       const url = `https://www.jiosaavn.com/api.php?__call=song.getDetails&cc=in&_marker=0%3F_marker%3D0&_format=json&pids=${encodeURIComponent(id)}`;
-      const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(3000) });
+      const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(2800) });
       if (r.ok) {
         const json = await r.json();
         const song = json[id] || Object.values(json)[0];
         if (song && song.encrypted_media_url) {
           const streamUrl = decryptSaavnMedia(song.encrypted_media_url);
-          if (streamUrl) return res.redirect(streamUrl);
+          if (streamUrl) {
+            streamServerCache.set(cacheKey, streamUrl);
+            return res.redirect(streamUrl);
+          }
         }
       }
     } catch (e) {}
   }
 
-  // 2. Search exact query on JioSaavn and decrypt matching stream
-  const searchQuery = (q || id).replace(/\(.*?\)/g, '').replace(/\[.*?\]/g, '').trim();
+  // 2. Multi-tier candidate search queries
+  const rawQ = (q || id)
+    .replace(/^taste_|^hero_/i, '')
+    .replace(/_/g, ' ')
+    .replace(/\(.*?\)/g, '')
+    .replace(/\[.*?\]/g, '')
+    .replace(/•.*/, '')
+    .trim();
+
+  const strippedQ = rawQ
+    .replace(/Favourites|Top Romantic Songs|Party Hits|Romantic Hits|Best Dance|Love Anthems|Club Fire|Pure Melodies|Hits 2026|Nostalgia|Duets/gi, '')
+    .trim();
+
+  const titleOnly = rawQ.split('&')[0].trim();
+  const words = strippedQ.split(/\s+/).filter(Boolean);
+  const twoWords = words.slice(0, 2).join(' ');
+  const threeWords = words.slice(0, 3).join(' ');
+
+  const candidateQueries = Array.from(new Set([
+    strippedQ,
+    rawQ,
+    titleOnly,
+    threeWords,
+    twoWords
+  ])).filter(s => s && s.length >= 2);
+
+  // Try JioSaavn search.getResults across candidates
+  for (const cand of candidateQueries) {
+    try {
+      const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(cand)}&n=5&p=1`;
+      const apiRes = await fetch(saavnUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }, signal: AbortSignal.timeout(3000) });
+      const json = await apiRes.json();
+      for (const item of (json.results || [])) {
+        if (item && item.encrypted_media_url) {
+          const fullUrl = decryptSaavnMedia(item.encrypted_media_url);
+          if (fullUrl) {
+            streamServerCache.set(cacheKey, fullUrl);
+            if (streamServerCache.size > 500) {
+              const firstK = streamServerCache.keys().next().value;
+              streamServerCache.delete(firstK);
+            }
+            return res.redirect(fullUrl);
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
+  // 3. Try JioSaavn autocomplete.get
   try {
-    const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(searchQuery)}&n=5&p=1`;
-    const apiRes = await fetch(saavnUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }, signal: AbortSignal.timeout(3500) });
-    const json = await apiRes.json();
-    for (const item of (json.results || [])) {
-      if (item && item.encrypted_media_url) {
-        const fullUrl = decryptSaavnMedia(item.encrypted_media_url);
+    const autoUrl = `https://www.jiosaavn.com/api.php?__call=autocomplete.get&query=${encodeURIComponent(strippedQ || rawQ)}&_format=json&_marker=0&ctx=android`;
+    const autoRes = await fetch(autoUrl, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(2800) });
+    const autoJson = await autoRes.json();
+    const firstSong = autoJson?.songs?.data?.[0];
+    if (firstSong && firstSong.id) {
+      const dUrl = `https://www.jiosaavn.com/api.php?__call=song.getDetails&cc=in&_marker=0%3F_marker%3D0&_format=json&pids=${encodeURIComponent(firstSong.id)}`;
+      const dRes = await fetch(dUrl, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(2800) });
+      const dJson = await dRes.json();
+      const sObj = dJson[firstSong.id] || Object.values(dJson)[0];
+      if (sObj && sObj.encrypted_media_url) {
+        const fullUrl = decryptSaavnMedia(sObj.encrypted_media_url);
         if (fullUrl) {
+          streamServerCache.set(cacheKey, fullUrl);
           return res.redirect(fullUrl);
+        }
+      }
+    }
+  } catch (e) {}
+
+  // 4. AuraMusic Fallback
+  try {
+    const auraRes = await fetch(`https://auramusic-2026.vercel.app/api/search?q=${encodeURIComponent(strippedQ || rawQ)}`, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+      signal: AbortSignal.timeout(3000)
+    });
+    if (auraRes.ok) {
+      const tracks = await auraRes.json();
+      if (Array.isArray(tracks) && tracks.length > 0) {
+        for (const t of tracks) {
+          if (t.streamUrl && t.streamUrl.startsWith('http') && !t.streamUrl.includes('/api/yt/stream')) {
+            streamServerCache.set(cacheKey, t.streamUrl);
+            return res.redirect(t.streamUrl);
+          }
         }
       }
     }
@@ -913,6 +1015,12 @@ app.get('/api/yt/stream', async (req, res) => {
 app.get('/api/suggestions', async (req, res) => {
   const q = (req.query.q || '').trim();
   if (!q) return res.json({ suggestions: [] });
+
+  const cacheKey = q.toLowerCase();
+  const cached = suggestionsServerCache.get(cacheKey);
+  if (cached && (Date.now() - cached.timestamp) < SEARCH_CACHE_TTL) {
+    return res.json({ suggestions: cached.suggestions });
+  }
 
   try {
     const saavnUrl = `https://www.jiosaavn.com/api.php?__call=autocomplete.get&query=${encodeURIComponent(q)}&_format=json&_marker=0&ctx=android`;
@@ -959,7 +1067,14 @@ app.get('/api/suggestions', async (req, res) => {
       if (!suggestions.includes(ext)) suggestions.push(ext);
     });
 
-    res.json({ suggestions: suggestions.slice(0, 8) });
+    const finalSugg = suggestions.slice(0, 8);
+    suggestionsServerCache.set(cacheKey, { suggestions: finalSugg, timestamp: Date.now() });
+    if (suggestionsServerCache.size > 500) {
+      const oldestKey = suggestionsServerCache.keys().next().value;
+      suggestionsServerCache.delete(oldestKey);
+    }
+
+    res.json({ suggestions: finalSugg });
   } catch (err) {
     res.json({ suggestions: [q, `${q} song`, `${q} lyrics`, `${q} remix`] });
   }
