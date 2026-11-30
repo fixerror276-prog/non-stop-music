@@ -839,24 +839,71 @@ app.get('/api/search', async (req, res) => {
 
   let results = [];
   const existingIds = new Set();
+  const seenSongKeys = new Set();
 
-  // 1. Primary Direct JioSaavn Search (Parallel Search + Autocomplete Popularity)
+  function addSong(s) {
+    if (!s) return;
+    const cleanT = (s.title || s.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const cleanA = (s.artist || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 10);
+    const key = cleanT + ':::' + cleanA;
+    if (seenSongKeys.has(key)) return;
+    seenSongKeys.add(key);
+    results.push(s);
+  }
+
+  // 1. Parallel Multi-Source Search (JioSaavn + Autocomplete + AuraMusic Verified Catalog)
   try {
     const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(q)}&n=25&p=1`;
     const autoUrl = `https://www.jiosaavn.com/api.php?__call=autocomplete.get&query=${encodeURIComponent(q)}&_format=json&_marker=0&ctx=android`;
+    const auraUrl = `https://auramusic-2026.vercel.app/api/search?q=${encodeURIComponent(q)}`;
 
-    const [apiRes, autoRes] = await Promise.all([
+    const [apiRes, autoRes, auraRes] = await Promise.all([
       fetch(saavnUrl, { 
         headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
-        signal: AbortSignal.timeout(3800)
+        signal: AbortSignal.timeout(3500)
       }).catch(() => null),
       fetch(autoUrl, { 
         headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
-        signal: AbortSignal.timeout(3800)
+        signal: AbortSignal.timeout(3500)
+      }).catch(() => null),
+      fetch(auraUrl, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+        signal: AbortSignal.timeout(3500)
       }).catch(() => null)
     ]);
 
-    // A. Extract Top Popular Songs from Autocomplete (e.g. King for "Tu Aake Dekhle")
+    // A. Process AuraMusic Verified Catalog (Guaranteed King, Arijit, Badshah, etc. Official Releases)
+    if (auraRes && auraRes.ok) {
+      try {
+        const auraTracks = await auraRes.json();
+        if (Array.isArray(auraTracks) && auraTracks.length > 0) {
+          for (const item of auraTracks) {
+            const id = item.id || item.videoId || Math.random().toString(36).substring(7);
+            const title = item.name || item.title || '';
+            const artist = item.artist || 'Artist';
+            const img = item.image || item.rawImage || item.thumbnail || '';
+            const directStream = item.streamUrl && item.streamUrl.startsWith('http') ? item.streamUrl : `/api/yt/stream?id=${encodeURIComponent(item.id || item.videoId || '')}&q=${encodeURIComponent(title + ' ' + artist)}`;
+
+            addSong({
+              id: id,
+              title: title,
+              name: title,
+              artist: artist,
+              artists: [{ name: artist }],
+              album: item.album || title,
+              duration: typeof item.duration === 'number' ? item.duration : (parseInt(item.duration, 10) || 210),
+              thumbnail: img,
+              image: img,
+              streamUrl: directStream,
+              src: directStream
+            });
+            existingIds.add(id);
+          }
+        }
+      } catch (errAura) {}
+    }
+
+    // B. Extract Top Popular Songs from Autocomplete
     if (autoRes && autoRes.ok) {
       try {
         const autoJson = await autoRes.json();
@@ -889,7 +936,7 @@ app.get('/api/search', async (req, res) => {
                 directStream = `/api/yt/stream?id=${encodeURIComponent(item.id || '')}&q=${encodeURIComponent(songTitle + ' ' + artist)}`;
               }
 
-              results.push({
+              addSong({
                 id: item.id,
                 title: songTitle,
                 name: songTitle,
@@ -910,7 +957,7 @@ app.get('/api/search', async (req, res) => {
       } catch (errAuto) {}
     }
 
-    // B. Process Standard search.getResults
+    // C. Process Standard search.getResults
     if (apiRes && apiRes.ok) {
       const json = await apiRes.json();
       if (json.results && Array.isArray(json.results) && json.results.length > 0) {
@@ -924,7 +971,7 @@ app.get('/api/search', async (req, res) => {
             directStream = `/api/yt/stream?id=${encodeURIComponent(item.id || '')}&q=${encodeURIComponent(songTitle + ' ' + artist)}`;
           }
 
-          results.push({
+          addSong({
             id: item.id,
             title: songTitle,
             name: songTitle,
@@ -942,47 +989,7 @@ app.get('/api/search', async (req, res) => {
       }
     }
   } catch (e) {
-    console.warn('JioSaavn search failed, trying AuraMusic fallback:', e.message);
-  }
-
-  // 2. Fallback to AuraMusic if JioSaavn returned nothing
-  if (results.length === 0) {
-    try {
-      const auraRes = await fetch(`https://auramusic-2026.vercel.app/api/search?q=${encodeURIComponent(q)}`, {
-        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
-        signal: AbortSignal.timeout(4000)
-      });
-      if (auraRes.ok) {
-        const auraTracks = await auraRes.json();
-        if (Array.isArray(auraTracks) && auraTracks.length > 0) {
-          for (const item of auraTracks) {
-            const id = item.id || item.videoId || Math.random().toString(36).substring(7);
-            if (existingIds.has(id)) continue;
-            const title = item.name || item.title || '';
-            const artist = item.artist || 'Artist';
-            const img = item.image || item.rawImage || item.thumbnail || '';
-            const directStream = item.streamUrl && item.streamUrl.startsWith('http') ? item.streamUrl : `/api/yt/stream?id=${encodeURIComponent(item.id || item.videoId || '')}&q=${encodeURIComponent(title + ' ' + artist)}`;
-
-            results.push({
-              id: id,
-              title: title,
-              name: title,
-              artist: artist,
-              artists: [{ name: artist }],
-              album: item.album || title,
-              duration: typeof item.duration === 'number' ? item.duration : (parseInt(item.duration, 10) || 210),
-              thumbnail: img,
-              image: img,
-              streamUrl: directStream,
-              src: directStream
-            });
-            existingIds.add(id);
-          }
-        }
-      }
-    } catch (e) {
-      console.warn('AuraMusic fallback failed in /api/search:', e.message);
-    }
+    console.warn('Search fetch error in /api/search:', e.message);
   }
 
   // If query is NOT asking for devotional/religious songs, filter out accidental devotional clutter
@@ -994,7 +1001,7 @@ app.get('/api/search', async (req, res) => {
     });
   }
 
-  // 3. PRIORITIZE ORIGINAL SONGS: Sort so that official, non-slowed releases appear at the top!
+  // 2. PRIORITIZE ORIGINAL SONGS: Sort so that official, non-slowed releases appear at the top!
   if (results && results.length > 0) {
     results.sort((a, b) => calculateSongRelevanceScore(b, q) - calculateSongRelevanceScore(a, q));
   }
