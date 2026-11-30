@@ -788,7 +788,11 @@ function calculateSongRelevanceScore(song, query) {
   if (!isLofiQuery && (fullStr.includes('lofi') || fullStr.includes('lo-fi') || fullStr.includes('chillhop'))) {
     score -= 110;
   }
-  if (!isRemixQuery && (fullStr.includes('remix') || fullStr.includes('dance mix') || fullStr.includes('club mix') || fullStr.includes('afro house') || fullStr.includes('mashup') || fullStr.includes('dj '))) {
+  // Sped Up / Speed Up penalty — always derivative, never original
+  if (fullStr.includes('sped up') || fullStr.includes('speed up') || fullStr.includes('spedup')) {
+    score -= 150;
+  }
+  if (!isRemixQuery && (fullStr.includes('remix') || fullStr.includes('hip hop mix') || fullStr.includes('dance mix') || fullStr.includes('club mix') || fullStr.includes('afro house') || fullStr.includes('mashup') || fullStr.includes('dj '))) {
     score -= 80;
   }
   if (!isCoverQuery && (fullStr.includes('cover') || fullStr.includes('karaoke') || fullStr.includes('instrumental') || fullStr.includes('tribute'))) {
@@ -846,12 +850,27 @@ app.get('/api/search', async (req, res) => {
     const cleanT = (s.title || s.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const cleanA = (s.artist || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 10);
     const key = cleanT + ':::' + cleanA;
-    if (seenSongKeys.has(key)) return;
+    if (seenSongKeys.has(key)) {
+      // If the incoming song has a direct 320kbps MP4 link, upgrade the existing one
+      if (s.streamUrl && s.streamUrl.startsWith('https://aac.saavncdn.com/')) {
+        const existing = results.find(r => {
+          const rT = (r.title || r.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          const rA = (r.artist || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 10);
+          return (rT + ':::' + rA) === key;
+        });
+        if (existing) {
+          existing.streamUrl = s.streamUrl;
+          existing.src = s.streamUrl;
+          if (s.thumbnail) existing.thumbnail = s.thumbnail;
+        }
+      }
+      return;
+    }
     seenSongKeys.add(key);
     results.push(s);
   }
 
-  // 1. Parallel Multi-Source Search (JioSaavn + Autocomplete + AuraMusic Verified Catalog)
+  // 1. Parallel Multi-Source Search (Autocomplete Popularity + JioSaavn + AuraMusic Verified Catalog)
   try {
     const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(q)}&n=25&p=1`;
     const autoUrl = `https://www.jiosaavn.com/api.php?__call=autocomplete.get&query=${encodeURIComponent(q)}&_format=json&_marker=0&ctx=android`;
@@ -872,42 +891,11 @@ app.get('/api/search', async (req, res) => {
       }).catch(() => null)
     ]);
 
-    // A. Process AuraMusic Verified Catalog (Guaranteed King, Arijit, Badshah, etc. Official Releases)
-    if (auraRes && auraRes.ok) {
-      try {
-        const auraTracks = await auraRes.json();
-        if (Array.isArray(auraTracks) && auraTracks.length > 0) {
-          for (const item of auraTracks) {
-            const id = item.id || item.videoId || Math.random().toString(36).substring(7);
-            const title = item.name || item.title || '';
-            const artist = item.artist || 'Artist';
-            const img = item.image || item.rawImage || item.thumbnail || '';
-            const directStream = item.streamUrl && item.streamUrl.startsWith('http') ? item.streamUrl : `/api/yt/stream?id=${encodeURIComponent(item.id || item.videoId || '')}&q=${encodeURIComponent(title + ' ' + artist)}`;
-
-            addSong({
-              id: id,
-              title: title,
-              name: title,
-              artist: artist,
-              artists: [{ name: artist }],
-              album: item.album || title,
-              duration: typeof item.duration === 'number' ? item.duration : (parseInt(item.duration, 10) || 210),
-              thumbnail: img,
-              image: img,
-              streamUrl: directStream,
-              src: directStream
-            });
-            existingIds.add(id);
-          }
-        }
-      } catch (errAura) {}
-    }
-
-    // B. Extract Top Popular Songs from Autocomplete
+    // A. Extract Top Popular Songs from Autocomplete FIRST (Gives direct JioSaavn 320kbps original streams for King, Arijit, etc.)
     if (autoRes && autoRes.ok) {
       try {
         const autoJson = await autoRes.json();
-        const topAutoList = (autoJson?.songs?.data || []).slice(0, 3);
+        const topAutoList = (autoJson?.songs?.data || []).slice(0, 5);
         const pids = topAutoList.map(s => s.id).filter(Boolean);
         if (pids.length > 0) {
           const detailPromises = pids.map(async (pid) => {
@@ -957,7 +945,7 @@ app.get('/api/search', async (req, res) => {
       } catch (errAuto) {}
     }
 
-    // C. Process Standard search.getResults
+    // B. Process Standard search.getResults
     if (apiRes && apiRes.ok) {
       const json = await apiRes.json();
       if (json.results && Array.isArray(json.results) && json.results.length > 0) {
@@ -988,6 +976,38 @@ app.get('/api/search', async (req, res) => {
         }
       }
     }
+
+    // C. Process AuraMusic Verified Catalog (Fills in missing tracks)
+    if (auraRes && auraRes.ok) {
+      try {
+        const auraTracks = await auraRes.json();
+        if (Array.isArray(auraTracks) && auraTracks.length > 0) {
+          for (const item of auraTracks) {
+            const id = item.id || item.videoId || Math.random().toString(36).substring(7);
+            if (existingIds.has(id)) continue;
+            const title = item.name || item.title || '';
+            const artist = item.artist || 'Artist';
+            const img = item.image || item.rawImage || item.thumbnail || '';
+            const directStream = item.streamUrl && item.streamUrl.startsWith('http') ? item.streamUrl : `/api/yt/stream?id=${encodeURIComponent(item.id || item.videoId || '')}&q=${encodeURIComponent(title + ' ' + artist)}`;
+
+            addSong({
+              id: id,
+              title: title,
+              name: title,
+              artist: artist,
+              artists: [{ name: artist }],
+              album: item.album || title,
+              duration: typeof item.duration === 'number' ? item.duration : (parseInt(item.duration, 10) || 210),
+              thumbnail: img,
+              image: img,
+              streamUrl: directStream,
+              src: directStream
+            });
+            existingIds.add(id);
+          }
+        }
+      } catch (errAura) {}
+    }
   } catch (e) {
     console.warn('Search fetch error in /api/search:', e.message);
   }
@@ -1005,6 +1025,25 @@ app.get('/api/search', async (req, res) => {
   if (results && results.length > 0) {
     results.sort((a, b) => calculateSongRelevanceScore(b, q) - calculateSongRelevanceScore(a, q));
   }
+
+  // 3. DEDUPLICATE by base title: remove (Sped Up), (Remix), (Hip Hop Mix) etc. copies of same song
+  //    Keep only the highest-ranked version (the one that scored best = original)
+  function getBaseTitleServer(title) {
+    return (title || '')
+      .toLowerCase()
+      .replace(/\s*[\(\[]\s*(sped\s*up|slowed[\s&+]*reverb|slowed|reverb|lofi|lo-fi|remix|hip\s*hop\s*mix|club\s*mix|dance\s*mix|mashup|extended|acoustic|unplugged|live\s*version|8d|bass\s*boosted|karaoke|cover|instrumental|ost)[^\)\]]*/gi, '')
+      .replace(/[\(\[\]\)]/g, '')
+      .replace(/[^a-z0-9]/g, '');
+  }
+  const seenBaseTitlesServer = new Set();
+  results = results.filter(s => {
+    const base = getBaseTitleServer(s.title);
+    if (!base || base.length < 4) return true; // very short titles — keep
+    if (seenBaseTitlesServer.has(base)) return false;
+    seenBaseTitlesServer.add(base);
+    return true;
+  });
+
 
   if (results && results.length > 0) {
     searchServerCache.set(cacheKey, { results, timestamp: Date.now() });
@@ -1036,19 +1075,13 @@ app.get('/api/song/:id/stream', async (req, res) => {
 
 const streamServerCache = new Map();
 
-app.get('/api/yt/stream', async (req, res) => {
-  const id = (req.query.id || '').trim();
-  const q = (req.query.q || '').trim();
-  if (!id && !q) return res.status(404).send('Not found');
-
+// Helper: resolve stream URL without sending response
+async function resolveStreamUrlInternal(id, q) {
   const cacheKey = `${id}:::${q}`.toLowerCase();
-  if (streamServerCache.has(cacheKey)) {
-    const cachedUrl = streamServerCache.get(cacheKey);
-    return res.redirect(cachedUrl);
-  }
+  if (streamServerCache.has(cacheKey)) return streamServerCache.get(cacheKey);
 
-  // 1. Try JioSaavn song details ONLY if id is purely numeric (real JioSaavn PID)
-  if (/^\d+$/.test(id)) {
+  // 1. Try JioSaavn song details if id is a real JioSaavn PID (numeric or 8-char alphanumeric)
+  if ((/^\d+$/.test(id) || /^[a-zA-Z0-9_-]{8}$/.test(id)) && !id.startsWith('yt_') && !id.startsWith('hero_') && !id.startsWith('taste_')) {
     try {
       const url = `https://www.jiosaavn.com/api.php?__call=song.getDetails&cc=in&_marker=0%3F_marker%3D0&_format=json&pids=${encodeURIComponent(id)}`;
       const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(2800) });
@@ -1057,18 +1090,14 @@ app.get('/api/yt/stream', async (req, res) => {
         const song = json[id] || Object.values(json)[0];
         if (song && song.encrypted_media_url) {
           const streamUrl = decryptSaavnMedia(song.encrypted_media_url);
-          if (streamUrl) {
-            streamServerCache.set(cacheKey, streamUrl);
-            return res.redirect(streamUrl);
-          }
+          if (streamUrl) { streamServerCache.set(cacheKey, streamUrl); return streamUrl; }
         }
       }
     } catch (e) {}
   }
 
-  // 2. Multi-tier candidate search queries
   const rawQ = (q || id)
-    .replace(/^taste_|^hero_/i, '')
+    .replace(/^taste_|^hero_|^yt_/i, '')
     .replace(/_/g, ' ')
     .replace(/\(.*?\)/g, '')
     .replace(/\[.*?\]/g, '')
@@ -1079,61 +1108,71 @@ app.get('/api/yt/stream', async (req, res) => {
     .replace(/Favourites|Top Romantic Songs|Party Hits|Romantic Hits|Best Dance|Love Anthems|Club Fire|Pure Melodies|Hits 2026|Nostalgia|Duets/gi, '')
     .trim();
 
+  const lowerQ = rawQ.toLowerCase();
+  const famousArtists = ['king', 'arijit', 'pritam', 'atif', 'shreya', 'mohit chauhan', 'rahman', 'karan aujla', 'diljit', 'anirudh', 'badshah', 'vishal mishra'];
+  const expectedArtist = famousArtists.find(a => lowerQ.includes(a)) || '';
+
+  // 2. Try JioSaavn autocomplete
+  try {
+    const autoQueries = [rawQ, strippedQ];
+    for (const aq of autoQueries) {
+      if (!aq) continue;
+      const autoUrl = `https://www.jiosaavn.com/api.php?__call=autocomplete.get&query=${encodeURIComponent(aq)}&_format=json&_marker=0&ctx=android`;
+      const autoRes = await fetch(autoUrl, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(2800) });
+      if (autoRes.ok) {
+        const autoJson = await autoRes.json();
+        for (const s of (autoJson?.songs?.data || [])) {
+          const sArtist = (s.more_info?.primary_artists || s.description || '').toLowerCase();
+          if (expectedArtist && !sArtist.includes(expectedArtist)) continue;
+          if (s.id) {
+            const dUrl = `https://www.jiosaavn.com/api.php?__call=song.getDetails&cc=in&_marker=0%3F_marker%3D0&_format=json&pids=${encodeURIComponent(s.id)}`;
+            const dRes = await fetch(dUrl, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(2800) });
+            if (dRes.ok) {
+              const dJson = await dRes.json();
+              const sObj = dJson[s.id] || Object.values(dJson)[0];
+              if (sObj && sObj.encrypted_media_url) {
+                const fullUrl = decryptSaavnMedia(sObj.encrypted_media_url);
+                if (fullUrl) { streamServerCache.set(cacheKey, fullUrl); return fullUrl; }
+              }
+            }
+          }
+        }
+      }
+    }
+  } catch (errAuto) {}
+
+  // 3. JioSaavn search.getResults
   const titleOnly = rawQ.split('&')[0].trim();
   const words = strippedQ.split(/\s+/).filter(Boolean);
   const twoWords = words.slice(0, 2).join(' ');
   const threeWords = words.slice(0, 3).join(' ');
+  const candidateQueries = Array.from(new Set([rawQ, strippedQ, titleOnly, threeWords, twoWords])).filter(s => s && s.length >= 2);
 
-  const candidateQueries = Array.from(new Set([
-    strippedQ,
-    rawQ,
-    titleOnly,
-    threeWords,
-    twoWords
-  ])).filter(s => s && s.length >= 2);
-
-  // Try JioSaavn search.getResults across candidates
   for (const cand of candidateQueries) {
     try {
-      const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(cand)}&n=5&p=1`;
+      const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(cand)}&n=10&p=1`;
       const apiRes = await fetch(saavnUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }, signal: AbortSignal.timeout(3000) });
       const json = await apiRes.json();
-      for (const item of (json.results || [])) {
-        if (item && item.encrypted_media_url) {
-          const fullUrl = decryptSaavnMedia(item.encrypted_media_url);
-          if (fullUrl) {
-            streamServerCache.set(cacheKey, fullUrl);
-            if (streamServerCache.size > 500) {
-              const firstK = streamServerCache.keys().next().value;
-              streamServerCache.delete(firstK);
-            }
-            return res.redirect(fullUrl);
-          }
+      let searchItems = (json.results || []).filter(item => item && item.encrypted_media_url);
+      if (expectedArtist) {
+        searchItems.sort((a, b) => {
+          const aMatch = ((a.primary_artists || a.singers || '').toLowerCase().includes(expectedArtist)) ? 1 : 0;
+          const bMatch = ((b.primary_artists || b.singers || '').toLowerCase().includes(expectedArtist)) ? 1 : 0;
+          return bMatch - aMatch;
+        });
+      }
+      for (const item of searchItems) {
+        const itemArtist = (item.primary_artists || item.singers || '').toLowerCase();
+        if (expectedArtist && !itemArtist.includes(expectedArtist) && searchItems.some(i => (i.primary_artists || i.singers || '').toLowerCase().includes(expectedArtist))) continue;
+        const fullUrl = decryptSaavnMedia(item.encrypted_media_url);
+        if (fullUrl) {
+          streamServerCache.set(cacheKey, fullUrl);
+          if (streamServerCache.size > 500) { const firstK = streamServerCache.keys().next().value; streamServerCache.delete(firstK); }
+          return fullUrl;
         }
       }
     } catch (e) {}
   }
-
-  // 3. Try JioSaavn autocomplete.get
-  try {
-    const autoUrl = `https://www.jiosaavn.com/api.php?__call=autocomplete.get&query=${encodeURIComponent(strippedQ || rawQ)}&_format=json&_marker=0&ctx=android`;
-    const autoRes = await fetch(autoUrl, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(2800) });
-    const autoJson = await autoRes.json();
-    const firstSong = autoJson?.songs?.data?.[0];
-    if (firstSong && firstSong.id) {
-      const dUrl = `https://www.jiosaavn.com/api.php?__call=song.getDetails&cc=in&_marker=0%3F_marker%3D0&_format=json&pids=${encodeURIComponent(firstSong.id)}`;
-      const dRes = await fetch(dUrl, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(2800) });
-      const dJson = await dRes.json();
-      const sObj = dJson[firstSong.id] || Object.values(dJson)[0];
-      if (sObj && sObj.encrypted_media_url) {
-        const fullUrl = decryptSaavnMedia(sObj.encrypted_media_url);
-        if (fullUrl) {
-          streamServerCache.set(cacheKey, fullUrl);
-          return res.redirect(fullUrl);
-        }
-      }
-    }
-  } catch (e) {}
 
   // 4. AuraMusic Fallback
   try {
@@ -1147,15 +1186,94 @@ app.get('/api/yt/stream', async (req, res) => {
         for (const t of tracks) {
           if (t.streamUrl && t.streamUrl.startsWith('http') && !t.streamUrl.includes('/api/yt/stream')) {
             streamServerCache.set(cacheKey, t.streamUrl);
-            return res.redirect(t.streamUrl);
+            return t.streamUrl;
           }
         }
       }
     }
   } catch (e) {}
 
-  res.status(404).json({ error: 'Stream not found' });
+  return null;
+}
+
+// /api/yt/resolve — returns JSON {url} for client-side pre-resolution
+app.get('/api/yt/resolve', async (req, res) => {
+  const id = (req.query.id || '').trim();
+  const q = (req.query.q || '').trim();
+  if (!id && !q) return res.status(400).json({ error: 'id or q required' });
+  try {
+    const url = await resolveStreamUrlInternal(id, q);
+    if (url) return res.json({ url });
+    return res.status(404).json({ error: 'Stream not found' });
+  } catch (e) {
+    return res.status(500).json({ error: 'Internal error' });
+  }
 });
+
+// /api/yt/stream — PROXY mode: streams audio bytes directly (no cross-origin redirect!)
+app.get('/api/yt/stream', async (req, res) => {
+  const id = (req.query.id || '').trim();
+  const q = (req.query.q || '').trim();
+  if (!id && !q) return res.status(404).send('Not found');
+
+  const cacheKey = `${id}:::${q}`.toLowerCase();
+  let resolvedUrl = null;
+  if (streamServerCache.has(cacheKey)) {
+    resolvedUrl = streamServerCache.get(cacheKey);
+  } else {
+    resolvedUrl = await resolveStreamUrlInternal(id, q);
+  }
+
+  if (!resolvedUrl) return res.status(404).json({ error: 'Stream not found' });
+
+  // Proxy the audio — pipe bytes directly to client so mobile browsers don't hit cross-origin redirect blocks
+  try {
+    const rangeHeader = req.headers['range'];
+    const fetchHeaders = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Accept': '*/*' };
+    if (rangeHeader) fetchHeaders['Range'] = rangeHeader;
+
+    const upstream = await fetch(resolvedUrl, { headers: fetchHeaders, signal: AbortSignal.timeout(10000) });
+    if (!upstream.ok && upstream.status !== 206) {
+      // URL stale — bust cache and retry once
+      streamServerCache.delete(cacheKey);
+      return res.status(502).send('Upstream error');
+    }
+
+    res.status(rangeHeader ? 206 : 200);
+    res.setHeader('Content-Type', upstream.headers.get('content-type') || 'audio/mpeg');
+    res.setHeader('Accept-Ranges', 'bytes');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+
+    const cl = upstream.headers.get('content-length');
+    if (cl) res.setHeader('Content-Length', cl);
+    const cr = upstream.headers.get('content-range');
+    if (cr) res.setHeader('Content-Range', cr);
+
+    // Pipe response body
+    if (upstream.body) {
+      const reader = upstream.body.getReader();
+      const pump = async () => {
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) { res.end(); break; }
+            if (!res.writableEnded) res.write(value);
+            else { reader.cancel(); break; }
+          }
+        } catch (e) { if (!res.writableEnded) res.end(); }
+      };
+      req.on('close', () => { try { reader.cancel(); } catch (e) {} });
+      pump();
+    } else {
+      res.end();
+    }
+  } catch (err) {
+    if (!res.headersSent) res.status(500).send('Stream error');
+  }
+});
+
+
 
 // --- AuraMusic Autocomplete & Next-Word Suggestions API ---
 const POPULAR_SEARCH_PRESETS = [

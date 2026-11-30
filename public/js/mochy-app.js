@@ -300,7 +300,8 @@
   // Normalize song object from any backend format
   function normalizeSong(s) {
     if (!s) return null;
-    const id = s.id ? String(s.id).replace(/^yt[-_]/, '') : (s.videoId || '');
+    // Preserve original ID for stream resolution — do NOT strip yt_ prefix here
+    const id = s.id ? String(s.id) : (s.videoId || '');
     let thumb = s.thumbnail || s.image;
     if (!thumb && Array.isArray(s.thumbnails) && s.thumbnails.length > 0) {
       thumb = s.thumbnails[s.thumbnails.length - 1]?.url || s.thumbnails[0]?.url;
@@ -840,20 +841,36 @@
     }
   ];
 
+  // Strip version suffixes to get base song title for deduplication
+  // e.g. "Saturday Saturday (Sped Up)" -> "saturdaysaturday"
+  function getBaseTitleKey(title) {
+    return (title || '')
+      .toLowerCase()
+      .replace(/\s*[\(\[]\s*(sped\s*up|slowed|reverb|slowed\s*[\+&]\s*reverb|lofi|lo-fi|chillhop|remix|hip\s*hop\s*mix|club\s*mix|dance\s*mix|afro\s*house|dj\s*\w+|karaoke|cover|tribute|instrumental|8d\s*audio|bass\s*boosted|mashup|extended|acoustic|unplugged|live|ost|from\b.*|feat\b.*)[^\)\]]*/gi, '')
+      .replace(/[\(\[\]\)]/g, '')
+      .replace(/[^a-z0-9]/g, '');
+  }
+
   // Deduplicate songs by thumbnail & title to guarantee 100% unique artwork per row
+  // Also strips version copies (Sped Up, Slowed, Remix etc.) of the same base song
   function deduplicateUniqueArtwork(songList, maxCount = 8) {
     const seen = new Set();
     const seenTitles = new Set();
+    const seenBaseTitles = new Set();
     const result = [];
     for (const s of songList) {
       if (!s) continue;
       const rawThumb = s.thumbnail || '';
       const thumbFile = rawThumb.split('/').pop().replace(/-\d+x\d+\.jpg$/, '');
       const titleKey = (s.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const baseTitle = getBaseTitleKey(s.title);
       if (thumbFile && seen.has(thumbFile)) continue;
       if (titleKey && seenTitles.has(titleKey)) continue;
+      // Skip if same base song already in list (prevents Sped Up / Remix duplicates)
+      if (baseTitle && baseTitle.length >= 4 && seenBaseTitles.has(baseTitle)) continue;
       if (thumbFile) seen.add(thumbFile);
       if (titleKey) seenTitles.add(titleKey);
+      if (baseTitle && baseTitle.length >= 4) seenBaseTitles.add(baseTitle);
       result.push(s);
       if (result.length >= maxCount) break;
     }
@@ -903,7 +920,7 @@
         lang: 'Hindi',
         songsCount: '28 songs',
         query: 'Rockstar Tum Ho Mohit Chauhan',
-        thumbnail: 'https://c.saavncdn.com/152/Rockstar-Hindi-2011-20221212022139-500x500.jpg'
+        thumbnail: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg'
       },
       {
         title: 'Shreya Ghoshal Melodies',
@@ -911,7 +928,7 @@
         lang: 'Hindi',
         songsCount: '30 songs',
         query: 'Shreya Ghoshal Romantic Hits',
-        thumbnail: 'https://c.saavncdn.com/565/Sita-Ramam-Hindi-Hindi-2022-20220902161244-500x500.jpg'
+        thumbnail: 'https://c.saavncdn.com/198/Shreya-Ghoshal-Romantic-Hits-Hindi-2026-20260623182752-500x500.jpg'
       },
       {
         title: 'Kesariya & Pure Melodies',
@@ -997,7 +1014,7 @@
         lang: 'Hindi',
         songsCount: '35 songs',
         query: 'Bholi Si Surat Dil To Pagal Hai Udit Narayan Lata Mangeshkar',
-        thumbnail: 'https://c.saavncdn.com/410/2c65e48cc8903577e3a8ca4f88f446aa_500x500.jpg'
+        thumbnail: 'https://c.saavncdn.com/410/Dil-To-Pagal-Hai-Hindi-1997-20190329145756-500x500.jpg'
       },
       {
         title: 'Udit Narayan & Alka Duets',
@@ -1072,7 +1089,7 @@
       <div class="aura-taste-art-wrap">
         <span class="aura-taste-badge-left">Playlist</span>
         <span class="aura-taste-badge-right">${pl.lang || 'Hindi'}</span>
-        <img class="aura-taste-art-img" src="${pl.thumbnail}" alt="${pl.title}" loading="lazy" />
+        <img class="aura-taste-art-img" src="${pl.thumbnail}" alt="${pl.title}" loading="lazy" onerror="this.src='https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg'" />
         <div class="aura-taste-art-caption">${pl.caption || pl.title}</div>
       </div>
       <div class="aura-taste-card-title">${pl.title}</div>
@@ -1113,6 +1130,10 @@
           let songs = await searchSongs(pl.query);
           if (!songs || songs.length === 0) {
             songs = await searchSongs(directSearchQuery);
+          }
+          // Deduplicate: remove same-base-title duplicates (Sped Up, Remix etc.)
+          if (songs && songs.length > 0) {
+            songs = deduplicateUniqueArtwork(songs, 30);
           }
           if (songs && songs.length > 0) {
             state.queue = songs;
