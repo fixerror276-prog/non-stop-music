@@ -992,6 +992,7 @@
 
   let activeTastePlaylists = [...TASTE_PLAYLIST_COLLECTIONS.romantic];
 
+  let lastActiveTasteCollectionName = 'romantic';
   function updateTasteBadges(text, song = null) {
     if (!text) return;
     const clean = String(text).replace(/&quot;/g, '').replace(/\(.*\)/g, '').replace(/\[.*\]/g, '').trim();
@@ -1003,33 +1004,44 @@
 
     // Adapt Suggested Playlists directly to user's playing taste dynamically
     const songStr = ((text || '') + ' ' + (song?.artist || '') + ' ' + (song?.album || '')).toLowerCase();
+    let collectionKey = 'romantic';
     if (songStr.match(/tauba|party|karan aujla|diljit|badshah|talli|dance|club|banger|punjabi/)) {
-      activeTastePlaylists = [...TASTE_PLAYLIST_COLLECTIONS.party];
+      collectionKey = 'party';
     } else if (songStr.match(/lo-fi|lofi|slowed|reverb|prateek|anuv|indie|sleep|chill/)) {
-      activeTastePlaylists = [...TASTE_PLAYLIST_COLLECTIONS.lofi];
+      collectionKey = 'lofi';
     } else if (songStr.match(/90s|kumar sanu|alka|udit narayan|lata|bholi si surat|evergreen|kishore/)) {
-      activeTastePlaylists = [...TASTE_PLAYLIST_COLLECTIONS.evergreen];
-    } else {
-      activeTastePlaylists = [...TASTE_PLAYLIST_COLLECTIONS.romantic];
+      collectionKey = 'evergreen';
+    }
+
+    let changed = false;
+    if (collectionKey !== lastActiveTasteCollectionName) {
+      lastActiveTasteCollectionName = collectionKey;
+      activeTastePlaylists = [...TASTE_PLAYLIST_COLLECTIONS[collectionKey]];
+      changed = true;
     }
 
     // If song has an artist, prepend a dynamic artist-specific playlist card
     if (song && song.artist) {
       const mainArtist = song.artist.split(/,|&|feat/i)[0].trim();
-      const dynamicArtistCard = {
-        title: `${mainArtist} Favourites`,
-        caption: 'Made for your taste',
-        lang: 'Hindi',
-        songsCount: '30 songs',
-        query: `${mainArtist} Top Romantic Songs`,
-        thumbnail: song.thumbnail || 'https://c.saavncdn.com/047/Jawan-Hindi-2023-20230921190854-500x500.jpg',
-        initialSong: song
-      };
-      // Place as first card
-      activeTastePlaylists = [dynamicArtistCard, ...activeTastePlaylists.filter(p => p.title !== dynamicArtistCard.title)];
+      const dynamicTitle = `${mainArtist} Favourites`;
+      if (!activeTastePlaylists.some(p => p.title === dynamicTitle)) {
+        const dynamicArtistCard = {
+          title: dynamicTitle,
+          caption: 'Made for your taste',
+          lang: 'Hindi',
+          songsCount: '30 songs',
+          query: `${mainArtist} Top Romantic Songs`,
+          thumbnail: song.thumbnail || 'https://c.saavncdn.com/047/Jawan-Hindi-2023-20230921190854-500x500.jpg',
+          initialSong: song
+        };
+        activeTastePlaylists = [dynamicArtistCard, ...activeTastePlaylists.filter(p => p.title !== dynamicArtistCard.title)];
+        changed = true;
+      }
     }
 
-    loadSuggestedPlaylists();
+    if (changed) {
+      loadSuggestedPlaylists();
+    }
   }
 
   function createTastePlaylistCard(pl) {
@@ -1047,14 +1059,9 @@
       <div class="aura-taste-card-songs">${pl.songsCount || '25 songs'}</div>
     `;
 
-    const handleTasteClick = async (e) => {
+    const handleTasteClick = (e) => {
       e.preventDefault();
       e.stopPropagation();
-
-      const tasteReqId = ++currentPlaylistLoadId;
-      card.classList.add('card-loading-pulse');
-
-      showToast(`Loading ${pl.title}...`);
 
       // 1. Gently update pill badges without wiping DOM mid-interaction
       const clean = String(pl.title).replace(/&quot;/g, '').replace(/\(.*\)/g, '').replace(/\[.*\]/g, '').trim();
@@ -1064,27 +1071,39 @@
       if (hubPill) hubPill.textContent = `✨ ${label}`;
       if (homePill) homePill.textContent = `✨ ${label}`;
 
-      // 2. Fetch full playlist tracks and play song 0
-      try {
-        const songs = await searchSongs(pl.query);
-        card.classList.remove('card-loading-pulse');
+      showToast(`Playing ${pl.title}...`);
 
-        if (tasteReqId !== currentPlaylistLoadId) {
-          return;
-        }
+      const cleanTitle = pl.title.split('&')[0].replace(/Favourites/i, '').trim();
+      const seedSong = pl.initialSong || {
+        id: 'taste_' + (pl.query || pl.title).toLowerCase().replace(/[^a-z0-9]/g, '_'),
+        title: cleanTitle || pl.title,
+        artist: pl.caption || 'AuraMusic Playlist',
+        thumbnail: pl.thumbnail,
+        streamUrl: `/api/yt/stream?q=${encodeURIComponent(pl.query)}`,
+        src: `/api/yt/stream?q=${encodeURIComponent(pl.query)}`
+      };
 
-        if (songs && songs.length > 0) {
-          playSong(songs[0], songs, true);
-        } else if (pl.initialSong) {
-          playSong(pl.initialSong, [pl.initialSong], true);
-        } else {
-          triggerSearch(pl.query, true);
-          switchScreen('search');
+      // 2. PLAY INSTANTLY on 1-tap in the synchronous user activation frame!
+      playSong(seedSong, [seedSong], true);
+
+      // 3. Load full 25+ songs in background without interrupting playback
+      (async () => {
+        try {
+          const songs = await searchSongs(pl.query);
+          if (songs && songs.length > 0 && state.currentTrack && state.currentTrack.id === seedSong.id) {
+            state.queue = songs;
+            state.queueIndex = 0;
+            try {
+              localStorage.setItem('mochy_last_queue', JSON.stringify(state.queue));
+            } catch (e) {}
+            if (songs.length > 1 && window.MochyAudio) {
+              window.MochyAudio.prefetchNext(songs[1]);
+            }
+          }
+        } catch (err) {
+          console.warn('Suggested playlist background queue load error:', err);
         }
-      } catch (err) {
-        card.classList.remove('card-loading-pulse');
-        console.warn('Suggested playlist load error:', err);
-      }
+      })();
     };
 
     card.addEventListener('click', handleTasteClick);
@@ -1397,38 +1416,57 @@
     // Make entire hero slide (big photo banner) clickable to play immediately
     slides.forEach((slide) => {
       slide.style.cursor = 'pointer';
-      const playSlideSong = async () => {
+      const playSlideSong = (e) => {
+        if (e) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+
         const query = slide.dataset.query || slide.querySelector('.hero-view-btn')?.dataset.query || slide.querySelector('.hero-title')?.textContent || '';
         const title = (slide.querySelector('.hero-title')?.textContent || '').split('•')[0].replace(/\(.*?\)/g, '').trim();
         const artist = (slide.querySelector('.hero-artist-name')?.textContent || '').trim();
+        const img = slide.querySelector('.hero-bg-single')?.src || '/icon-192.png';
 
-        if (window.showToast) window.showToast(`Loading ${title || query.replace(/•.*$/, '').trim()}...`);
+        if (window.showToast) window.showToast(`Playing ${title || 'featured song'}...`);
 
-        try {
-          let songs = await searchSongs(query);
-          if (!songs || songs.length === 0) {
-            songs = await searchSongs(`${title} ${artist}`);
-          }
-          if (!songs || songs.length === 0) {
-            songs = await searchSongs(artist || title);
-          }
+        const seedSong = {
+          id: 'hero_' + (query || title).toLowerCase().replace(/[^a-z0-9]/g, '_'),
+          title: title || 'Featured Song',
+          artist: artist || 'Featured Artist',
+          thumbnail: img,
+          streamUrl: `/api/yt/stream?q=${encodeURIComponent(query || title)}`,
+          src: `/api/yt/stream?q=${encodeURIComponent(query || title)}`
+        };
 
-          if (songs && songs.length > 0) {
-            playSong(songs[0], songs, true);
-          }
-        } catch (e) {}
+        // 1. PLAY IMMEDIATELY on user tap (0ms) within synchronous user gesture!
+        playSong(seedSong, [seedSong], true);
+
+        // 2. Fetch full songs in background without interrupting playback
+        (async () => {
+          try {
+            let songs = await searchSongs(query);
+            if (!songs || songs.length === 0) {
+              songs = await searchSongs(`${title} ${artist}`);
+            }
+            if (songs && songs.length > 0 && state.currentTrack && state.currentTrack.id === seedSong.id) {
+              state.queue = songs;
+              state.queueIndex = 0;
+              try {
+                localStorage.setItem('mochy_last_queue', JSON.stringify(state.queue));
+              } catch (err) {}
+              if (songs.length > 1 && window.MochyAudio) {
+                window.MochyAudio.prefetchNext(songs[1]);
+              }
+            }
+          } catch (err) {}
+        })();
       };
 
-      slide.addEventListener('click', (e) => {
-        playSlideSong();
-      });
+      slide.addEventListener('click', playSlideSong);
 
       const btn = slide.querySelector('.hero-view-btn');
       if (btn) {
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          playSlideSong();
-        });
+        btn.addEventListener('click', playSlideSong);
       }
     });
 

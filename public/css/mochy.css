@@ -55,7 +55,7 @@ html, body {
 /* Zero-delay instant tap active responses */
 button, a, input, [role="button"],
 .mochy-square-card, .aura-song-row, .stadium-tab-item,
-.hero-view-btn, .header-install-btn, .ctrl-btn, .play-circle-hero,
+.hero-view-btn, .hero-slide, .header-install-btn, .ctrl-btn, .play-circle-hero,
 .category-card, .pill-btn, .aura-search-back, .profile-avatar-btn,
 .aura-taste-playlist-card, .aura-top-card, .pl-track-item {
   touch-action: manipulation !important;

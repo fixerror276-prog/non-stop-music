@@ -115,26 +115,11 @@ class MochyAudioEngine {
       streamUrl = null;
     }
 
-    // Resolve direct 320kbps CDN URL if not already a full CDN mp4 link
-    if (!streamUrl || !streamUrl.startsWith('https://aac.saavncdn.com')) {
-      try {
-        const resolved = await this.resolveStreamUrl(track, signal);
-        if (this.playSequenceId !== currentSeq) return;
-        if (resolved) {
-          streamUrl = resolved;
-          track.src = resolved;
-          track.streamUrl = resolved;
-        }
-      } catch (e) {
-        if (this.playSequenceId !== currentSeq) return;
-      }
-    }
-
-    if (this.playSequenceId !== currentSeq) return;
-
     if (!streamUrl) {
       const q = `${track.title || track.name || ''} ${track.artist || ''}`.trim();
       streamUrl = `/api/yt/stream?id=${encodeURIComponent(track.id || '')}&q=${encodeURIComponent(q)}`;
+      track.src = streamUrl;
+      track.streamUrl = streamUrl;
     }
 
     try {
