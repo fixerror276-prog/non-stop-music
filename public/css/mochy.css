@@ -56,7 +56,8 @@ html, body {
 button, a, input, [role="button"],
 .mochy-square-card, .aura-song-row, .stadium-tab-item,
 .hero-view-btn, .header-install-btn, .ctrl-btn, .play-circle-hero,
-.category-card, .pill-btn, .aura-search-back, .profile-avatar-btn {
+.category-card, .pill-btn, .aura-search-back, .profile-avatar-btn,
+.aura-taste-playlist-card, .aura-top-card, .pl-track-item {
   touch-action: manipulation !important;
   cursor: pointer;
 }
@@ -66,10 +67,24 @@ button, a, input, [role="button"],
 .hero-view-btn:active,
 .header-install-btn:active,
 .ctrl-btn:active,
-.stadium-tab-item:active {
+.stadium-tab-item:active,
+.aura-taste-playlist-card:active,
+.aura-top-card:active,
+.pl-track-item:active {
   transform: scale(0.96) !important;
   opacity: 0.88 !important;
   transition: transform 0.04s ease, opacity 0.04s ease !important;
+}
+
+.card-loading-pulse {
+  position: relative;
+  opacity: 0.85;
+  filter: brightness(1.15);
+  animation: auraPulseGlow 0.7s ease-in-out infinite alternate;
+}
+@keyframes auraPulseGlow {
+  0% { transform: scale(0.97); }
+  100% { transform: scale(1.01); }
 }
 
 /* Custom Scrollbars */

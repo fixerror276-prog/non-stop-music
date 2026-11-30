@@ -19,6 +19,9 @@ class MochyAudioEngine {
     this.preloader = new Audio();
     this.preloader.preload = 'auto';
 
+    this.playSequenceId = 0;
+    this.streamAbortController = null;
+
     this.onTimeUpdateCallback = null;
     this.onTrackEndedCallback = null;
     this.onStateChangeCallback = null;
@@ -65,7 +68,7 @@ class MochyAudioEngine {
   /**
    * Fast stream resolver: checks track object, JioSaavn fast 320kbps resolver, or direct ID stream
    */
-  async resolveStreamUrl(track) {
+  async resolveStreamUrl(track, signal = null) {
     if (!track) return null;
     if (typeof track === 'string') track = { id: track, title: track };
     if (track.src && track.src.startsWith('http') && !track.src.includes('/api/v1/stream/resolve')) return track.src;
@@ -76,7 +79,8 @@ class MochyAudioEngine {
     // 1. Direct Saavn search & decryption via local stream resolver
     if (query) {
       try {
-        const res = await fetch(`/api/v1/stream/resolve?q=${encodeURIComponent(query)}`);
+        const fetchOpts = signal ? { signal } : {};
+        const res = await fetch(`/api/v1/stream/resolve?q=${encodeURIComponent(query)}`, fetchOpts);
         if (res.ok) {
           const d = await res.json();
           if (d.url) return d.url;
@@ -90,10 +94,19 @@ class MochyAudioEngine {
 
   /**
    * Play a track object { id, title, artist, thumbnail }
-   * Guarantees instant 1-tap playback without interruption errors
+   * Guarantees instant 1-tap playback without interruption errors or rapid multi-tap race conditions
    */
   async playTrack(track) {
     if (!track) return;
+    const currentSeq = ++this.playSequenceId;
+
+    // Abort any pending fetch from previous song tap
+    if (this.streamAbortController) {
+      try { this.streamAbortController.abort(); } catch (e) {}
+    }
+    this.streamAbortController = new AbortController();
+    const signal = this.streamAbortController.signal;
+
     this.currentTrack = track;
     this._updateMediaSessionMetadata(track);
 
@@ -105,14 +118,19 @@ class MochyAudioEngine {
     // Resolve direct 320kbps CDN URL if not already a full CDN mp4 link
     if (!streamUrl || !streamUrl.startsWith('https://aac.saavncdn.com')) {
       try {
-        const resolved = await this.resolveStreamUrl(track);
+        const resolved = await this.resolveStreamUrl(track, signal);
+        if (this.playSequenceId !== currentSeq) return;
         if (resolved) {
           streamUrl = resolved;
           track.src = resolved;
           track.streamUrl = resolved;
         }
-      } catch (e) {}
+      } catch (e) {
+        if (this.playSequenceId !== currentSeq) return;
+      }
     }
+
+    if (this.playSequenceId !== currentSeq) return;
 
     if (!streamUrl) {
       const q = `${track.title || track.name || ''} ${track.artist || ''}`.trim();
@@ -130,7 +148,15 @@ class MochyAudioEngine {
       if (p !== undefined) {
         await p;
       }
+      if (this.playSequenceId !== currentSeq) {
+        try { this.audio.pause(); } catch (e) {}
+        return;
+      }
     } catch (err) {
+      if (this.playSequenceId !== currentSeq) return;
+      if (err.name === 'AbortError' || (err.message && err.message.includes('interrupted'))) {
+        return;
+      }
       console.warn('[MochyAudio] Primary play attempt error:', err.message);
       // Fast fallback resolution
       try {
@@ -142,7 +168,11 @@ class MochyAudioEngine {
         this.audio.load();
         const p2 = this.audio.play();
         if (p2 !== undefined) await p2;
+        if (this.playSequenceId !== currentSeq) {
+          try { this.audio.pause(); } catch (e) {}
+        }
       } catch (e2) {
+        if (this.playSequenceId !== currentSeq) return;
         console.warn('[MochyAudio] Secondary play fallback error:', e2.message);
       }
     }

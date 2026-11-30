@@ -122,6 +122,11 @@
     }
   }
 
+  let currentPlayRequestId = 0;
+  let currentPlaylistLoadId = 0;
+  let lastTapTimestamp = 0;
+  let lastTappedId = null;
+
   const el = {};
 
   function initElements() {
@@ -363,7 +368,9 @@
       });
       const res = await fetch(`/api/recommendations?${qParams.toString()}`);
       if (!res.ok) return;
+      if (!state.currentTrack || state.currentTrack.id !== currentSong.id) return;
       const data = await res.json();
+      if (!state.currentTrack || state.currentTrack.id !== currentSong.id) return;
       const recs = (data.results || data.songs || []).map(normalizeSong).filter(Boolean);
 
       if (recs.length > 0) {
@@ -380,7 +387,7 @@
           }
         }
 
-        if (cleanRecs.length > 0) {
+        if (cleanRecs.length > 0 && state.currentTrack && state.currentTrack.id === currentSong.id) {
           state.queue = [currentSong, ...cleanRecs];
           state.queueIndex = 0;
 
@@ -411,7 +418,9 @@
       });
       const res = await fetch(`/api/recommendations?${qParams.toString()}`);
       if (!res.ok) return;
+      if (!state.currentTrack || state.currentTrack.id !== currentSong.id) return;
       const data = await res.json();
+      if (!state.currentTrack || state.currentTrack.id !== currentSong.id) return;
       const recs = (data.results || data.songs || []).map(normalizeSong).filter(Boolean);
       const existingIds = new Set(state.queue.map(s => String(s.id)));
       const existingTitles = new Set(state.queue.map(s => (s.title || '').toLowerCase().replace(/[^a-z0-9]/g, '')));
@@ -424,7 +433,7 @@
           newItems.push(r);
         }
       }
-      if (newItems.length > 0) {
+      if (newItems.length > 0 && state.currentTrack && state.currentTrack.id === currentSong.id) {
         state.queue.push(...newItems);
         try {
           localStorage.setItem('mochy_last_queue', JSON.stringify(state.queue));
@@ -464,9 +473,22 @@
     });
   }
 
-  // Play a song
+  // Play a song with instant UI response and race-condition elimination
   async function playSong(song, newQueue = null, isCuratedQueue = false, isPrevNav = false) {
     if (!song) return;
+
+    // Invalidate any background taste playlist search
+    currentPlaylistLoadId++;
+
+    // Guard against rapid duplicate taps on the exact same song within 250ms
+    const now = Date.now();
+    if (lastTappedId === song.id && (now - lastTapTimestamp) < 250 && state.currentTrack && state.currentTrack.id === song.id) {
+      return;
+    }
+    lastTappedId = song.id;
+    lastTapTimestamp = now;
+
+    const thisRequestId = ++currentPlayRequestId;
 
     // Track playback history stack for seamless backward traversal
     if (!isPrevNav && state.currentTrack && state.currentTrack.id !== song.id) {
@@ -499,6 +521,7 @@
 
     // Save to history & last played
     state.currentTrack = song;
+    state.isPlaying = true;
     state.history = state.history.filter(s => s.id !== song.id);
     state.history.unshift(song);
     if (state.history.length > 50) state.history.pop();
@@ -508,17 +531,23 @@
       localStorage.setItem('mochy_last_queue', JSON.stringify(state.queue));
     } catch (e) {}
 
-    // Update Mini Player UI
+    // INSTANT UI UPDATE (0ms) - Immediate visual confirmation of tap
     if (el.miniPlayerBar) el.miniPlayerBar.style.display = 'flex';
     if (el.miniPlayerTitle) el.miniPlayerTitle.textContent = song.title;
     if (el.miniPlayerArtist) el.miniPlayerArtist.textContent = song.artist;
     if (el.miniPlayerCover) el.miniPlayerCover.src = song.thumbnail;
+    if (el.miniIconState) {
+      el.miniIconState.innerHTML = `<rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect>`;
+    }
 
     // Update Modal Player UI
     if (el.playerFullTitle) el.playerFullTitle.textContent = song.title;
     if (el.playerFullArtist) el.playerFullArtist.textContent = song.artist;
     if (el.playerModalImg) el.playerModalImg.src = song.thumbnail;
     if (el.playerBlurBackdrop) el.playerBlurBackdrop.style.backgroundImage = `url(${song.thumbnail})`;
+    if (el.playerModalPlayIcon) {
+      el.playerModalPlayIcon.innerHTML = `<rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect>`;
+    }
 
     // Update Like status
     updateLikeStatus(song.id);
@@ -530,6 +559,11 @@
 
     // Audio Playback
     await window.MochyAudio.playTrack(song);
+
+    // Check if user tapped another song while audio was preparing/resolving
+    if (thisRequestId !== currentPlayRequestId) {
+      return;
+    }
 
     // Synced Lyrics
     if (window.MochyLyrics) {
@@ -1017,6 +1051,9 @@
       e.preventDefault();
       e.stopPropagation();
 
+      const tasteReqId = ++currentPlaylistLoadId;
+      card.classList.add('card-loading-pulse');
+
       showToast(`Loading ${pl.title}...`);
 
       // 1. Gently update pill badges without wiping DOM mid-interaction
@@ -1030,6 +1067,12 @@
       // 2. Fetch full playlist tracks and play song 0
       try {
         const songs = await searchSongs(pl.query);
+        card.classList.remove('card-loading-pulse');
+
+        if (tasteReqId !== currentPlaylistLoadId) {
+          return;
+        }
+
         if (songs && songs.length > 0) {
           playSong(songs[0], songs, true);
         } else if (pl.initialSong) {
@@ -1039,6 +1082,7 @@
           switchScreen('search');
         }
       } catch (err) {
+        card.classList.remove('card-loading-pulse');
         console.warn('Suggested playlist load error:', err);
       }
     };
