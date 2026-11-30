@@ -1031,7 +1031,12 @@ app.get('/api/search', async (req, res) => {
   function getBaseTitleServer(title) {
     return (title || '')
       .toLowerCase()
-      .replace(/\s*[\(\[]\s*(sped\s*up|slowed[\s&+]*reverb|slowed|reverb|lofi|lo-fi|remix|hip\s*hop\s*mix|club\s*mix|dance\s*mix|mashup|extended|acoustic|unplugged|live\s*version|8d|bass\s*boosted|karaoke|cover|instrumental|ost)[^\)\]]*/gi, '')
+      // Remove parenthetical/bracketed version markers
+      .replace(/\s*[\(\[]\s*(sped\s*up|slowed[\s&+]*reverb|slowed|reverb|lofi|lo-fi|remix|hip\s*hop\s*mix|club\s*mix|dance\s*mix|mashup|extended|acoustic|unplugged|live\s*version|8d|bass\s*boosted|karaoke|cover|instrumental|ost|from\s+[^)]*|feat\.?\s+[^)]*)[^\)\]]*/gi, '')
+      // Remove trailing "from MovieName" outside brackets
+      .replace(/\s+from\s+["']?[^"']+["']?/gi, '')
+      // Also strip feat., ft.
+      .replace(/\s+(feat\.?|ft\.?)\s+.*/gi, '')
       .replace(/[\(\[\]\)]/g, '')
       .replace(/[^a-z0-9]/g, '');
   }
