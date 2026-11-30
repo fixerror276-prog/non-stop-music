@@ -3220,7 +3220,39 @@
         const rawSongs = await searchSongs(query);
         if (searchId !== activeSearchSessionId) return; // Outdated search, ignore
 
-        const songs = deduplicateUniqueArtwork(rawSongs, 25);
+        // Client-side relevance sorting to guarantee original official releases always come first
+        const rankSongRelevance = (s) => {
+          const qClean = (query || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          const title = (s.title || '').toLowerCase();
+          const artist = (s.artist || '').toLowerCase();
+          const album = (s.album || '').toLowerCase();
+          const full = `${title} ${album} ${artist}`;
+          const titleClean = title.replace(/[^a-z0-9]/g, '');
+
+          let score = 100;
+          const isSlowed = qClean.includes('slowed') || qClean.includes('reverb');
+          const isLofi = qClean.includes('lofi');
+          const isRemix = qClean.includes('remix') || qClean.includes('mix') || qClean.includes('mashup');
+          const isCover = qClean.includes('cover') || qClean.includes('karaoke');
+
+          if (!isSlowed && (full.includes('slowed') || full.includes('reverb') || full.includes('slowed + reverb'))) score -= 160;
+          if (!isLofi && (full.includes('lofi') || full.includes('lo-fi') || full.includes('chillhop'))) score -= 110;
+          if (!isRemix && (full.includes('remix') || full.includes('afro house') || full.includes('mashup') || full.includes('dj '))) score -= 80;
+          if (!isCover && (full.includes('cover') || full.includes('karaoke') || full.includes('tribute') || full.includes('instrumental'))) score -= 90;
+
+          if (titleClean === qClean) score += 130;
+          else if (titleClean.startsWith(qClean)) score += 80;
+          else if (titleClean.includes(qClean)) score += 50;
+
+          const famous = ['king', 'arijit', 'pritam', 'atif', 'shreya', 'mohit chauhan', 'rahman', 'karan aujla', 'diljit', 'anirudh', 'badshah', 'vishal mishra'];
+          if (famous.some(f => artist.includes(f))) score += 40;
+          if (s.isTopAutocomplete) score += 70;
+          if (title.length < 32) score += 25;
+          return score;
+        };
+
+        const sortedRaw = [...(rawSongs || [])].sort((a, b) => rankSongRelevance(b) - rankSongRelevance(a));
+        const songs = deduplicateUniqueArtwork(sortedRaw, 25);
 
         if (el.pillSongCount) el.pillSongCount.textContent = songs.length;
 
