@@ -290,9 +290,12 @@
 
   // Fast Search API fetcher (User's direct JioSaavn lossless endpoints)
   async function searchSongs(query) {
+    if (!query || !query.trim()) return [];
     let raw = [];
     try {
-      const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
+      const res = await fetch(`/api/search?q=${encodeURIComponent(query.trim())}`, {
+        signal: AbortSignal.timeout(4500)
+      });
       if (res.ok) {
         const d = await res.json();
         raw = d.results || d.songs || [];
@@ -302,7 +305,9 @@
     // Fallback to local /api/v1/search
     if (!raw || raw.length === 0) {
       try {
-        const res = await fetch(`/api/v1/search?q=${encodeURIComponent(query)}`);
+        const res = await fetch(`/api/v1/search?q=${encodeURIComponent(query.trim())}`, {
+          signal: AbortSignal.timeout(4500)
+        });
         if (res.ok) {
           const d = await res.json();
           raw = d.tracks || [];
@@ -666,39 +671,39 @@
       thumbnail: 'https://c.saavncdn.com/128/Bajrangi-Bhaijaan-Hindi-2015-20260724191009-500x500.jpg'
     },
     {
-      id: 'zindagi_kuch',
-      title: 'Zindagi Kuch Toh Bata ...',
-      artist: 'Pritam, Jubin Nautiyal',
-      album: 'Bajrangi Bhaijaan',
-      thumbnail: 'https://c.saavncdn.com/128/Bajrangi-Bhaijaan-Hindi-2015-20260724191009-500x500.jpg'
+      id: 'mB4sJKrB',
+      title: 'Tum Ho',
+      artist: 'Mohit Chauhan, A.R. Rahman',
+      album: 'Rockstar',
+      thumbnail: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg'
     },
     {
-      id: 'tu_jo_mila',
-      title: 'Tu Jo...',
-      artist: 'Pritam, K.K., Kausar Munir',
-      album: 'Bajrangi Bhaijaan',
-      thumbnail: 'https://c.saavncdn.com/128/Bajrangi-Bhaijaan-Hindi-2015-20260724191009-500x500.jpg'
+      id: 'kesariya_brahmastra',
+      title: 'Kesariya',
+      artist: 'Pritam, Arijit Singh',
+      album: 'Brahmastra',
+      thumbnail: 'https://c.saavncdn.com/022/Heeriye-feat-Arijit-Singh-Hindi-2023-20230928050405-500x500.jpg'
     },
     {
-      id: 'time_to_rise',
-      title: 'Time to Rise',
-      artist: 'Slasher',
-      album: 'Time to Rise',
-      thumbnail: 'https://c.saavncdn.com/926/Time-To-Rise-English-2010-20200720101046-500x500.jpg'
+      id: 'tauba_tauba',
+      title: 'Tauba Tauba',
+      artist: 'Karan Aujla',
+      album: 'Bad Newz',
+      thumbnail: 'https://c.saavncdn.com/992/Bad-Newz-Hindi-2024-20250730113701-500x500.jpg'
     },
     {
-      id: 'tu_hi_toh_hai',
-      title: 'Tu Hi Toh Hai (Kunal Ver...',
-      artist: 'Pritam, Kunal Ganjawala',
-      album: 'Holiday',
-      thumbnail: 'https://c.saavncdn.com/166/Holiday-A-Soldier-Is-Never-Off-Duty-Hindi-2020-20200606000949-500x500.jpg'
+      id: 'bholi_si_surat',
+      title: 'Bholi Si Surat',
+      artist: 'Lata Mangeshkar, Udit Narayan',
+      album: 'Dil To Pagal Hai',
+      thumbnail: 'https://c.saavncdn.com/410/2c65e48cc8903577e3a8ca4f88f446aa_500x500.jpg'
     },
     {
-      id: 'tom_asp',
-      title: 'Tom Asp...',
-      artist: 'Fighting Talk',
-      album: 'MMA',
-      thumbnail: 'https://c.saavncdn.com/711/Original-Album-Series-English-2011-500x500.jpg'
+      id: 'heeriye',
+      title: 'Heeriye',
+      artist: 'Jasleen Royal, Arijit Singh',
+      album: 'Heeriye',
+      thumbnail: 'https://c.saavncdn.com/022/Heeriye-feat-Arijit-Singh-Hindi-2023-20230928050405-500x500.jpg'
     }
   ];
 
@@ -723,26 +728,10 @@
   }
 
   // ==========================================================================
-  // SUGGESTED PLAYLISTS FOR YOUR TASTE (Exact 1:1 Matching AuraMusic Taste System)
+  // SUGGESTED PLAYLISTS FOR YOUR TASTE (Pure Bollywood, Romance, Lo-Fi & Punjabi)
   // ==========================================================================
   const TASTE_PLAYLIST_COLLECTIONS = {
     romantic: [
-      {
-        title: 'Tu Mi Ani Chaha',
-        caption: 'Chaha Ani Chill',
-        lang: 'मराठी',
-        songsCount: '25 songs',
-        query: 'Tu Chahiye Pritam Atif Aslam Romantic Songs',
-        thumbnail: 'https://c.saavncdn.com/128/Bajrangi-Bhaijaan-Hindi-2015-20260724191009-500x500.jpg'
-      },
-      {
-        title: 'Tu Mi Ani Lunch',
-        caption: 'Tu Mi Ani Lunch',
-        lang: 'मराठी',
-        songsCount: '25 songs',
-        query: 'Tum Se Hi Mohit Chauhan Pritam Romantic Hits',
-        thumbnail: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg'
-      },
       {
         title: 'Tu Chahiye & Love Anthems',
         caption: 'Romantic Essentials',
@@ -758,6 +747,14 @@
         songsCount: '35 songs',
         query: 'Arijit Singh Romantic Hits',
         thumbnail: 'https://c.saavncdn.com/047/Jawan-Hindi-2023-20230921190854-500x500.jpg'
+      },
+      {
+        title: 'Bollywood Romance 2026',
+        caption: 'Top Romantic Melodies',
+        lang: 'Hindi',
+        songsCount: '28 songs',
+        query: 'Pritam Mohit Chauhan Romantic Hits',
+        thumbnail: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg'
       },
       {
         title: 'Valentine Mashup 2026',
@@ -776,20 +773,20 @@
         thumbnail: 'https://c.saavncdn.com/152/Rockstar-Hindi-2011-20221212022139-500x500.jpg'
       },
       {
-        title: 'Late Night Lo-Fi Chill',
-        caption: 'Chill Lo-Fi',
-        lang: 'Hindi',
-        songsCount: '35 songs',
-        query: 'Lo-Fi Chill Hindi Slowed Reverb',
-        thumbnail: 'https://c.saavncdn.com/262/Kebe-Aasi-Tu-Lo-Fi--Oriya-2021-20211213104926-500x500.jpg'
-      },
-      {
         title: 'Shreya Ghoshal Melodies',
         caption: 'Golden Duets',
         lang: 'Hindi',
         songsCount: '30 songs',
         query: 'Shreya Ghoshal Romantic Hits',
         thumbnail: 'https://c.saavncdn.com/565/Sita-Ramam-Hindi-Hindi-2022-20220902161244-500x500.jpg'
+      },
+      {
+        title: 'Kesariya & Pure Melodies',
+        caption: 'Modern Love',
+        lang: 'Hindi',
+        songsCount: '25 songs',
+        query: 'Kesariya Brahmastra Arijit Singh',
+        thumbnail: 'https://c.saavncdn.com/022/Heeriye-feat-Arijit-Singh-Hindi-2023-20230928050405-500x500.jpg'
       }
     ],
     party: [
@@ -825,6 +822,58 @@
         query: 'Bollywood Club Party Hits 2026',
         thumbnail: 'https://c.saavncdn.com/346/Dilfek-Hindi-2026-20261005193449-500x500.jpg'
       }
+    ],
+    lofi: [
+      {
+        title: 'Late Night Lo-Fi Chill',
+        caption: 'Chill Lo-Fi',
+        lang: 'Hindi',
+        songsCount: '35 songs',
+        query: 'Lo-Fi Chill Hindi Slowed Reverb',
+        thumbnail: 'https://c.saavncdn.com/262/Kebe-Aasi-Tu-Lo-Fi--Oriya-2021-20211213104926-500x500.jpg'
+      },
+      {
+        title: 'Prateek Kuhad & Indie Chill',
+        caption: 'Acoustic Coffee',
+        lang: 'Indie',
+        songsCount: '25 songs',
+        query: 'Prateek Kuhad cold mess Kasoor',
+        thumbnail: 'https://c.saavncdn.com/artists/Prateek_Kuhad_500x500.jpg'
+      },
+      {
+        title: 'Midnight Rain Hindi Lo-Fi',
+        caption: 'Deep Sleep',
+        lang: 'Hindi',
+        songsCount: '30 songs',
+        query: 'Midnight Hindi Lo-Fi Slowed',
+        thumbnail: 'https://c.saavncdn.com/504/Arz-Kiya-Hai-Coke-Studio-Bharat-Hindi-2025-20250818054005-500x500.jpg'
+      }
+    ],
+    evergreen: [
+      {
+        title: '90s Evergreen Bollywood',
+        caption: 'Golden Classics',
+        lang: 'Hindi',
+        songsCount: '40 songs',
+        query: 'Kumar Sanu Alka Yagnik 90s Romantic Hits',
+        thumbnail: 'https://c.saavncdn.com/artists/Kumar_Sanu_500x500.jpg'
+      },
+      {
+        title: 'Bholi Si Surat & 90s Romance',
+        caption: 'Dil To Pagal Hai & DDLJ',
+        lang: 'Hindi',
+        songsCount: '35 songs',
+        query: 'Bholi Si Surat Dil To Pagal Hai Udit Narayan Lata Mangeshkar',
+        thumbnail: 'https://c.saavncdn.com/410/2c65e48cc8903577e3a8ca4f88f446aa_500x500.jpg'
+      },
+      {
+        title: 'Udit Narayan & Alka Duets',
+        caption: 'Timeless 90s Melodies',
+        lang: 'Hindi',
+        songsCount: '30 songs',
+        query: 'Udit Narayan Alka Yagnik Best Romantic Songs',
+        thumbnail: 'https://c.saavncdn.com/artists/Udit_Narayan_500x500.jpg'
+      }
     ]
   };
 
@@ -839,13 +888,33 @@
     if (hubPill) hubPill.textContent = `✨ ${label}`;
     if (homePill) homePill.textContent = `✨ ${label}`;
 
-    // Adapt Suggested Playlists directly to user's playing taste
-    const songStr = ((text || '') + ' ' + (song?.artist || '')).toLowerCase();
-    if (songStr.match(/tauba|party|karan aujla|diljit|badshah|talli|dance|club|banger/)) {
+    // Adapt Suggested Playlists directly to user's playing taste dynamically
+    const songStr = ((text || '') + ' ' + (song?.artist || '') + ' ' + (song?.album || '')).toLowerCase();
+    if (songStr.match(/tauba|party|karan aujla|diljit|badshah|talli|dance|club|banger|punjabi/)) {
       activeTastePlaylists = [...TASTE_PLAYLIST_COLLECTIONS.party];
+    } else if (songStr.match(/lo-fi|lofi|slowed|reverb|prateek|anuv|indie|sleep|chill/)) {
+      activeTastePlaylists = [...TASTE_PLAYLIST_COLLECTIONS.lofi];
+    } else if (songStr.match(/90s|kumar sanu|alka|udit narayan|lata|bholi si surat|evergreen|kishore/)) {
+      activeTastePlaylists = [...TASTE_PLAYLIST_COLLECTIONS.evergreen];
     } else {
       activeTastePlaylists = [...TASTE_PLAYLIST_COLLECTIONS.romantic];
     }
+
+    // If song has an artist, prepend a dynamic artist-specific playlist card
+    if (song && song.artist) {
+      const mainArtist = song.artist.split(/,|&|feat/i)[0].trim();
+      const dynamicArtistCard = {
+        title: `${mainArtist} Favourites`,
+        caption: 'Made for your taste',
+        lang: 'Hindi',
+        songsCount: '30 songs',
+        query: `${mainArtist} Top Romantic Songs`,
+        thumbnail: song.thumbnail || 'https://c.saavncdn.com/047/Jawan-Hindi-2023-20230921190854-500x500.jpg'
+      };
+      // Place as first card
+      activeTastePlaylists = [dynamicArtistCard, ...activeTastePlaylists.filter(p => p.title !== dynamicArtistCard.title)];
+    }
+
     loadSuggestedPlaylists();
   }
 
@@ -952,17 +1021,18 @@
   }
 
   // ==========================================================================
-  // DYNAMIC MOOD HERO BANNER ARCHITECTURE (Adapts to Listening Mood & Time of Day)
+  // ==========================================================================
+  // DYNAMIC MOOD HERO BANNER ARCHITECTURE (Guaranteed Hit Songs & Fast Tap-to-Play)
   // ==========================================================================
   const MOOD_HERO_PRESETS = {
     romantic: [
       {
-        query: 'Valentine Mashup 2026 Pritam',
-        title: 'Valentine Mashup 2026 (Remix By Dynameets) | Pritam',
+        query: 'Kesariya Arijit Singh Brahmastra',
+        title: 'Kesariya • Arijit Singh & Pritam (Lossless HD)',
         subtitle: 'Because you love romantic melodies',
-        artistName: 'Pritam',
-        artistAvatar: 'https://c.saavncdn.com/artists/Pritam_Chakraborty_500x500.jpg',
-        img: 'https://c.saavncdn.com/030/Valentine-Mashup-2026-Hindi-2026-20260213171140-500x500.jpg'
+        artistName: 'Arijit Singh',
+        artistAvatar: 'https://c.saavncdn.com/artists/Arijit_Singh_500x500.jpg',
+        img: 'https://c.saavncdn.com/022/Heeriye-feat-Arijit-Singh-Hindi-2023-20230928050405-500x500.jpg'
       },
       {
         query: 'Arijit Singh Best Romantic Songs',
@@ -991,7 +1061,7 @@
     ],
     party: [
       {
-        query: 'Tauba Tauba Karan Aujla',
+        query: 'Tauba Tauba Karan Aujla Bad Newz',
         title: 'Tauba Tauba & Bad Newz • High Octane Club Fire',
         subtitle: 'India Top Trending Party',
         artistName: 'Karan Aujla',
@@ -999,7 +1069,7 @@
         img: 'https://c.saavncdn.com/992/Bad-Newz-Hindi-2024-20250730113701-500x500.jpg'
       },
       {
-        query: 'Diljit Dosanjh Party Bangers',
+        query: 'Diljit Dosanjh Lover GOAT',
         title: 'Diljit Dosanjh • Punjabi Global Wave',
         subtitle: 'Non-stop Dance Floor Madness',
         artistName: 'Diljit Dosanjh',
@@ -1007,7 +1077,7 @@
         img: 'https://c.saavncdn.com/276/Ghost-English-2023-20231028142825-500x500.jpg'
       },
       {
-        query: 'Animal Movie Songs B Praak',
+        query: 'Arjan Vailly Animal Bhupinder Babbal',
         title: 'Animal & Kabir Singh • Raw & Unstoppable Fire',
         subtitle: 'High-Energy Soundtracks',
         artistName: 'Ranbir Kapoor & B Praak',
@@ -1015,8 +1085,8 @@
         img: 'https://c.saavncdn.com/092/ANIMAL-Hindi-2023-20260724191152-500x500.jpg'
       },
       {
-        query: 'Bollywood Party Hits 2026 Badshah',
-        title: 'Bollywood Club Mania 2026 • Bass Boosted',
+        query: 'Saturday Saturday Badshah Humpty Sharma',
+        title: 'Bollywood Club Mania • Bass Boosted',
         subtitle: 'Weekend Party Anthems',
         artistName: 'Badshah & Honey Singh',
         artistAvatar: 'https://c.saavncdn.com/artists/Badshah_500x500.jpg',
@@ -1025,7 +1095,7 @@
     ],
     night: [
       {
-        query: 'Tum Ho Rockstar Mohit Chauhan',
+        query: 'Tum Ho Mohit Chauhan Rockstar',
         title: 'Tum Ho • Late Night Soul & Nostalgia',
         subtitle: 'Because you listen late at night',
         artistName: 'A.R. Rahman & Mohit Chauhan',
@@ -1033,15 +1103,15 @@
         img: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg'
       },
       {
-        query: 'Late Night Hindi Lo-Fi Chill',
-        title: 'Midnight Lo-Fi Echoes • Slowed & Reverb',
-        subtitle: 'Deep Sleep & Relaxing Beats',
-        artistName: 'Aura Lo-Fi Collective',
-        artistAvatar: 'https://c.saavncdn.com/artists/Prateek_Kuhad_500x500.jpg',
-        img: 'https://c.saavncdn.com/262/Kebe-Aasi-Tu-Lo-Fi--Oriya-2021-20211213104926-500x500.jpg'
+        query: 'Pehle Bhi Main Animal Vishal Mishra',
+        title: 'Pehle Bhi Main • Midnight Melancholy',
+        subtitle: 'Deep Soul & Relaxing Beats',
+        artistName: 'Vishal Mishra',
+        artistAvatar: 'https://c.saavncdn.com/artists/Vishal_Mishra_500x500.jpg',
+        img: 'https://c.saavncdn.com/092/ANIMAL-Hindi-2023-20260724191152-500x500.jpg'
       },
       {
-        query: 'Anuv Jain Acoustic Midnight',
+        query: 'Husn Anuv Jain',
         title: 'Anuv Jain & Prateek Kuhad • Stargazing Indie',
         subtitle: 'Acoustic Guitar Whispers',
         artistName: 'Anuv Jain',
@@ -1049,25 +1119,25 @@
         img: 'https://c.saavncdn.com/artists/Prateek_Kuhad_500x500.jpg'
       },
       {
-        query: 'Sad Hindi Songs Soulful Night',
-        title: 'Midnight Heartstrings • Deep Sad Classics',
+        query: 'Channa Mereya Arijit Singh Ae Dil Hai Mushkil',
+        title: 'Channa Mereya • Deep Sad Classics',
         subtitle: 'Emotional Healing Favourites',
-        artistName: 'Arijit Singh & KK',
-        artistAvatar: 'https://c.saavncdn.com/artists/KK_500x500.jpg',
+        artistName: 'Arijit Singh & Pritam',
+        artistAvatar: 'https://c.saavncdn.com/artists/Arijit_Singh_500x500.jpg',
         img: 'https://c.saavncdn.com/631/Romance-Assamese-2026-20261029132402-500x500.jpg'
       }
     ],
     morning: [
       {
-        query: 'Morning Hindi Acoustic Chai Chill',
-        title: 'Morning Chai & Soulful Acoustic Warmth',
+        query: 'Heeriye Jasleen Royal Arijit Singh',
+        title: 'Heeriye • Soulful Acoustic Warmth',
         subtitle: 'Start your morning with peace',
         artistName: 'Arijit Singh & Jasleen Royal',
         artistAvatar: 'https://c.saavncdn.com/artists/Jasleen_Royal_500x500.jpg',
         img: 'https://c.saavncdn.com/022/Heeriye-feat-Arijit-Singh-Hindi-2023-20230928050405-500x500.jpg'
       },
       {
-        query: '90s Melodies Golden Classics Morning',
+        query: 'Aankhon Mein Tum Ho Kumar Sanu Alka Yagnik',
         title: '90s Nostalgia Dawn • Timeless Golden Hits',
         subtitle: 'Evergreen Morning Radio',
         artistName: 'Kumar Sanu & Alka Yagnik',
@@ -1075,7 +1145,7 @@
         img: 'https://c.saavncdn.com/137/Guzarish-Punjabi-2026-20260928151003-500x500.jpg'
       },
       {
-        query: 'Prateek Kuhad Chill Coffee',
+        query: 'cold mess Prateek Kuhad',
         title: 'Fresh Coffee Beats • Soft Indie Vibe',
         subtitle: 'Positive Morning Focus',
         artistName: 'Prateek Kuhad',
@@ -1083,12 +1153,12 @@
         img: 'https://c.saavncdn.com/artists/Prateek_Kuhad_500x500.jpg'
       },
       {
-        query: 'Spiritual Sufi Morning Peace',
-        title: 'Soulful Sufi & Calm Morning Chants',
+        query: 'Kun Faya Kun AR Rahman Rockstar',
+        title: 'Kun Faya Kun • Calm Morning Chants',
         subtitle: 'Peaceful Energy for the Day',
-        artistName: 'Nusrat Fateh Ali Khan & Rahat',
-        artistAvatar: 'https://c.saavncdn.com/artists/Rahat_Fateh_Ali_Khan_500x500.jpg',
-        img: 'https://c.saavncdn.com/artists/Nusrat_Fateh_Ali_Khan_500x500.jpg'
+        artistName: 'A.R. Rahman & Javed Ali',
+        artistAvatar: 'https://c.saavncdn.com/artists/A_R_Rahman_500x500.jpg',
+        img: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg'
       }
     ]
   };
@@ -1183,13 +1253,22 @@
     slides.forEach((slide) => {
       slide.style.cursor = 'pointer';
       const playSlideSong = async () => {
-        const query = slide.dataset.query || slide.querySelector('.hero-view-btn')?.dataset.query || slide.querySelector('.hero-title')?.textContent;
-        if (query) {
-          if (window.showToast) window.showToast(`Playing ${query.replace(/•.*$/, '').trim()}...`);
-          const songs = await searchSongs(query);
-          if (songs && songs.length > 0) {
-            playSong(songs[0], songs);
-          }
+        const query = slide.dataset.query || slide.querySelector('.hero-view-btn')?.dataset.query || slide.querySelector('.hero-title')?.textContent || '';
+        const title = (slide.querySelector('.hero-title')?.textContent || '').split('•')[0].replace(/\(.*?\)/g, '').trim();
+        const artist = (slide.querySelector('.hero-artist-name')?.textContent || '').trim();
+
+        if (window.showToast) window.showToast(`Playing ${title || query.replace(/•.*$/, '').trim()}...`);
+
+        let songs = await searchSongs(query);
+        if (!songs || songs.length === 0) {
+          songs = await searchSongs(`${title} ${artist}`);
+        }
+        if (!songs || songs.length === 0) {
+          songs = await searchSongs(artist || title);
+        }
+
+        if (songs && songs.length > 0) {
+          playSong(songs[0], songs);
         }
       };
 
@@ -1984,6 +2063,11 @@
         el.btnTabCover.classList.remove('active');
         if (el.playerCoverDisplay) el.playerCoverDisplay.style.display = 'none';
         if (el.playerLyricsDisplay) el.playerLyricsDisplay.classList.add('active');
+        if (window.MochyLyrics && state.currentTrack) {
+          if (!el.playerLyricsDisplay.innerHTML.trim() || el.playerLyricsDisplay.querySelector('.spinner')) {
+            window.MochyLyrics.loadLyrics(state.currentTrack);
+          }
+        }
       });
     }
 
@@ -2116,6 +2200,7 @@
       }
     }
 
+    let activeSearchSessionId = 0;
     async function triggerSearch(query, updateInput = false) {
       window.triggerSearch = triggerSearch;
       if (!el.searchInput) return;
@@ -2133,80 +2218,92 @@
 
       renderSuggestions(query);
 
+      const searchId = ++activeSearchSessionId;
+
       if (el.searchList) {
         el.searchList.innerHTML = '<div style="padding:24px; color:var(--text-secondary); text-align:center;">Searching songs...</div>';
       }
 
       saveRecentSearch(query);
-      const rawSongs = await searchSongs(query);
-      const songs = deduplicateUniqueArtwork(rawSongs, 25);
 
-      if (el.pillSongCount) el.pillSongCount.textContent = songs.length;
+      try {
+        const rawSongs = await searchSongs(query);
+        if (searchId !== activeSearchSessionId) return; // Outdated search, ignore
 
-      // Populate Top Result Card
-      if (songs.length > 0) {
-        const top = songs[0];
-        state.topResultSong = top;
-        state.currentSearchResults = songs;
-        if (el.topResultSpotlight) el.topResultSpotlight.style.display = 'block';
-        if (el.topCardThumb) el.topCardThumb.src = top.thumbnail;
-        if (el.topCardTitle) el.topCardTitle.textContent = top.title;
-        if (el.topCardArtist) el.topCardArtist.innerHTML = `${top.artist} <span class="badge-song">SONG</span>`;
-        if (el.auraTopCard) {
-          el.auraTopCard.onclick = () => {
-            playSong(top, songs);
-          };
-        }
-        if (el.btnTopCardPlay) {
-          el.btnTopCardPlay.onclick = (e) => {
-            e.stopPropagation();
-            if (state.currentTrack && String(state.currentTrack.id) === String(top.id)) {
-              window.MochyAudio.togglePlay();
-            } else {
+        const songs = deduplicateUniqueArtwork(rawSongs, 25);
+
+        if (el.pillSongCount) el.pillSongCount.textContent = songs.length;
+
+        // Populate Top Result Card
+        if (songs.length > 0) {
+          const top = songs[0];
+          state.topResultSong = top;
+          state.currentSearchResults = songs;
+          if (el.topResultSpotlight) el.topResultSpotlight.style.display = 'block';
+          if (el.topCardThumb) el.topCardThumb.src = top.thumbnail;
+          if (el.topCardTitle) el.topCardTitle.textContent = top.title;
+          if (el.topCardArtist) el.topCardArtist.innerHTML = `${top.artist} <span class="badge-song">SONG</span>`;
+          if (el.auraTopCard) {
+            el.auraTopCard.onclick = () => {
               playSong(top, songs);
-            }
-          };
-        }
-        updateTopCardPlayState();
-      } else {
-        state.topResultSong = null;
-        if (el.topResultSpotlight) el.topResultSpotlight.style.display = 'none';
-      }
-
-      // Populate Songs List
-      if (el.searchList) {
-        el.searchList.innerHTML = '';
-        if (songs.length === 0) {
-          el.searchList.innerHTML = '<div style="padding:24px; color:var(--text-muted); text-align:center;">No songs found.</div>';
-          return;
-        }
-        songs.forEach(s => el.searchList.appendChild(createSongRow(s, songs)));
-      }
-
-      // Populate Related Playlists & Albums Scroller in Search
-      if (el.searchPlaylistsSection && el.rowSearchPlaylists) {
-        el.rowSearchPlaylists.innerHTML = '';
-        const plTracks = songs.slice(1, 9);
-        if (plTracks.length >= 2) {
-          el.searchPlaylistsSection.style.display = 'block';
-          plTracks.forEach(s => {
-            const plCard = document.createElement('div');
-            plCard.className = 'mochy-square-card';
-            plCard.innerHTML = `
-              <div class="card-poster-wrap">
-                <img class="card-poster-img" src="${s.thumbnail}" alt="${s.title}" loading="lazy" />
-                <div class="card-play-overlay">
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="#ffffff"><polygon points="8 5 19 12 8 19 8 5"></polygon></svg>
-                </div>
-              </div>
-              <div class="card-title-text">${s.title}</div>
-              <div class="card-artist-text">${s.album || s.artist}</div>
-            `;
-            plCard.addEventListener('click', () => playSong(s, songs));
-            el.rowSearchPlaylists.appendChild(plCard);
-          });
+            };
+          }
+          if (el.btnTopCardPlay) {
+            el.btnTopCardPlay.onclick = (e) => {
+              e.stopPropagation();
+              if (state.currentTrack && String(state.currentTrack.id) === String(top.id)) {
+                window.MochyAudio.togglePlay();
+              } else {
+                playSong(top, songs);
+              }
+            };
+          }
+          updateTopCardPlayState();
         } else {
-          el.searchPlaylistsSection.style.display = 'none';
+          state.topResultSong = null;
+          if (el.topResultSpotlight) el.topResultSpotlight.style.display = 'none';
+        }
+
+        // Populate Songs List
+        if (el.searchList) {
+          el.searchList.innerHTML = '';
+          if (songs.length === 0) {
+            el.searchList.innerHTML = '<div style="padding:24px; color:var(--text-muted); text-align:center;">No songs found for "' + query + '". Tap a suggestion above or try another name.</div>';
+            return;
+          }
+          songs.forEach(s => el.searchList.appendChild(createSongRow(s, songs)));
+        }
+
+        // Populate Related Playlists & Albums Scroller in Search
+        if (el.searchPlaylistsSection && el.rowSearchPlaylists) {
+          el.rowSearchPlaylists.innerHTML = '';
+          const plTracks = songs.slice(1, 9);
+          if (plTracks.length >= 2) {
+            el.searchPlaylistsSection.style.display = 'block';
+            plTracks.forEach(s => {
+              const plCard = document.createElement('div');
+              plCard.className = 'mochy-square-card';
+              plCard.innerHTML = `
+                <div class="card-poster-wrap">
+                  <img class="card-poster-img" src="${s.thumbnail}" alt="${s.title}" loading="lazy" />
+                  <div class="card-play-overlay">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="#ffffff"><polygon points="8 5 19 12 8 19 8 5"></polygon></svg>
+                  </div>
+                </div>
+                <div class="card-title-text">${s.title}</div>
+                <div class="card-artist-text">${s.album || s.artist}</div>
+              `;
+              plCard.addEventListener('click', () => playSong(s, songs));
+              el.rowSearchPlaylists.appendChild(plCard);
+            });
+          } else {
+            el.searchPlaylistsSection.style.display = 'none';
+          }
+        }
+      } catch (err) {
+        console.error('Search failure:', err);
+        if (searchId === activeSearchSessionId && el.searchList) {
+          el.searchList.innerHTML = '<div style="padding:24px; color:var(--text-muted); text-align:center;">Network error searching songs. <button onclick="window.triggerSearch(\'' + query.replace(/'/g, "\\'") + '\', false)" style="background:var(--accent-green); color:#000; border:none; padding:6px 14px; border-radius:12px; margin-top:8px; font-weight:700; cursor:pointer;">Retry</button></div>';
         }
       }
     }

@@ -54,7 +54,9 @@ class MochyLyricsEngine {
 
     // 1. Local /api/v1/lyrics
     try {
-      const res = await fetch(`/api/v1/lyrics?track=${encodeURIComponent(cleanTitle)}&artist=${encodeURIComponent(cleanArtist)}`);
+      const res = await fetch(`/api/v1/lyrics?track=${encodeURIComponent(cleanTitle)}&artist=${encodeURIComponent(cleanArtist)}&id=${encodeURIComponent(cleanId)}`, {
+        signal: AbortSignal.timeout(4000)
+      });
       if (res.ok) {
         const d = await res.json();
         if (d.found && (d.syncedLyrics || d.plainLyrics)) {

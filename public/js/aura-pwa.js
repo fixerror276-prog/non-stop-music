@@ -5,26 +5,15 @@
 
   // Standalone PWA / WebAPK Detection
   function isStandaloneMode() {
-    const isStandaloneDisplay = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
-    const isIOSStandalone = window.navigator.standalone === true;
     const isAndroidTWA = document.referrer.includes('android-app://');
-    return Boolean(isStandaloneDisplay || isIOSStandalone || isAndroidTWA);
+    return Boolean(isAndroidTWA);
   }
 
   function applyStandaloneUI() {
     const stadiumBtn = document.getElementById('btn-stadium-install');
-    if (isStandaloneMode()) {
-      document.body.classList.add('is-standalone-pwa');
-      if (stadiumBtn) stadiumBtn.style.display = 'none';
-      const headerBtn = document.getElementById('aura-header-install-btn');
-      if (headerBtn) headerBtn.style.display = 'none';
-      console.log('📱 [WebAPK] App running in installed standalone mode - Install buttons hidden.');
-    } else {
-      document.body.classList.remove('is-standalone-pwa');
-      if (stadiumBtn) stadiumBtn.style.display = 'flex';
-      try {
-        localStorage.removeItem('nonstop_pwa_installed');
-      } catch (e) {}
+    if (stadiumBtn) {
+      // User requested download/install button must always remain accessible on web
+      stadiumBtn.style.display = 'flex';
     }
   }
 
@@ -62,9 +51,7 @@
     deferredPrompt = null;
     document.body.classList.add('is-standalone-pwa');
     const stadiumBtn = document.getElementById('btn-stadium-install');
-    if (stadiumBtn) stadiumBtn.style.display = 'none';
-    const headerBtn = document.getElementById('aura-header-install-btn');
-    if (headerBtn) headerBtn.style.display = 'none';
+    if (stadiumBtn) stadiumBtn.style.display = 'flex';
   });
 
   // 3. Show App Feature & Install Modal

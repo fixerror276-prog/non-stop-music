@@ -363,21 +363,13 @@ app.get('/api/v1/stream/resolve', async (req, res) => {
   const q = (req.query.q || '').trim();
   if (!q) return res.status(400).json({ error: 'Query required' });
 
-  // Special fast-path for popular search tracks like "tu chahiye"
-  if (q.toLowerCase().includes('tu chahiye')) {
-    return res.json({
-      success: true,
-      url: 'https://aac.saavncdn.com/093/fc77a4b6fadd4d2cc68af13975bed179_320.mp4',
-      duration: 214,
-      song: 'Tu Chahiye',
-      artist: 'Pritam & Atif Aslam',
-      bitrate: '320kbps'
-    });
-  }
-
   try {
-    const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(q)}&n=5&p=1`;
-    const apiRes = await fetch(saavnUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' } });
+    const cleanQ = q.replace(/&quot;/g, '').replace(/&amp;/g, '&').replace(/\(.*?\)/g, '').replace(/\[.*?\]/g, '').trim();
+    const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(cleanQ)}&n=5&p=1`;
+    const apiRes = await fetch(saavnUrl, { 
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+      signal: AbortSignal.timeout(3500)
+    });
     const json = await apiRes.json();
     const first = (json.results || [])[0];
     if (first && first.encrypted_media_url) {
@@ -397,7 +389,9 @@ app.get('/api/v1/stream/resolve', async (req, res) => {
 
   // Fallback to AuraMusic
   try {
-    const auraRes = await fetch(`https://auramusic-2026.vercel.app/api/saavn/search?q=${encodeURIComponent(q)}`);
+    const auraRes = await fetch(`https://auramusic-2026.vercel.app/api/saavn/search?q=${encodeURIComponent(q)}`, {
+      signal: AbortSignal.timeout(3500)
+    });
     const auraJson = await auraRes.json();
     const first = (auraJson.results || [])[0];
     if (first && first.encrypted_media_url) {
@@ -582,60 +576,82 @@ app.get('/api/v1/search', async (req, res) => {
   });
 });
 
-// 3. Synchronized Lyrics API (LRCLIB Integration with smart matching)
-app.get('/api/v1/lyrics', (req, res) => {
-  const trackName = (req.query.track || '').replace(/\(.*\)|\[.*\]|- Single|- From.*/g, '').trim();
-  const artistName = (req.query.artist || '').split(/,|&|feat/i)[0].trim();
+// 3. Synchronized Lyrics API (LRCLIB & JioSaavn Smart Dual Matcher)
+app.get('/api/v1/lyrics', async (req, res) => {
+  const rawTrack = (req.query.track || '').replace(/\(.*\)|\[.*\]|- Single|- From.*/g, '').replace(/&quot;/g, '"').trim();
+  const rawArtist = (req.query.artist || '').split(/,|&|feat/i)[0].trim();
+  const lyricsId = (req.query.id || '').trim();
 
-  if (!trackName) {
+  if (!rawTrack) {
     return res.status(400).json({ error: 'track name required' });
   }
 
-  const url = `https://lrclib.net/api/get?track_name=${encodeURIComponent(trackName)}&artist_name=${encodeURIComponent(artistName)}`;
-  
-  const request = https.get(url, { headers: { 'User-Agent': 'FreefyClone/1.0' } }, apiRes => {
-    let data = '';
-    apiRes.on('data', chunk => data += chunk);
-    apiRes.on('end', () => {
-      if (apiRes.statusCode === 200) {
-        try {
-          const json = JSON.parse(data);
-          if (json.syncedLyrics || json.plainLyrics) {
-            return res.json({
-              found: true,
-              plainLyrics: json.plainLyrics,
-              syncedLyrics: json.syncedLyrics
-            });
-          }
-        } catch (e) {}
+  // 1. Try LRCLIB exact match
+  try {
+    const lrcUrl = `https://lrclib.net/api/get?track_name=${encodeURIComponent(rawTrack)}&artist_name=${encodeURIComponent(rawArtist)}`;
+    const lrcRes = await fetch(lrcUrl, {
+      headers: { 'User-Agent': 'NonStopMusic/1.0' },
+      signal: AbortSignal.timeout(3000)
+    });
+    if (lrcRes.ok) {
+      const json = await lrcRes.json();
+      if (json.syncedLyrics || json.plainLyrics) {
+        return res.json({
+          found: true,
+          plainLyrics: json.plainLyrics,
+          syncedLyrics: json.syncedLyrics
+        });
       }
-      
-      // Fallback synthetic synced lyrics for instant display
-      const mockSynced = [
-        '[00:00.00] ♪ Instrumental Intro ♪',
-        '[00:05.00] In the rhythm of the beat, feeling so alive',
-        '[00:10.00] Freefy playing all your favorites with no ads in sight',
-        '[00:15.00] Turn the volume up, let the harmony drive',
-        '[00:20.00] Memories and melodies flashing bright',
-        '[00:25.00] ♪ Instrumental Chorus ♪',
-        '[00:30.00] Seamless sound streaming everywhere you go',
-        '[00:35.00] Freefy music flowing on repeat'
-      ].join('\n');
+    }
+  } catch (e) {}
 
-      return res.json({
-        found: true,
-        plainLyrics: mockSynced.replace(/\[\d{2}:\d{2}\.\d{2}\] /g, ''),
-        syncedLyrics: mockSynced
+  // 2. Try LRCLIB search
+  try {
+    const lrcSearchUrl = `https://lrclib.net/api/search?q=${encodeURIComponent(rawTrack + ' ' + rawArtist)}`;
+    const lrcSearchRes = await fetch(lrcSearchUrl, {
+      headers: { 'User-Agent': 'NonStopMusic/1.0' },
+      signal: AbortSignal.timeout(3000)
+    });
+    if (lrcSearchRes.ok) {
+      const list = await lrcSearchRes.json();
+      if (Array.isArray(list) && list.length > 0) {
+        const match = list.find(item => item.syncedLyrics || item.plainLyrics) || list[0];
+        if (match && (match.syncedLyrics || match.plainLyrics)) {
+          return res.json({
+            found: true,
+            plainLyrics: match.plainLyrics,
+            syncedLyrics: match.syncedLyrics
+          });
+        }
+      }
+    }
+  } catch (e) {}
+
+  // 3. Try JioSaavn official lyrics
+  if (lyricsId) {
+    try {
+      const saavnLyricsUrl = `https://www.jiosaavn.com/api.php?__call=lyrics.getLyrics&_format=json&cc=in&_marker=0&lyrics_id=${encodeURIComponent(lyricsId)}`;
+      const saavnRes = await fetch(saavnLyricsUrl, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(2500)
       });
-    });
-  });
+      if (saavnRes.ok) {
+        const sJson = await saavnRes.json();
+        if (sJson && sJson.lyrics) {
+          const plain = sJson.lyrics.replace(/<br\s*\/?>/gi, '\n');
+          return res.json({
+            found: true,
+            plainLyrics: plain,
+            syncedLyrics: null
+          });
+        }
+      }
+    } catch (e) {}
+  }
 
-  request.on('error', () => {
-    res.json({
-      found: true,
-      plainLyrics: 'Freefy Music Streaming - Enjoy high quality audio',
-      syncedLyrics: '[00:00.00] ♪ Freefy Stream Active ♪\n[00:05.00] Enjoy the music without audio ads'
-    });
+  return res.json({
+    found: false,
+    message: 'Lyrics not available for this track'
   });
 });
 

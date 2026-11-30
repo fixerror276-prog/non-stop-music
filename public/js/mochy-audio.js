@@ -131,18 +131,27 @@ class MochyAudioEngine {
       streamUrl = null;
     }
 
-    if (!streamUrl || (!streamUrl.startsWith('http') && !streamUrl.startsWith('/'))) {
+    // Resolve direct 320kbps CDN URL if not already a full CDN mp4 link
+    if (!streamUrl || !streamUrl.startsWith('https://aac.saavncdn.com')) {
+      try {
+        const resolved = await this.resolveStreamUrl(track);
+        if (resolved) {
+          streamUrl = resolved;
+          track.src = resolved;
+          track.streamUrl = resolved;
+        }
+      } catch (e) {}
+    }
+
+    if (!streamUrl) {
       const q = `${track.title || track.name || ''} ${track.artist || ''}`.trim();
       streamUrl = `/api/yt/stream?id=${encodeURIComponent(track.id || '')}&q=${encodeURIComponent(q)}`;
     }
 
     try {
-      // Avoid interrupting the audio element if the exact same stream is already loaded
-      if (this.audio.src !== streamUrl) {
-        this.audio.pause();
-        this.audio.src = streamUrl;
-        this.audio.load();
-      }
+      this.audio.pause();
+      this.audio.src = streamUrl;
+      this.audio.load();
 
       const p = this.audio.play();
       if (p !== undefined) {
@@ -152,13 +161,12 @@ class MochyAudioEngine {
       console.warn('[MochyAudio] Primary play attempt error:', err.message);
       // Fast fallback resolution
       try {
-        const resolved = await this.resolveStreamUrl(track);
-        if (resolved && resolved !== this.audio.src) {
-          this.audio.src = resolved;
-          this.audio.load();
-          const p2 = this.audio.play();
-          if (p2 !== undefined) await p2;
-        }
+        const q = `${track.title || track.name || ''} ${track.artist || ''}`.trim();
+        const fallbackUrl = `/api/yt/stream?id=${encodeURIComponent(track.id || '')}&q=${encodeURIComponent(q)}`;
+        this.audio.src = fallbackUrl;
+        this.audio.load();
+        const p2 = this.audio.play();
+        if (p2 !== undefined) await p2;
       } catch (e2) {
         console.warn('[MochyAudio] Secondary play fallback error:', e2.message);
       }
