@@ -28,6 +28,8 @@ class MochyAudioEngine {
     this.onTrackEndedCallback = null;
     this.onStateChangeCallback = null;
     this.onErrorCallback = null;
+    this.onNextTrackCallback = null;
+    this.onPrevTrackCallback = null;
 
     this._setupListeners();
   }
@@ -65,7 +67,10 @@ class MochyAudioEngine {
   }
 
   _setupListeners() {
+    this._initMediaSession();
+
     this.audio.addEventListener('timeupdate', () => {
+      this._updatePositionState();
       if (this.onTimeUpdateCallback) {
         this.onTimeUpdateCallback(this.audio.currentTime, this.audio.duration || 0);
       }
@@ -73,15 +78,18 @@ class MochyAudioEngine {
 
     this.audio.addEventListener('play', () => {
       this._updateMediaSessionState('playing');
+      this._updatePositionState();
       if (this.onStateChangeCallback) this.onStateChangeCallback(true);
     });
 
     this.audio.addEventListener('pause', () => {
       this._updateMediaSessionState('paused');
+      this._updatePositionState();
       if (this.onStateChangeCallback) this.onStateChangeCallback(false);
     });
 
     this.audio.addEventListener('ended', () => {
+      this._updatePositionState();
       if (this.onTrackEndedCallback) this.onTrackEndedCallback();
     });
 
@@ -257,28 +265,132 @@ class MochyAudioEngine {
     }
   }
 
-  _updateMediaSessionMetadata(track) {
+  _initMediaSession() {
     if (!('mediaSession' in navigator)) return;
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: track.title || 'Unknown Title',
-      artist: track.artist || 'Mochy Music',
-      album: track.album || 'Mochy Music Experience',
-      artwork: [
-        { src: track.thumbnail || '/icon-192.png', sizes: '192x192', type: 'image/png' },
-        { src: track.thumbnail || '/icon-512.png', sizes: '512x512', type: 'image/png' }
-      ]
+
+    const safeSetHandler = (action, handler) => {
+      try {
+        navigator.mediaSession.setActionHandler(action, handler);
+      } catch (e) {
+        // Safe catch for actions not supported on older browsers
+      }
+    };
+
+    safeSetHandler('play', async () => {
+      try {
+        await this.audio.play();
+        this._updateMediaSessionState('playing');
+      } catch (e) {
+        this.togglePlay();
+      }
     });
 
-    navigator.mediaSession.setActionHandler('play', () => this.togglePlay());
-    navigator.mediaSession.setActionHandler('pause', () => this.togglePlay());
-    navigator.mediaSession.setActionHandler('seekto', (details) => {
-      if (details.seekTime !== undefined) this.seek(details.seekTime);
+    safeSetHandler('pause', () => {
+      try {
+        this.audio.pause();
+        this._updateMediaSessionState('paused');
+      } catch (e) {}
     });
+
+    safeSetHandler('previoustrack', () => {
+      if (typeof this.onPrevTrackCallback === 'function') {
+        this.onPrevTrackCallback();
+      } else if (typeof window.playPrev === 'function') {
+        window.playPrev();
+      }
+    });
+
+    safeSetHandler('nexttrack', () => {
+      if (typeof this.onNextTrackCallback === 'function') {
+        this.onNextTrackCallback();
+      } else if (typeof window.playNext === 'function') {
+        window.playNext();
+      }
+    });
+
+    safeSetHandler('seekto', (details) => {
+      if (details && details.seekTime !== undefined && !isNaN(details.seekTime)) {
+        this.seek(details.seekTime);
+        this._updatePositionState();
+      }
+    });
+
+    safeSetHandler('seekbackward', (details) => {
+      const skip = (details && details.seekOffset) || 10;
+      this.seek(Math.max(0, (this.audio.currentTime || 0) - skip));
+      this._updatePositionState();
+    });
+
+    safeSetHandler('seekforward', (details) => {
+      const skip = (details && details.seekOffset) || 10;
+      this.seek(Math.min(this.audio.duration || 0, (this.audio.currentTime || 0) + skip));
+      this._updatePositionState();
+    });
+
+    safeSetHandler('stop', () => {
+      try {
+        this.audio.pause();
+        this.seek(0);
+        this._updateMediaSessionState('none');
+      } catch (e) {}
+    });
+  }
+
+  _updatePositionState() {
+    if (!('mediaSession' in navigator) || typeof navigator.mediaSession.setPositionState !== 'function') return;
+    try {
+      const dur = this.audio.duration;
+      if (dur && !isNaN(dur) && isFinite(dur) && dur > 0) {
+        const cur = Math.min(Math.max(0, this.audio.currentTime || 0), dur);
+        navigator.mediaSession.setPositionState({
+          duration: dur,
+          playbackRate: this.audio.playbackRate || 1.0,
+          position: cur
+        });
+      }
+    } catch (e) {
+      // Ignore transient position timing sync errors
+    }
+  }
+
+  _updateMediaSessionMetadata(track) {
+    if (!('mediaSession' in navigator) || !track) return;
+    try {
+      const title = track.title || 'Non Stop Music';
+      const artist = track.artist || 'Non Stop Music';
+      const album = track.album || 'Lossless HD Audio';
+      const rawThumb = track.thumbnail || '/icon-512.png';
+      const thumbUrl = (rawThumb.startsWith('http') || rawThumb.startsWith('data:'))
+        ? rawThumb
+        : (window.location.origin + (rawThumb.startsWith('/') ? '' : '/') + rawThumb);
+
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: title,
+        artist: artist,
+        album: album,
+        artwork: [
+          { src: thumbUrl, sizes: '96x96', type: 'image/jpeg' },
+          { src: thumbUrl, sizes: '128x128', type: 'image/jpeg' },
+          { src: thumbUrl, sizes: '192x192', type: 'image/jpeg' },
+          { src: thumbUrl, sizes: '256x256', type: 'image/jpeg' },
+          { src: thumbUrl, sizes: '384x384', type: 'image/jpeg' },
+          { src: thumbUrl, sizes: '512x512', type: 'image/jpeg' }
+        ]
+      });
+
+      // Always re-ensure action handlers (previoustrack & nexttrack) are attached
+      this._initMediaSession();
+      this._updatePositionState();
+    } catch (e) {
+      console.warn('[MochyAudio] Error setting MediaMetadata:', e.message);
+    }
   }
 
   _updateMediaSessionState(state) {
     if ('mediaSession' in navigator) {
-      navigator.mediaSession.playbackState = state;
+      try {
+        navigator.mediaSession.playbackState = state;
+      } catch (e) {}
     }
   }
 }

@@ -95,6 +95,7 @@
     queueIndex: 0,
     likedSongs: storedLiked,
     history: storedHistory,
+    playHistoryStack: [],
     isShuffle: false,
     repeatMode: 'off',
     activeHeroSong: null,
@@ -433,10 +434,24 @@
   }
 
   // Play a song
-  async function playSong(song, newQueue = null, isCuratedQueue = false) {
+  async function playSong(song, newQueue = null, isCuratedQueue = false, isPrevNav = false) {
     if (!song) return;
 
-    if (newQueue && isCuratedQueue) {
+    // Track playback history stack for seamless backward traversal
+    if (!isPrevNav && state.currentTrack && state.currentTrack.id !== song.id) {
+      if (!Array.isArray(state.playHistoryStack)) state.playHistoryStack = [];
+      state.playHistoryStack.push(state.currentTrack);
+      if (state.playHistoryStack.length > 50) state.playHistoryStack.shift();
+    }
+
+    if (Array.isArray(newQueue) && newQueue.length > 0) {
+      state.queue = [...newQueue];
+      state.queueIndex = state.queue.findIndex(s => s.id === song.id);
+      if (state.queueIndex === -1) {
+        state.queue.unshift(song);
+        state.queueIndex = 0;
+      }
+    } else if (newQueue && isCuratedQueue) {
       state.queue = [...newQueue];
       state.queueIndex = state.queue.findIndex(s => s.id === song.id);
       if (state.queueIndex === -1) {
@@ -497,7 +512,7 @@
   }
 
   function playNext() {
-    if (state.queue.length === 0) return;
+    if (!state.queue || state.queue.length === 0) return;
     if (state.repeatMode === 'one') {
       window.MochyAudio.seek(0);
       window.MochyAudio.togglePlay();
@@ -527,16 +542,47 @@
   }
 
   function playPrev() {
-    if (window.MochyAudio.audio.currentTime > 3) {
-      window.MochyAudio.seek(0);
+    // 1. If we are currently beyond index 0 in the active queue, go directly to previous song in queue
+    if (state.queueIndex > 0 && Array.isArray(state.queue) && state.queue.length > 0) {
+      state.queueIndex--;
+      playSong(state.queue[state.queueIndex], state.queue, true, true);
       return;
     }
-    if (state.queueIndex > 0) {
-      state.queueIndex--;
-      playSong(state.queue[state.queueIndex]);
-    } else {
-      window.MochyAudio.seek(0);
+
+    // 2. If at index 0 of current queue, check songs played earlier in this session
+    if (Array.isArray(state.playHistoryStack) && state.playHistoryStack.length > 0) {
+      const prevTrack = state.playHistoryStack.pop();
+      if (prevTrack && (!state.currentTrack || prevTrack.id !== state.currentTrack.id)) {
+        const idx = state.queue ? state.queue.findIndex(s => s.id === prevTrack.id) : -1;
+        if (idx !== -1) {
+          state.queueIndex = idx;
+          playSong(state.queue[state.queueIndex], state.queue, true, true);
+        } else {
+          playSong(prevTrack, null, false, true);
+        }
+        return;
+      }
     }
+
+    // 3. Fallback to persisted recent history (songs listened to before)
+    if (Array.isArray(state.history) && state.history.length > 1) {
+      const currentId = state.currentTrack ? state.currentTrack.id : null;
+      const prevTrack = state.history.find(s => s.id !== currentId);
+      if (prevTrack) {
+        playSong(prevTrack, null, false, true);
+        return;
+      }
+    }
+
+    // 4. If repeatMode is 'all' and queue has multiple tracks, wrap around to last
+    if (state.repeatMode === 'all' && Array.isArray(state.queue) && state.queue.length > 1) {
+      state.queueIndex = state.queue.length - 1;
+      playSong(state.queue[state.queueIndex], state.queue, true, true);
+      return;
+    }
+
+    // 5. If this is truly the only song, seek to 0
+    window.MochyAudio.seek(0);
   }
 
   function updateLikeStatus(id) {
@@ -2497,6 +2543,18 @@
     window.MochyAudio.onTrackEndedCallback = () => {
       playNext();
     };
+
+    window.MochyAudio.onNextTrackCallback = () => {
+      playNext();
+    };
+
+    window.MochyAudio.onPrevTrackCallback = () => {
+      playPrev();
+    };
+
+    // Expose for external and lockscreen handlers
+    window.playNext = playNext;
+    window.playPrev = playPrev;
   }
 
   // =========================================================================
