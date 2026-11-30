@@ -1017,14 +1017,9 @@
       e.preventDefault();
       e.stopPropagation();
 
-      // 1. Prime audio synchronously inside direct user touch (prevents mobile autoplay block)
-      if (window.MochyAudio && window.MochyAudio.primeAudio) {
-        window.MochyAudio.primeAudio();
-      }
+      showToast(`Loading ${pl.title}...`);
 
-      showToast(`Playing ${pl.title}...`);
-
-      // 2. Gently update pill badges without wiping DOM mid-interaction
+      // 1. Gently update pill badges without wiping DOM mid-interaction
       const clean = String(pl.title).replace(/&quot;/g, '').replace(/\(.*\)/g, '').replace(/\[.*\]/g, '').trim();
       const label = clean.length > 16 ? clean.slice(0, 16) + '...' : clean;
       const hubPill = document.getElementById('hub-taste-pill');
@@ -1032,30 +1027,16 @@
       if (hubPill) hubPill.textContent = `✨ ${label}`;
       if (homePill) homePill.textContent = `✨ ${label}`;
 
-      // 3. Instant seed playback if available
-      if (pl.initialSong) {
-        playSong(pl.initialSong, [pl.initialSong], true);
-      } else {
-        const seedSong = {
-          id: 'seed_' + Math.random().toString(36).substring(7),
-          title: pl.title,
-          artist: pl.caption || 'Top Artist',
-          thumbnail: pl.thumbnail,
-          streamUrl: `/api/yt/stream?id=&q=${encodeURIComponent(pl.query)}`,
-          src: `/api/yt/stream?id=&q=${encodeURIComponent(pl.query)}`
-        };
-        playSong(seedSong, [seedSong], true);
-      }
-
-      // 4. Fetch full playlist tracks in background & build seamless queue
+      // 2. Fetch full playlist tracks and play song 0
       try {
         const songs = await searchSongs(pl.query);
         if (songs && songs.length > 0) {
-          state.queue = [...songs];
-          state.queueIndex = 0;
-          if (!pl.initialSong || songs[0].id !== state.currentTrack?.id) {
-            playSong(songs[0], songs, true);
-          }
+          playSong(songs[0], songs, true);
+        } else if (pl.initialSong) {
+          playSong(pl.initialSong, [pl.initialSong], true);
+        } else {
+          triggerSearch(pl.query, true);
+          switchScreen('search');
         }
       } catch (err) {
         console.warn('Suggested playlist load error:', err);
@@ -1373,28 +1354,11 @@
     slides.forEach((slide) => {
       slide.style.cursor = 'pointer';
       const playSlideSong = async () => {
-        // 1. Prime audio synchronously inside direct user touch (prevents mobile autoplay block)
-        if (window.MochyAudio && window.MochyAudio.primeAudio) {
-          window.MochyAudio.primeAudio();
-        }
-
         const query = slide.dataset.query || slide.querySelector('.hero-view-btn')?.dataset.query || slide.querySelector('.hero-title')?.textContent || '';
         const title = (slide.querySelector('.hero-title')?.textContent || '').split('•')[0].replace(/\(.*?\)/g, '').trim();
         const artist = (slide.querySelector('.hero-artist-name')?.textContent || '').trim();
-        const img = slide.querySelector('.hero-bg-single')?.src || '';
 
-        if (window.showToast) window.showToast(`Playing ${title || query.replace(/•.*$/, '').trim()}...`);
-
-        // Instant seed playback
-        const seedHero = {
-          id: 'hero_' + Math.random().toString(36).substring(7),
-          title: title || query,
-          artist: artist || 'Featured Artist',
-          thumbnail: img || '/icon-192.png',
-          streamUrl: `/api/yt/stream?id=&q=${encodeURIComponent(query)}`,
-          src: `/api/yt/stream?id=&q=${encodeURIComponent(query)}`
-        };
-        playSong(seedHero, [seedHero]);
+        if (window.showToast) window.showToast(`Loading ${title || query.replace(/•.*$/, '').trim()}...`);
 
         try {
           let songs = await searchSongs(query);
@@ -1406,11 +1370,7 @@
           }
 
           if (songs && songs.length > 0) {
-            state.queue = [...songs];
-            state.queueIndex = 0;
-            if (songs[0].id !== state.currentTrack?.id) {
-              playSong(songs[0], songs);
-            }
+            playSong(songs[0], songs, true);
           }
         } catch (e) {}
       };

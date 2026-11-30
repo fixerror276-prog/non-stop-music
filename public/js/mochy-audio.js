@@ -11,13 +11,8 @@ class MochyAudioEngine {
   constructor() {
     this.audio = new Audio();
     this.audio.preload = 'auto';
-
-    this.audioCtx = null;
-    this.sourceNode = null;
-    this.bassFilter = null;
-    this.trebleFilter = null;
-    this.gainNode = null;
-    this.isAudioCtxInitialized = false;
+    this.audio.volume = 1.0;
+    this.audio.muted = false;
 
     this.currentTrack = null;
     this.preloadedTrack = null;
@@ -32,60 +27,6 @@ class MochyAudioEngine {
     this.onPrevTrackCallback = null;
 
     this._setupListeners();
-  }
-
-  _initAudioContext() {
-    if (this.isAudioCtxInitialized) return;
-    try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      this.audioCtx = new AudioCtx();
-      this.sourceNode = this.audioCtx.createMediaElementSource(this.audio);
-
-      this.bassFilter = this.audioCtx.createBiquadFilter();
-      this.bassFilter.type = 'lowshelf';
-      this.bassFilter.frequency.value = 100;
-      this.bassFilter.gain.value = 0;
-
-      this.trebleFilter = this.audioCtx.createBiquadFilter();
-      this.trebleFilter.type = 'highshelf';
-      this.trebleFilter.frequency.value = 8000;
-      this.trebleFilter.gain.value = 0;
-
-      this.gainNode = this.audioCtx.createGain();
-      this.gainNode.gain.value = 1.0;
-
-      this.sourceNode.connect(this.bassFilter);
-      this.bassFilter.connect(this.trebleFilter);
-      this.trebleFilter.connect(this.gainNode);
-      this.gainNode.connect(this.audioCtx.destination);
-
-      this.isAudioCtxInitialized = true;
-    } catch (e) {
-      console.warn('[MochyAudio] AudioContext init skipped/fallback to direct:', e.message);
-    }
-  }
-
-  /**
-   * Prime & unlock audio synchronously inside direct physical user gesture/tap
-   * Bypasses strict mobile browser (Android Chrome / iOS) autoplay restrictions
-   */
-  primeAudio() {
-    try {
-      this._initAudioContext();
-      if (this.audioCtx && this.audioCtx.state === 'suspended') {
-        this.audioCtx.resume();
-      }
-      if (this.audio) {
-        if (!this.audio.src) {
-          this.audio.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
-        }
-        const p = this.audio.play();
-        if (p !== undefined) {
-          p.catch(() => {});
-        }
-      }
-    } catch (e) {}
   }
 
   _setupListeners() {
@@ -179,6 +120,8 @@ class MochyAudioEngine {
     }
 
     try {
+      this.audio.volume = 1.0;
+      this.audio.muted = false;
       this.audio.pause();
       this.audio.src = streamUrl;
       this.audio.load();
@@ -193,6 +136,8 @@ class MochyAudioEngine {
       try {
         const q = `${track.title || track.name || ''} ${track.artist || ''}`.trim();
         const fallbackUrl = `/api/yt/stream?id=${encodeURIComponent(track.id || '')}&q=${encodeURIComponent(q)}`;
+        this.audio.volume = 1.0;
+        this.audio.muted = false;
         this.audio.src = fallbackUrl;
         this.audio.load();
         const p2 = this.audio.play();
