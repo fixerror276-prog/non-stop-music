@@ -10,3 +10,9 @@ cdp-temp-profile*
 
 .wrangler/
 .dev.vars
+
+.bla-hardened/
+**/.bla-hardened/
+
+.bla-dist/
+
