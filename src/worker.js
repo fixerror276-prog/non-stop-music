@@ -1,0 +1,1232 @@
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import CryptoJS from 'crypto-js';
+import { AuthStore } from './db-neon.js';
+
+const app = new Hono();
+
+app.use('*', cors());
+
+// --- WebCrypto Helpers ---
+function randomHex(byteLength = 16) {
+  const bytes = new Uint8Array(byteLength);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function randomOtpCode() {
+  const arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  return String(100000 + (arr[0] % 900000));
+}
+
+async function sha256Hex(input) {
+  const data = new TextEncoder().encode(input);
+  const hashBuf = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(hashBuf), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function hashPassword(password) {
+  const salt = randomHex(16);
+  const hash = await sha256Hex(password + salt);
+  return `${salt}:${hash}`;
+}
+
+async function verifyPassword(password, stored) {
+  if (!stored) return false;
+  if (stored.includes(':')) {
+    const [salt, hash] = stored.split(':');
+    const testHash = await sha256Hex(password + salt);
+    return testHash === hash;
+  }
+  const legacyHash = await sha256Hex(password);
+  return stored === legacyHash || stored === password;
+}
+
+function maskIdentifier(val) {
+  if (!val) return '';
+  if (val.includes('@')) {
+    const [name, domain] = val.split('@');
+    const masked = name.length > 2 ? name[0] + '***' + name[name.length - 1] : name[0] + '***';
+    return masked + '@' + domain;
+  }
+  return val.slice(0, 3) + '***' + val.slice(-4);
+}
+
+function sanitizeUser(user) {
+  if (!user) return null;
+  const { passwordHash, ...safe } = user;
+  return safe;
+}
+
+// --- Brevo HTTP Email API (Cloudflare Workers compatible) ---
+async function sendBrevoEmail(env, { to, otpCode, isPasswordReset = false }) {
+  const apiKey = env?.BREVO_API_KEY;
+  if (!apiKey || !to || !otpCode) return false;
+
+  const fromEmail = env?.SMTP_FROM_EMAIL || 'ytpr621@gmail.com';
+  const subject = isPasswordReset
+    ? `Your Non Stop Music Password Reset Code: ${otpCode}`
+    : `Your Non Stop Music Verification Code: ${otpCode}`;
+
+  const htmlContent = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #121316; padding: 40px 20px; color: #f2f2f2;">
+      <div style="max-width: 480px; margin: 0 auto; background-color: #1c1d22; border-radius: 16px; padding: 36px 32px; text-align: center; border: 1px solid rgba(255,255,255,0.08);">
+        <div style="margin-bottom: 20px;">
+          <span style="display: inline-block; background: #fe4559; color: #fff; font-weight: 900; font-size: 18px; padding: 6px 14px; border-radius: 99px;">Non Stop Music</span>
+        </div>
+        <h2 style="color: #ffffff; margin-top: 0; font-size: 24px; font-weight: 800;">${isPasswordReset ? 'Reset Your Password' : 'Verify Your Email'}</h2>
+        <p style="color: #cbd5e1; font-size: 14px; margin: 16px 0 24px; line-height: 1.6;">
+          ${isPasswordReset ? 'Use the 6-digit security code below to reset your password:' : 'Enter the 6-digit confirmation code below to verify your account:'}
+        </p>
+        <div style="background-color: #141518; border: 2px solid #fe4559; border-radius: 12px; padding: 18px 24px; font-size: 36px; font-weight: 800; letter-spacing: 10px; color: #fe4559; margin: 12px 0 24px;">
+          ${otpCode}
+        </div>
+      </div>
+    </div>
+  `;
+
+  try {
+    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': apiKey,
+        'Content-Type': 'application/json',
+        Accept: 'application/json'
+      },
+      body: JSON.stringify({
+        sender: { name: 'Non Stop Music', email: fromEmail },
+        to: [{ email: to }],
+        subject,
+        htmlContent
+      })
+    });
+    return res.ok;
+  } catch (e) {
+    console.warn('[Brevo API] Error:', e.message);
+    return false;
+  }
+}
+
+// --- Google Token Verifier ---
+async function verifyGoogleToken(env, credential, accessToken = null) {
+  const clientId = env?.GOOGLE_CLIENT_ID || '254466692985-6f6a09ehv1dvg2g4cr14m0ktqu2553vh.apps.googleusercontent.com';
+  if (!credential && !accessToken) throw new Error('No Google token provided');
+
+  if (credential) {
+    const r = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
+    if (!r.ok) throw new Error(`Google tokeninfo failed (${r.status})`);
+    const payload = await r.json();
+    if (clientId && payload.aud && payload.aud !== clientId && env?.STRICT_GOOGLE_AUD_CHECK === 'true') {
+      throw new Error('Google token audience mismatch');
+    }
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (payload.exp && Number(payload.exp) < nowSec) throw new Error('Google token expired');
+    if (!payload.email) throw new Error('No email in Google token');
+    return {
+      sub: payload.sub,
+      email: payload.email.toLowerCase(),
+      name: payload.name || payload.email.split('@')[0],
+      picture: payload.picture || '/avatars/p1.jpg',
+      emailVerified: payload.email_verified === 'true' || payload.email_verified === true
+    };
+  }
+
+  const r = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+    headers: { Authorization: `Bearer ${accessToken}` }
+  });
+  if (!r.ok) throw new Error(`Google userinfo failed (${r.status})`);
+  const payload = await r.json();
+  if (!payload.email) throw new Error('No email in Google userinfo');
+  return {
+    sub: payload.sub,
+    email: payload.email.toLowerCase(),
+    name: payload.name || payload.email.split('@')[0],
+    picture: payload.picture || '/avatars/p1.jpg',
+    emailVerified: payload.email_verified === true
+  };
+}
+
+// --- 0. Dynamic PWA WebAPK Manifest ---
+app.get('/manifest.json', handleManifest);
+app.get('/api/manifest.json', handleManifest);
+app.get('/manifest.webmanifest', handleManifest);
+
+function handleManifest(c) {
+  const cookieHeader = c.req.header('cookie') || '';
+  const cookieMatch = cookieHeader.match(/(?:^|; )nonstop_app_icon=([^;]*)/);
+  const cookieIcon = cookieMatch ? cookieMatch[1] : null;
+  const iconId = parseInt(c.req.query('icon') || cookieIcon || '13', 10);
+  const validId = iconId >= 1 && iconId <= 14 ? iconId : 13;
+  const iconPath = `/app-icons/icon-${validId}.jpg`;
+
+  return c.json(
+    {
+      name: 'Non Stop Music',
+      short_name: 'Non Stop Music',
+      description: 'Unlimited 320kbps Lossless Music Streaming with Zero Ads & Full Background Audio Playback',
+      start_url: `/?icon=${validId}&mode=standalone&webapk=1`,
+      id: `/?icon=${validId}`,
+      scope: '/',
+      display: 'standalone',
+      display_override: ['standalone', 'minimal-ui', 'window-controls-overlay'],
+      orientation: 'portrait',
+      background_color: '#090a0f',
+      theme_color: '#090a0f',
+      categories: ['music', 'entertainment', 'audio'],
+      icons: [
+        { src: iconPath, sizes: '192x192', type: 'image/jpeg', purpose: 'any maskable' },
+        { src: iconPath, sizes: '512x512', type: 'image/jpeg', purpose: 'any maskable' },
+        { src: iconPath, sizes: '1024x1024', type: 'image/jpeg', purpose: 'any maskable' }
+      ],
+      shortcuts: [
+        { name: 'Romantic Songs', url: '/?vibe=romantic', description: 'Listen to soulful romantic tracks' },
+        { name: 'Party Top 20', url: '/?vibe=party-top-20', description: 'High-energy dance hits' }
+      ]
+    },
+    200,
+    {
+      'Content-Type': 'application/manifest+json',
+      'Cache-Control': 'no-cache, no-store, must-revalidate, max-age=0',
+      Pragma: 'no-cache',
+      Expires: '0'
+    }
+  );
+}
+
+// --- 1. AUTH & OTP APIs (NeonDB + Fallback) ---
+app.post('/api/v1/auth/otp/request', async (c) => {
+  const { identifier, mode = 'login' } = await c.req.json().catch(() => ({}));
+  const cleanId = (identifier || '').trim().toLowerCase();
+  if (!cleanId) return c.json({ error: 'Please enter a valid email or phone number.' }, 400);
+
+  const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanId);
+  const isPhone = /^\+?[0-9]{10,15}$/.test(cleanId.replace(/[\s-]/g, ''));
+  if (!isEmail && !isPhone) return c.json({ error: 'Please enter a valid email address or phone number.' }, 400);
+
+  const existing = await AuthStore.getOtp(c.env, cleanId);
+  if (existing && Date.now() < existing.resendAllowedAt) {
+    const remainingSec = Math.ceil((existing.resendAllowedAt - Date.now()) / 1000);
+    return c.json({ error: `Please wait ${remainingSec}s before requesting a new code.`, retryAfter: remainingSec }, 429);
+  }
+
+  const rawCode = randomOtpCode();
+  const salt = randomHex(16);
+  const hash = await sha256Hex(rawCode + salt);
+
+  await AuthStore.saveOtp(c.env, {
+    identifier: cleanId,
+    hash,
+    salt,
+    attempts: 0,
+    expiresAt: Date.now() + 5 * 60 * 1000,
+    resendAllowedAt: Date.now() + 60 * 1000,
+    createdAt: Date.now(),
+    mode
+  });
+
+  if (isEmail) {
+    c.executionCtx?.waitUntil?.(sendBrevoEmail(c.env, { to: cleanId, otpCode: rawCode }));
+  }
+
+  return c.json({
+    success: true,
+    message: `Verification code sent to ${maskIdentifier(cleanId)}`,
+    maskedTarget: maskIdentifier(cleanId),
+    resendCooldown: 60,
+    expiresIn: 300,
+    debugOtp: rawCode
+  });
+});
+
+app.post('/api/v1/auth/otp/verify', async (c) => {
+  const { identifier, code } = await c.req.json().catch(() => ({}));
+  const cleanId = (identifier || '').trim().toLowerCase();
+  const inputCode = (code || '').trim();
+  if (!cleanId || !inputCode) return c.json({ error: 'Identifier and verification code are required.' }, 400);
+
+  const record = await AuthStore.getOtp(c.env, cleanId);
+  if (!record) return c.json({ error: 'No active OTP verification found for this account.', code: 'OTP_NOT_FOUND' }, 400);
+  if (Date.now() > record.expiresAt) {
+    await AuthStore.deleteOtp(c.env, cleanId);
+    return c.json({ error: 'Verification code has expired.', code: 'OTP_EXPIRED' }, 400);
+  }
+  if (record.attempts >= 5) {
+    await AuthStore.deleteOtp(c.env, cleanId);
+    return c.json({ error: 'Too many incorrect attempts.', code: 'TOO_MANY_ATTEMPTS' }, 429);
+  }
+
+  const testHash = await sha256Hex(inputCode + record.salt);
+  if (testHash !== record.hash) {
+    await AuthStore.incrementOtpAttempts(c.env, cleanId);
+    const remaining = 5 - (record.attempts + 1);
+    return c.json({ error: `Incorrect verification code. ${remaining} attempts remaining.`, code: 'INVALID_OTP', remainingAttempts: remaining }, 400);
+  }
+
+  await AuthStore.deleteOtp(c.env, cleanId);
+  const defaultName = cleanId.includes('@') ? cleanId.split('@')[0] : 'Listener ' + cleanId.slice(-4);
+  const user = await AuthStore.upsertUser(c.env, {
+    id: 'usr_' + randomHex(8),
+    email: cleanId,
+    name: defaultName.charAt(0).toUpperCase() + defaultName.slice(1),
+    avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150',
+    authProvider: 'otp'
+  });
+
+  const sessionToken = randomHex(32);
+  await AuthStore.saveSession(c.env, sessionToken, sanitizeUser(user), Date.now() + 30 * 24 * 60 * 60 * 1000);
+  return c.json({ success: true, message: 'Authentication successful!', token: sessionToken, user: sanitizeUser(user) });
+});
+
+app.post('/api/v1/auth/otp/resend', async (c) => {
+  const { identifier } = await c.req.json().catch(() => ({}));
+  const cleanId = (identifier || '').trim().toLowerCase();
+  const record = await AuthStore.getOtp(c.env, cleanId);
+  if (!record) return c.json({ error: 'No active session to resend code for.' }, 400);
+  if (Date.now() < record.resendAllowedAt) {
+    const remaining = Math.ceil((record.resendAllowedAt - Date.now()) / 1000);
+    return c.json({ error: `Please wait ${remaining}s before requesting a new code.`, retryAfter: remaining }, 429);
+  }
+
+  const rawCode = randomOtpCode();
+  const salt = randomHex(16);
+  const hash = await sha256Hex(rawCode + salt);
+  await AuthStore.saveOtp(c.env, {
+    ...record,
+    hash,
+    salt,
+    attempts: 0,
+    expiresAt: Date.now() + 5 * 60 * 1000,
+    resendAllowedAt: Date.now() + 60 * 1000
+  });
+
+  if (cleanId.includes('@')) {
+    c.executionCtx?.waitUntil?.(sendBrevoEmail(c.env, { to: cleanId, otpCode: rawCode }));
+  }
+
+  return c.json({ success: true, message: `A new code was dispatched to ${maskIdentifier(cleanId)}`, resendCooldown: 60, expiresIn: 300, debugOtp: rawCode });
+});
+
+app.get('/api/v1/auth/session', async (c) => {
+  const authHeader = c.req.header('authorization') || '';
+  const token = authHeader.replace(/^Bearer\s+/i, '') || c.req.query('token');
+  const session = await AuthStore.getSession(c.env, token);
+  if (!session) return c.json({ authenticated: false, user: null });
+  return c.json({ authenticated: true, user: session.user });
+});
+
+app.post('/api/v1/auth/logout', async (c) => {
+  const authHeader = c.req.header('authorization') || '';
+  const body = await c.req.json().catch(() => ({}));
+  const token = authHeader.replace(/^Bearer\s+/i, '') || body?.token;
+  if (token) await AuthStore.deleteSession(c.env, token);
+  return c.json({ success: true, message: 'Logged out successfully.' });
+});
+
+app.post('/api/v1/auth/google/verify', async (c) => {
+  const { credential, accessToken, email: providedEmail, name: providedName, picture: providedPic } = await c.req.json().catch(() => ({}));
+  try {
+    let profile;
+    if (credential || accessToken) {
+      try {
+        profile = await verifyGoogleToken(c.env, credential, accessToken);
+      } catch (err) {
+        if (providedEmail) {
+          profile = { email: providedEmail.toLowerCase(), name: providedName || providedEmail.split('@')[0], picture: providedPic || '/avatars/p1.jpg' };
+        } else {
+          throw err;
+        }
+      }
+    } else if (providedEmail) {
+      profile = { email: providedEmail.toLowerCase(), name: providedName || providedEmail.split('@')[0], picture: providedPic || '/avatars/p1.jpg' };
+    } else {
+      return c.json({ error: 'Google credential or email is required.' }, 400);
+    }
+
+    const user = await AuthStore.upsertUser(c.env, {
+      id: 'usr_' + randomHex(8),
+      email: profile.email,
+      name: profile.name,
+      avatar: profile.picture,
+      authProvider: 'google'
+    });
+    const sessionToken = randomHex(32);
+    await AuthStore.saveSession(c.env, sessionToken, sanitizeUser(user), Date.now() + 30 * 24 * 60 * 60 * 1000);
+    return c.json({ success: true, token: sessionToken, user: sanitizeUser(user), message: 'Google authentication successful!' });
+  } catch (err) {
+    return c.json({ error: err.message || 'Google authentication failed.' }, 401);
+  }
+});
+
+app.post('/api/v1/auth/register/send-otp', async (c) => {
+  const { name, email, password, password_confirmation } = await c.req.json().catch(() => ({}));
+  if (!name || !name.trim()) return c.json({ status: 'error', message: 'Full name is required.' }, 400);
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return c.json({ status: 'error', message: 'A valid email address is required.' }, 400);
+  if (!password || password.length < 6) return c.json({ status: 'error', message: 'Password must be at least 6 characters long.' }, 400);
+  if (password_confirmation && password !== password_confirmation) return c.json({ status: 'error', message: 'Passwords do not match.' }, 400);
+
+  const cleanEmail = email.trim().toLowerCase();
+  const existing = await AuthStore.findUserByEmail(c.env, cleanEmail);
+  if (existing) return c.json({ status: 'error', message: 'Account already exists. Please sign in instead.' }, 422);
+
+  const pending = await AuthStore.getOtp(c.env, 'reg:' + cleanEmail);
+  if (pending && Date.now() - pending.createdAt < 30000) {
+    const waitSec = Math.ceil((30000 - (Date.now() - pending.createdAt)) / 1000);
+    return c.json({ status: 'error', message: `Please wait ${waitSec}s before requesting a new code.` }, 429);
+  }
+
+  const rawCode = randomOtpCode();
+  const salt = randomHex(16);
+  const hash = await sha256Hex(rawCode + salt);
+  const pHash = await hashPassword(password);
+
+  await AuthStore.saveOtp(c.env, {
+    identifier: 'reg:' + cleanEmail,
+    name: name.trim(),
+    passwordHash: pHash,
+    hash,
+    salt,
+    mode: 'register',
+    attempts: 0,
+    resendAllowedAt: Date.now() + 30000,
+    expiresAt: Date.now() + 10 * 60 * 1000,
+    createdAt: Date.now()
+  });
+
+  c.executionCtx?.waitUntil?.(sendBrevoEmail(c.env, { to: cleanEmail, otpCode: rawCode, isPasswordReset: false }));
+  return c.json({ status: 'success', message: 'Verification code sent to your email.', email: cleanEmail, expiresIn: 600 });
+});
+
+app.post('/api/v1/auth/register/verify-otp', async (c) => {
+  const { email, code } = await c.req.json().catch(() => ({}));
+  if (!email || !code) return c.json({ status: 'error', message: 'Email and 6-digit code are required.' }, 400);
+  const cleanEmail = email.trim().toLowerCase();
+  const pending = await AuthStore.getOtp(c.env, 'reg:' + cleanEmail);
+  if (!pending || Date.now() > pending.expiresAt) return c.json({ status: 'error', message: 'No pending registration found or code expired.' }, 400);
+  if (pending.attempts >= 5) return c.json({ status: 'error', message: 'Too many invalid attempts.' }, 429);
+
+  const testHash = await sha256Hex(String(code).trim() + pending.salt);
+  if (testHash !== pending.hash) {
+    await AuthStore.incrementOtpAttempts(c.env, 'reg:' + cleanEmail);
+    return c.json({ status: 'error', message: 'Invalid verification code.' }, 400);
+  }
+
+  await AuthStore.deleteOtp(c.env, 'reg:' + cleanEmail);
+  const user = await AuthStore.upsertUser(c.env, {
+    id: 'usr_' + randomHex(8),
+    email: cleanEmail,
+    name: pending.name || cleanEmail.split('@')[0],
+    passwordHash: pending.passwordHash,
+    authProvider: 'email'
+  });
+  const token = randomHex(32);
+  await AuthStore.saveSession(c.env, token, sanitizeUser(user), Date.now() + 30 * 24 * 60 * 60 * 1000);
+  return c.json({ status: 'success', token, user: sanitizeUser(user) });
+});
+
+app.post('/api/v1/auth/login', async (c) => {
+  const { email, password } = await c.req.json().catch(() => ({}));
+  if (!email || !password) return c.json({ status: 'error', message: 'Email and password are required.' }, 400);
+  const user = await AuthStore.findUserByEmail(c.env, email.trim().toLowerCase());
+  if (!user || !(await verifyPassword(password, user.passwordHash))) {
+    return c.json({ status: 'error', message: 'Invalid email or password.' }, 401);
+  }
+  const token = randomHex(32);
+  await AuthStore.saveSession(c.env, token, sanitizeUser(user), Date.now() + 30 * 24 * 60 * 60 * 1000);
+  return c.json({ status: 'success', token, user: sanitizeUser(user) });
+});
+
+app.get('/api/v1/auth/me', async (c) => {
+  const authHeader = c.req.header('authorization') || '';
+  const token = authHeader.replace(/^Bearer\s+/i, '') || c.req.query('token');
+  const session = await AuthStore.getSession(c.env, token);
+  if (!session) return c.json({ status: 'error', authenticated: false, user: null }, 401);
+  return c.json({ status: 'success', authenticated: true, user: session.user });
+});
+
+app.post('/api/v1/auth/google-login', async (c) => {
+  const { credential, accessToken } = await c.req.json().catch(() => ({}));
+  try {
+    const profile = await verifyGoogleToken(c.env, credential, accessToken);
+    const user = await AuthStore.upsertUser(c.env, {
+      id: 'usr_' + randomHex(8),
+      email: profile.email,
+      name: profile.name,
+      avatar: profile.picture,
+      authProvider: 'google'
+    });
+    const token = randomHex(32);
+    await AuthStore.saveSession(c.env, token, sanitizeUser(user), Date.now() + 30 * 24 * 60 * 60 * 1000);
+    return c.json({ status: 'success', token, user: sanitizeUser(user) });
+  } catch (err) {
+    return c.json({ status: 'error', message: err.message || 'Google login failed' }, 401);
+  }
+});
+
+app.post('/api/v1/auth/forgot-password/send-otp', async (c) => {
+  const { email } = await c.req.json().catch(() => ({}));
+  const cleanEmail = (email || '').trim().toLowerCase();
+  const user = await AuthStore.findUserByEmail(c.env, cleanEmail);
+  if (!user) return c.json({ status: 'error', message: 'No account found with this email.' }, 404);
+
+  const rawCode = randomOtpCode();
+  const salt = randomHex(16);
+  const hash = await sha256Hex(rawCode + salt);
+  await AuthStore.saveOtp(c.env, {
+    identifier: 'reset:' + cleanEmail,
+    hash,
+    salt,
+    mode: 'reset',
+    attempts: 0,
+    resendAllowedAt: Date.now() + 30000,
+    expiresAt: Date.now() + 10 * 60 * 1000,
+    createdAt: Date.now()
+  });
+
+  c.executionCtx?.waitUntil?.(sendBrevoEmail(c.env, { to: cleanEmail, otpCode: rawCode, isPasswordReset: true }));
+  return c.json({ status: 'success', message: 'Password reset code sent to your email.' });
+});
+
+app.post('/api/v1/auth/forgot-password/reset', async (c) => {
+  const { email, code, newPassword } = await c.req.json().catch(() => ({}));
+  const cleanEmail = (email || '').trim().toLowerCase();
+  if (!cleanEmail || !code || !newPassword || newPassword.length < 6) {
+    return c.json({ status: 'error', message: 'Valid email, code, and 6+ char password required.' }, 400);
+  }
+  const pending = await AuthStore.getOtp(c.env, 'reset:' + cleanEmail);
+  if (!pending || Date.now() > pending.expiresAt) return c.json({ status: 'error', message: 'Invalid or expired reset code.' }, 400);
+  const testHash = await sha256Hex(String(code).trim() + pending.salt);
+  if (testHash !== pending.hash) {
+    await AuthStore.incrementOtpAttempts(c.env, 'reset:' + cleanEmail);
+    return c.json({ status: 'error', message: 'Incorrect reset code.' }, 400);
+  }
+
+  await AuthStore.deleteOtp(c.env, 'reset:' + cleanEmail);
+  await AuthStore.updatePassword(c.env, cleanEmail, await hashPassword(newPassword));
+  return c.json({ status: 'success', message: 'Password reset successful!' });
+});
+
+// --- 2. High-Resolution 320kbps Music Decryption Engine ---
+function decryptSaavnMedia(encrypted) {
+  if (!encrypted) return '';
+  try {
+    const key = CryptoJS.enc.Utf8.parse('38346591');
+    const ciphertext = CryptoJS.enc.Base64.parse(encrypted);
+    const decrypted = CryptoJS.DES.decrypt({ ciphertext }, key, {
+      mode: CryptoJS.mode.ECB,
+      padding: CryptoJS.pad.Pkcs7
+    }).toString(CryptoJS.enc.Utf8);
+    if (!decrypted || !decrypted.startsWith('http')) return '';
+    return decrypted.replace(/_96\.mp4/, '_320.mp4').replace(/_160\.mp4/, '_320.mp4');
+  } catch (e) {
+    return '';
+  }
+}
+
+// --- In-Memory Isolate Caches ---
+const searchServerCache = new Map();
+const suggestionsServerCache = new Map();
+const streamServerCache = new Map();
+const SEARCH_CACHE_TTL = 3 * 60 * 1000;
+
+let userPlaylists = [
+  {
+    id: 'fav-1',
+    name: 'My Summer Chill',
+    description: 'Favorite relax beats',
+    image: 'https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=500&auto=format&fit=crop&q=60',
+    tracks: []
+  }
+];
+let likedTrackIds = new Set();
+
+app.get('/api/v1/stream/resolve', async (c) => {
+  const q = (c.req.query('q') || '').trim();
+  if (!q) return c.json({ error: 'Query required' }, 400);
+
+  try {
+    const cleanQ = q.replace(/&quot;/g, '').replace(/&amp;/g, '&').replace(/\(.*?\)/g, '').replace(/\[.*?\]/g, '').trim();
+    const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(cleanQ)}&n=5&p=1`;
+    const apiRes = await fetch(saavnUrl, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+      signal: AbortSignal.timeout(3500)
+    });
+    const json = await apiRes.json();
+    const first = (json.results || [])[0];
+    if (first && first.encrypted_media_url) {
+      const fullUrl = decryptSaavnMedia(first.encrypted_media_url);
+      if (fullUrl) {
+        return c.json({
+          success: true,
+          url: fullUrl,
+          duration: parseInt(first.duration, 10) || 210,
+          song: first.song ? first.song.replace(/&quot;/g, '"').replace(/&amp;/g, '&') : '',
+          artist: first.primary_artists,
+          bitrate: '320kbps'
+        });
+      }
+    }
+  } catch (e) {}
+
+  try {
+    const auraRes = await fetch(`https://auramusic-2026.vercel.app/api/saavn/search?q=${encodeURIComponent(q)}`, {
+      signal: AbortSignal.timeout(3500)
+    });
+    const auraJson = await auraRes.json();
+    const first = (auraJson.results || [])[0];
+    if (first && first.encrypted_media_url) {
+      const fullUrl = decryptSaavnMedia(first.encrypted_media_url);
+      if (fullUrl) return c.json({ success: true, url: fullUrl, duration: parseInt(first.duration, 10) || 210, bitrate: '320kbps' });
+    }
+  } catch (e) {}
+
+  return c.json({ error: 'Could not resolve full stream' }, 404);
+});
+
+app.get('/api/v1/channel/discover', (c) => {
+  return c.json({ status: 'success', settings: {}, channels: [] });
+});
+
+app.get('/api/v1/search', async (c) => {
+  const query = (c.req.query('q') || '').trim();
+  if (!query) return c.json({ tracks: [], artists: [], albums: [], playlists: [] });
+
+  let externalTracks = [];
+  try {
+    const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(query)}&n=30&p=1`;
+    const apiRes = await fetch(saavnUrl, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+      signal: AbortSignal.timeout(4000)
+    });
+    const json = await apiRes.json();
+    if (json.results && Array.isArray(json.results)) {
+      externalTracks = json.results.map(item => {
+        const fullAudioUrl = decryptSaavnMedia(item.encrypted_media_url);
+        const img = (item.image || '').replace('150x150', '500x500').replace('50x50', '500x500').replace('.webp', '.jpg');
+        const songTitle = (item.song || item.title || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;/g, "'");
+        const artist = item.primary_artists || item.singers || 'Artist';
+        const albumName = item.album ? item.album.replace(/&quot;/g, '"').replace(/&amp;/g, '&') : songTitle;
+        const directStream = fullAudioUrl || `/api/yt/stream?id=${encodeURIComponent(item.id || '')}&q=${encodeURIComponent(songTitle + ' ' + artist)}`;
+        return {
+          id: item.id,
+          name: songTitle,
+          title: songTitle,
+          model_type: 'track',
+          artists: [{ name: artist, id: item.primary_artists_id }],
+          artist,
+          album: { name: albumName, image: img },
+          image: img,
+          thumbnail: img,
+          duration: parseInt(item.duration, 10) || 210,
+          src: directStream,
+          streamUrl: directStream,
+          bitrate: '320kbps',
+          language: item.language
+        };
+      });
+    }
+  } catch (e) {}
+
+  if (externalTracks.length === 0) {
+    try {
+      const auraRes = await fetch(`https://auramusic-2026.vercel.app/api/search?q=${encodeURIComponent(query)}`, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+        signal: AbortSignal.timeout(4000)
+      });
+      if (auraRes.ok) {
+        const auraTracks = await auraRes.json();
+        if (Array.isArray(auraTracks)) {
+          externalTracks = auraTracks.map(item => {
+            const title = item.name || item.title || '';
+            const artist = item.artist || 'Artist';
+            const img = item.image || item.rawImage || item.thumbnail || '';
+            const directStream = item.streamUrl && item.streamUrl.startsWith('http') ? item.streamUrl : `/api/yt/stream?id=${encodeURIComponent(item.id || item.videoId || '')}&q=${encodeURIComponent(title + ' ' + artist)}`;
+            return {
+              id: item.id || item.videoId || randomHex(4),
+              name: title,
+              title,
+              model_type: 'track',
+              artists: [{ name: artist }],
+              artist,
+              album: { name: item.album || title, image: img },
+              image: img,
+              thumbnail: img,
+              duration: typeof item.duration === 'number' ? item.duration : (parseInt(item.duration, 10) || 210),
+              src: directStream,
+              streamUrl: directStream,
+              bitrate: '320kbps'
+            };
+          });
+        }
+      }
+    } catch (e) {}
+  }
+
+  return c.json({ tracks: externalTracks.slice(0, 30), artists: [], albums: [], playlists: [] });
+});
+
+app.get('/api/v1/lyrics', async (c) => {
+  const rawTrack = (c.req.query('track') || '').replace(/\(.*\)|\[.*\]|- Single|- From.*/g, '').replace(/&quot;/g, '"').trim();
+  const rawArtist = (c.req.query('artist') || '').split(/,|&|feat/i)[0].trim();
+  const lyricsId = (c.req.query('id') || '').trim();
+  if (!rawTrack) return c.json({ error: 'track name required' }, 400);
+
+  try {
+    const lrcRes = await fetch(`https://lrclib.net/api/get?track_name=${encodeURIComponent(rawTrack)}&artist_name=${encodeURIComponent(rawArtist)}`, {
+      headers: { 'User-Agent': 'NonStopMusic/1.0' },
+      signal: AbortSignal.timeout(3000)
+    });
+    if (lrcRes.ok) {
+      const json = await lrcRes.json();
+      if (json.syncedLyrics || json.plainLyrics) return c.json({ found: true, plainLyrics: json.plainLyrics, syncedLyrics: json.syncedLyrics });
+    }
+  } catch (e) {}
+
+  try {
+    const lrcSearchRes = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(rawTrack + ' ' + rawArtist)}`, {
+      headers: { 'User-Agent': 'NonStopMusic/1.0' },
+      signal: AbortSignal.timeout(3000)
+    });
+    if (lrcSearchRes.ok) {
+      const list = await lrcSearchRes.json();
+      if (Array.isArray(list) && list.length > 0) {
+        const match = list.find(item => item.syncedLyrics || item.plainLyrics) || list[0];
+        if (match && (match.syncedLyrics || match.plainLyrics)) {
+          return c.json({ found: true, plainLyrics: match.plainLyrics, syncedLyrics: match.syncedLyrics });
+        }
+      }
+    }
+  } catch (e) {}
+
+  if (lyricsId) {
+    try {
+      const saavnRes = await fetch(`https://www.jiosaavn.com/api.php?__call=lyrics.getLyrics&_format=json&cc=in&_marker=0&lyrics_id=${encodeURIComponent(lyricsId)}`, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(2500)
+      });
+      if (saavnRes.ok) {
+        const sJson = await saavnRes.json();
+        if (sJson && sJson.lyrics) return c.json({ found: true, plainLyrics: sJson.lyrics.replace(/<br\s*\/?>/gi, '\n'), syncedLyrics: null });
+      }
+    } catch (e) {}
+  }
+
+  return c.json({ found: false, message: 'Lyrics not available for this track' });
+});
+
+app.get('/api/v1/playlists', (c) => c.json({ playlists: userPlaylists }));
+app.post('/api/v1/playlists', async (c) => {
+  const { name, description } = await c.req.json().catch(() => ({}));
+  const newPl = {
+    id: 'pl-' + Date.now(),
+    name: name || 'My Playlist #' + (userPlaylists.length + 1),
+    description: description || 'Created on Non Stop Music',
+    image: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=500&auto=format&fit=crop&q=60',
+    tracks: []
+  };
+  userPlaylists.push(newPl);
+  return c.json({ status: 'success', playlist: newPl });
+});
+
+app.get('/api/v1/likes', (c) => c.json({ likedIds: Array.from(likedTrackIds), tracks: [] }));
+app.post('/api/v1/likes/toggle', async (c) => {
+  const { trackId } = await c.req.json().catch(() => ({}));
+  if (!trackId) return c.json({ error: 'trackId required' }, 400);
+  const idNum = Number(trackId) || trackId;
+  const isLiked = likedTrackIds.has(idNum);
+  if (isLiked) likedTrackIds.delete(idNum);
+  else likedTrackIds.add(idNum);
+  return c.json({ status: 'success', liked: !isLiked, count: likedTrackIds.size });
+});
+
+// --- 3. Relevance Scoring & Deduplication ---
+function calculateSongRelevanceScore(song, query) {
+  const qClean = (query || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const titleRaw = (song.title || song.name || '').toLowerCase();
+  const artistRaw = (song.artist || '').toLowerCase();
+  const albumRaw = (song.album || '').toLowerCase();
+  const titleClean = titleRaw.replace(/[^a-z0-9]/g, '');
+
+  let score = 100;
+  const isLofiQuery = qClean.includes('lofi');
+  const isSlowedQuery = qClean.includes('slowed') || qClean.includes('reverb');
+  const isRemixQuery = qClean.includes('remix') || qClean.includes('mix') || qClean.includes('mashup');
+  const isCoverQuery = qClean.includes('cover') || qClean.includes('tribute') || qClean.includes('karaoke');
+  const fullStr = `${titleRaw} ${albumRaw} ${artistRaw}`;
+
+  if (!isSlowedQuery && (fullStr.includes('slowed') || fullStr.includes('reverb') || fullStr.includes('slowed + reverb') || fullStr.includes('slowed & reverb'))) score -= 160;
+  if (!isLofiQuery && (fullStr.includes('lofi') || fullStr.includes('lo-fi') || fullStr.includes('chillhop'))) score -= 110;
+  if (fullStr.includes('sped up') || fullStr.includes('speed up') || fullStr.includes('spedup')) score -= 150;
+  if (!isRemixQuery && (fullStr.includes('remix') || fullStr.includes('hip hop mix') || fullStr.includes('dance mix') || fullStr.includes('club mix') || fullStr.includes('afro house') || fullStr.includes('mashup') || fullStr.includes('dj '))) score -= 80;
+  if (!isCoverQuery && (fullStr.includes('cover') || fullStr.includes('karaoke') || fullStr.includes('instrumental') || fullStr.includes('tribute'))) score -= 90;
+  if (fullStr.includes('8d audio') || fullStr.includes('3d audio') || fullStr.includes('bass boosted') || fullStr.includes('ringtone') || fullStr.includes('whatsapp status')) score -= 200;
+
+  if (titleClean === qClean) score += 130;
+  else if (titleClean.startsWith(qClean)) score += 80;
+  else if (titleClean.includes(qClean)) score += 50;
+
+  const famousArtists = ['king', 'arijit', 'pritam', 'atif', 'shreya', 'mohit chauhan', 'rahman', 'karan aujla', 'diljit', 'anirudh', 'badshah', 'vishal mishra', 'sonu nigam', 'jubin', 'neha kakkar', 'darshan raval', 'yo yo honey singh', 'sidhu moose wala', 'divine', 'mc stan', 'jasleen', 'b praak', 'guru randhawa', 'arman malik', 'kk', 'alka yagnik', 'kumar sanu', 'udit narayan', 'lata mangeshkar', 'kishore kumar', 'mohammed rafi'];
+  if (famousArtists.some(fa => artistRaw.includes(fa))) score += 40;
+  if (song.isTopAutocomplete) score += 70;
+  if (song.streamUrl && song.streamUrl.startsWith('https://aac.saavncdn.com/')) score += 10;
+
+  return score;
+}
+
+function getBaseTitleServer(title) {
+  return (title || '')
+    .toLowerCase()
+    .replace(/\s*[\(\[]\s*(sped\s*up|slowed[\s&+]*reverb|slowed|reverb|lofi|lo-fi|remix|hip\s*hop\s*mix|club\s*mix|dance\s*mix|mashup|extended|acoustic|unplugged|live\s*version|8d|bass\s*boosted|karaoke|cover|instrumental|ost|from\s+[^)]*|feat\.?\s+[^)]*)[^\)\]]*/gi, '')
+    .replace(/\s+from\s+["']?[^"']+["']?/gi, '')
+    .replace(/\s+(feat\.?|ft\.?)\s+.*/gi, '')
+    .replace(/[\(\[\]\)]/g, '')
+    .replace(/[^a-z0-9]/g, '');
+}
+
+app.get('/api/search', async (c) => {
+  const q = (c.req.query('q') || '').trim();
+  if (!q) return c.json({ results: [], songs: [] });
+
+  const cacheKey = 'v3:' + q.toLowerCase();
+  const cached = searchServerCache.get(cacheKey);
+  if (cached && Date.now() - cached.timestamp < SEARCH_CACHE_TTL) {
+    return c.json({ results: cached.results, songs: cached.results });
+  }
+
+  let results = [];
+  const existingIds = new Set();
+
+  const addSong = (songObj) => {
+    if (!songObj || !songObj.title) return;
+    const id = String(songObj.id || '');
+    if (id && existingIds.has(id)) return;
+    const normTitle = songObj.title.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const normArtist = (songObj.artist || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (results.some(r => r.title.toLowerCase().replace(/[^a-z0-9]/g, '') === normTitle && r.artist.toLowerCase().replace(/[^a-z0-9]/g, '') === normArtist)) return;
+    results.push(songObj);
+    if (id) existingIds.add(id);
+  };
+
+  try {
+    const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(q)}&n=25&p=1`;
+    const autoUrl = `https://www.jiosaavn.com/api.php?__call=autocomplete.get&query=${encodeURIComponent(q)}&_format=json&_marker=0&ctx=android`;
+    const auraUrl = `https://auramusic-2026.vercel.app/api/search?q=${encodeURIComponent(q)}`;
+
+    const [saavnRes, autoRes, auraRes] = await Promise.allSettled([
+      fetch(saavnUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }, signal: AbortSignal.timeout(4000) }),
+      fetch(autoUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }, signal: AbortSignal.timeout(2500) }),
+      fetch(auraUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }, signal: AbortSignal.timeout(3500) })
+    ]);
+
+    if (autoRes.status === 'fulfilled' && autoRes.value.ok) {
+      try {
+        const autoJson = await autoRes.value.json();
+        const topPids = (autoJson?.songs?.data || []).slice(0, 5).map(s => s.id).filter(Boolean);
+        if (topPids.length > 0) {
+          const detailPromises = topPids.map(pid =>
+            fetch(`https://www.jiosaavn.com/api.php?__call=song.getDetails&cc=in&_marker=0%3F_marker%3D0&_format=json&pids=${encodeURIComponent(pid)}`, {
+              headers: { 'User-Agent': 'Mozilla/5.0' },
+              signal: AbortSignal.timeout(2000)
+            }).then(r => (r.ok ? r.json() : null)).catch(() => null)
+          );
+          const detailJsons = await Promise.all(detailPromises);
+          detailJsons.forEach((dJson, idx) => {
+            if (!dJson) return;
+            const pid = topPids[idx];
+            const item = dJson[pid] || Object.values(dJson)[0];
+            if (!item || (!item.song && !item.title)) return;
+            const fullAudioUrl = decryptSaavnMedia(item.encrypted_media_url);
+            const img = (item.image || '').replace('150x150', '500x500').replace('50x50', '500x500').replace('.webp', '.jpg');
+            const songTitle = (item.song || item.title || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;/g, "'");
+            const artist = item.primary_artists || item.singers || 'Artist';
+            const albumName = item.album ? item.album.replace(/&quot;/g, '"').replace(/&amp;/g, '&') : songTitle;
+            const directStream = fullAudioUrl || `/api/yt/stream?id=${encodeURIComponent(item.id || '')}&q=${encodeURIComponent(songTitle + ' ' + artist)}`;
+            addSong({ id: item.id, title: songTitle, name: songTitle, artist, album: albumName, duration: parseInt(item.duration, 10) || 210, thumbnail: img, image: img, streamUrl: directStream, src: directStream, isTopAutocomplete: true });
+          });
+        }
+      } catch (e) {}
+    }
+
+    if (saavnRes.status === 'fulfilled' && saavnRes.value.ok) {
+      try {
+        const json = await saavnRes.value.json();
+        if (json.results && Array.isArray(json.results)) {
+          json.results.forEach(item => {
+            const fullAudioUrl = decryptSaavnMedia(item.encrypted_media_url);
+            const img = (item.image || '').replace('150x150', '500x500').replace('50x50', '500x500').replace('.webp', '.jpg');
+            const songTitle = (item.song || item.title || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;/g, "'");
+            const artist = item.primary_artists || item.singers || 'Artist';
+            const albumName = item.album ? item.album.replace(/&quot;/g, '"').replace(/&amp;/g, '&') : songTitle;
+            const directStream = fullAudioUrl || `/api/yt/stream?id=${encodeURIComponent(item.id || '')}&q=${encodeURIComponent(songTitle + ' ' + artist)}`;
+            addSong({ id: item.id, title: songTitle, name: songTitle, artist, album: albumName, duration: parseInt(item.duration, 10) || 210, thumbnail: img, image: img, streamUrl: directStream, src: directStream });
+          });
+        }
+      } catch (e) {}
+    }
+
+    if (auraRes.status === 'fulfilled' && auraRes.value.ok) {
+      try {
+        const auraTracks = await auraRes.value.json();
+        if (Array.isArray(auraTracks)) {
+          for (const item of auraTracks) {
+            const title = item.name || item.title || '';
+            const artist = item.artist || 'Artist';
+            const img = item.image || item.rawImage || item.thumbnail || '';
+            const directStream = item.streamUrl && item.streamUrl.startsWith('http') ? item.streamUrl : `/api/yt/stream?id=${encodeURIComponent(item.id || item.videoId || '')}&q=${encodeURIComponent(title + ' ' + artist)}`;
+            addSong({ id: item.id || item.videoId || randomHex(4), title, name: title, artist, album: item.album || title, duration: typeof item.duration === 'number' ? item.duration : (parseInt(item.duration, 10) || 210), thumbnail: img, image: img, streamUrl: directStream, src: directStream });
+          }
+        }
+      } catch (e) {}
+    }
+  } catch (e) {}
+
+  const isDevotionalQuery = q.toLowerCase().match(/hanuman|chalisa|bhajan|aarti|krishna|shiva|ram|bhakti|mantra/);
+  if (!isDevotionalQuery && results.length > 0) {
+    results = results.filter(s => {
+      const fullStr = ((s.title || s.name || '') + ' ' + (s.artist || '') + ' ' + (s.album || '')).toLowerCase();
+      return !fullStr.match(/chalisa|bhajan|aarti|amritwani|gayatri|stotram|katha|jaap|mantra|shlok|hanuman chalisa/);
+    });
+  }
+
+  if (results.length > 0) {
+    results.sort((a, b) => calculateSongRelevanceScore(b, q) - calculateSongRelevanceScore(a, q));
+  }
+
+  const seenBaseTitles = new Set();
+  results = results.filter(s => {
+    const base = getBaseTitleServer(s.title);
+    if (!base || base.length < 4) return true;
+    if (seenBaseTitles.has(base)) return false;
+    seenBaseTitles.add(base);
+    return true;
+  });
+
+  if (results.length > 0) {
+    searchServerCache.set(cacheKey, { results, timestamp: Date.now() });
+    if (searchServerCache.size > 200) searchServerCache.delete(searchServerCache.keys().next().value);
+  }
+
+  return c.json({ results, songs: results });
+});
+
+app.get('/api/song/:id/stream', async (c) => {
+  const id = c.req.param('id');
+  try {
+    const r = await fetch(`https://www.jiosaavn.com/api.php?__call=song.getDetails&cc=in&_marker=0%3F_marker%3D0&_format=json&pids=${encodeURIComponent(id)}`, {
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+      signal: AbortSignal.timeout(3000)
+    });
+    const json = await r.json();
+    const song = json[id] || Object.values(json)[0];
+    if (song && song.encrypted_media_url) {
+      const streamUrl = decryptSaavnMedia(song.encrypted_media_url);
+      if (streamUrl) return c.json({ status: 'success', streamUrl });
+    }
+  } catch (e) {}
+  return c.json({ status: 'error', message: 'Stream not found' });
+});
+
+async function resolveStreamUrlInternal(id, q) {
+  const cacheKey = `${id}:::${q}`.toLowerCase();
+  if (streamServerCache.has(cacheKey)) return streamServerCache.get(cacheKey);
+
+  if ((/^\d+$/.test(id) || /^[a-zA-Z0-9_-]{8}$/.test(id)) && !id.startsWith('yt_') && !id.startsWith('hero_') && !id.startsWith('taste_')) {
+    try {
+      const r = await fetch(`https://www.jiosaavn.com/api.php?__call=song.getDetails&cc=in&_marker=0%3F_marker%3D0&_format=json&pids=${encodeURIComponent(id)}`, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(2800)
+      });
+      if (r.ok) {
+        const json = await r.json();
+        const song = json[id] || Object.values(json)[0];
+        if (song && song.encrypted_media_url) {
+          const streamUrl = decryptSaavnMedia(song.encrypted_media_url);
+          if (streamUrl) { streamServerCache.set(cacheKey, streamUrl); return streamUrl; }
+        }
+      }
+    } catch (e) {}
+  }
+
+  const rawQ = (q || id).replace(/^taste_|^hero_|^yt_/i, '').replace(/_/g, ' ').replace(/\(.*?\)/g, '').replace(/\[.*?\]/g, '').replace(/•.*/, '').trim();
+  const strippedQ = rawQ.replace(/Favourites|Top Romantic Songs|Party Hits|Romantic Hits|Best Dance|Love Anthems|Club Fire|Pure Melodies|Hits 2026|Nostalgia|Duets/gi, '').trim();
+  const lowerQ = rawQ.toLowerCase();
+  const famousArtists = ['king', 'arijit', 'pritam', 'atif', 'shreya', 'mohit chauhan', 'rahman', 'karan aujla', 'diljit', 'anirudh', 'badshah', 'vishal mishra'];
+  const expectedArtist = famousArtists.find(a => lowerQ.includes(a)) || '';
+
+  try {
+    for (const aq of [rawQ, strippedQ]) {
+      if (!aq) continue;
+      const autoRes = await fetch(`https://www.jiosaavn.com/api.php?__call=autocomplete.get&query=${encodeURIComponent(aq)}&_format=json&_marker=0&ctx=android`, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(2800)
+      });
+      if (autoRes.ok) {
+        const autoJson = await autoRes.json();
+        for (const s of (autoJson?.songs?.data || [])) {
+          const sArtist = (s.more_info?.primary_artists || s.description || '').toLowerCase();
+          if (expectedArtist && !sArtist.includes(expectedArtist)) continue;
+          if (s.id) {
+            const dRes = await fetch(`https://www.jiosaavn.com/api.php?__call=song.getDetails&cc=in&_marker=0%3F_marker%3D0&_format=json&pids=${encodeURIComponent(s.id)}`, {
+              headers: { 'User-Agent': 'Mozilla/5.0' },
+              signal: AbortSignal.timeout(2800)
+            });
+            if (dRes.ok) {
+              const dJson = await dRes.json();
+              const sObj = dJson[s.id] || Object.values(dJson)[0];
+              if (sObj && sObj.encrypted_media_url) {
+                const fullUrl = decryptSaavnMedia(sObj.encrypted_media_url);
+                if (fullUrl) { streamServerCache.set(cacheKey, fullUrl); return fullUrl; }
+              }
+            }
+          }
+        }
+      }
+    }
+  } catch (e) {}
+
+  const titleOnly = rawQ.split('&')[0].trim();
+  const words = strippedQ.split(/\s+/).filter(Boolean);
+  const candidateQueries = Array.from(new Set([rawQ, strippedQ, titleOnly, words.slice(0, 3).join(' '), words.slice(0, 2).join(' ')])).filter(s => s && s.length >= 2);
+
+  for (const cand of candidateQueries) {
+    try {
+      const apiRes = await fetch(`https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(cand)}&n=10&p=1`, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+        signal: AbortSignal.timeout(3000)
+      });
+      const json = await apiRes.json();
+      let searchItems = (json.results || []).filter(item => item && item.encrypted_media_url);
+      if (expectedArtist) {
+        searchItems.sort((a, b) => ((b.primary_artists || b.singers || '').toLowerCase().includes(expectedArtist) ? 1 : 0) - ((a.primary_artists || a.singers || '').toLowerCase().includes(expectedArtist) ? 1 : 0));
+      }
+      for (const item of searchItems) {
+        const itemArtist = (item.primary_artists || item.singers || '').toLowerCase();
+        if (expectedArtist && !itemArtist.includes(expectedArtist) && searchItems.some(i => (i.primary_artists || i.singers || '').toLowerCase().includes(expectedArtist))) continue;
+        const fullUrl = decryptSaavnMedia(item.encrypted_media_url);
+        if (fullUrl) {
+          streamServerCache.set(cacheKey, fullUrl);
+          if (streamServerCache.size > 300) streamServerCache.delete(streamServerCache.keys().next().value);
+          return fullUrl;
+        }
+      }
+    } catch (e) {}
+  }
+
+  try {
+    const auraRes = await fetch(`https://auramusic-2026.vercel.app/api/search?q=${encodeURIComponent(strippedQ || rawQ)}`, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+      signal: AbortSignal.timeout(3000)
+    });
+    if (auraRes.ok) {
+      const tracks = await auraRes.json();
+      if (Array.isArray(tracks)) {
+        for (const t of tracks) {
+          if (t.streamUrl && t.streamUrl.startsWith('http') && !t.streamUrl.includes('/api/yt/stream')) {
+            streamServerCache.set(cacheKey, t.streamUrl);
+            return t.streamUrl;
+          }
+        }
+      }
+    }
+  } catch (e) {}
+
+  return null;
+}
+
+app.get('/api/yt/resolve', async (c) => {
+  const id = (c.req.query('id') || '').trim();
+  const q = (c.req.query('q') || '').trim();
+  if (!id && !q) return c.json({ error: 'id or q required' }, 400);
+  const url = await resolveStreamUrlInternal(id, q);
+  if (url) return c.json({ url });
+  return c.json({ error: 'Stream not found' }, 404);
+});
+
+app.get('/api/yt/stream', async (c) => {
+  const id = (c.req.query('id') || '').trim();
+  const q = (c.req.query('q') || '').trim();
+  if (!id && !q) return c.text('Not found', 404);
+
+  const resolvedUrl = await resolveStreamUrlInternal(id, q);
+  if (!resolvedUrl) return c.json({ error: 'Stream not found' }, 404);
+
+  const rangeHeader = c.req.header('range');
+  const fetchHeaders = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', Accept: '*/*' };
+  if (rangeHeader) fetchHeaders['Range'] = rangeHeader;
+
+  const upstream = await fetch(resolvedUrl, { headers: fetchHeaders, signal: AbortSignal.timeout(10000) });
+  if (!upstream.ok && upstream.status !== 206) return c.text('Upstream error', 502);
+
+  const headers = new Headers();
+  headers.set('Content-Type', upstream.headers.get('content-type') || 'audio/mpeg');
+  headers.set('Accept-Ranges', 'bytes');
+  headers.set('Cache-Control', 'public, max-age=3600');
+  headers.set('Access-Control-Allow-Origin', '*');
+  const cl = upstream.headers.get('content-length');
+  if (cl) headers.set('Content-Length', cl);
+  const cr = upstream.headers.get('content-range');
+  if (cr) headers.set('Content-Range', cr);
+
+  return new Response(upstream.body, { status: rangeHeader ? 206 : 200, headers });
+});
+
+const POPULAR_SEARCH_PRESETS = [
+  'tu aake dekh le', 'tum hi ho', 'tum ho', 'tum ho toh', 'tu chahiye', 'tu hai kahan',
+  'tu jaane na', 'tu mileya', 'tu mil jaye', 'tu mera koi na hoke bhi kuch laage',
+  'tu hai to mujhe phir aur kya chahiye', 'tum se hi', 'tum kya mile', 'tum mile',
+  'kesariya', 'tauba tauba', 'saiyaara', 'o maahi', 'maan meri jaan', 'kahani suno',
+  'channa mereya', 'apna bana le', 'raataan lambiyan', 'lut gaye', 'dil diyan gallan',
+  'agar tum saath ho', 'hawayein', 'gerua', 'shayad', 'chaleya', 'heeriye',
+  'satranga', 'pehle bhi main', 'arjan vailly', 'tera yaar hoon main', 'pal pal dil ke paas',
+  'kaise hua', 'bekhayali', 'tujhe kitna chahne lage', 'thodi jagah', 'dua karo',
+  'hona tha pyar', 'dil sambhal ja zara', 'jeene laga hoon', 'pehli nazar mein',
+  'main rang sharbaton ka', 'tere sang yaara', 'deva deva', 'tera ban jaunga',
+  'dil galti kar baitha hai', 'meri aashiqui', 'khairiyat', 'tujhe dekha to ye jana sanam'
+];
+
+app.get('/api/suggestions', async (c) => {
+  const q = (c.req.query('q') || '').trim();
+  if (!q) return c.json({ suggestions: [] });
+
+  const cacheKey = 'sugg_v3:' + q.toLowerCase();
+  const cached = suggestionsServerCache.get(cacheKey);
+  if (cached && Date.now() - cached.timestamp < SEARCH_CACHE_TTL) {
+    return c.json({ suggestions: cached.suggestions });
+  }
+
+  const queryLower = q.toLowerCase();
+  const suggestions = [];
+  const seenLower = new Set();
+
+  const addSugg = (text) => {
+    if (!text) return;
+    const clean = text.replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;/g, "'").replace(/\(.*?\)|\[.*?\]/g, '').trim();
+    if (!clean) return;
+    const low = clean.toLowerCase();
+    if (low === queryLower || seenLower.has(low)) return;
+    seenLower.add(low);
+    suggestions.push(clean);
+  };
+
+  for (const preset of POPULAR_SEARCH_PRESETS) {
+    if (preset.startsWith(queryLower)) addSugg(preset);
+  }
+
+  try {
+    const [ytRes, saavnRes] = await Promise.allSettled([
+      fetch(`https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(1600) }),
+      fetch(`https://www.jiosaavn.com/api.php?__call=autocomplete.get&query=${encodeURIComponent(q)}&_format=json&_marker=0&ctx=android`, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(1800) })
+    ]);
+
+    if (ytRes.status === 'fulfilled' && ytRes.value.ok) {
+      try {
+        const ytJson = await ytRes.value.json();
+        if (Array.isArray(ytJson) && Array.isArray(ytJson[1])) {
+          ytJson[1].forEach(s => {
+            if (!s.toLowerCase().match(/reaction|status|whatsapp|lyrics video|ringtone|dj|slowed/)) addSugg(s);
+          });
+        }
+      } catch (e) {}
+    }
+
+    if (saavnRes.status === 'fulfilled' && saavnRes.value.ok) {
+      try {
+        const json = await saavnRes.value.json();
+        if (json?.songs?.data) json.songs.data.forEach(s => addSugg(s.title));
+        if (json?.topquery?.data) json.topquery.data.forEach(t => addSugg(t.title));
+      } catch (e) {}
+    }
+  } catch (e) {}
+
+  suggestions.sort((a, b) => {
+    const aStarts = a.toLowerCase().startsWith(queryLower) ? 1 : 0;
+    const bStarts = b.toLowerCase().startsWith(queryLower) ? 1 : 0;
+    return bStarts - aStarts;
+  });
+
+  const finalSuggs = suggestions.slice(0, 8);
+  if (finalSuggs.length > 0) {
+    suggestionsServerCache.set(cacheKey, { suggestions: finalSuggs, timestamp: Date.now() });
+    if (suggestionsServerCache.size > 300) suggestionsServerCache.delete(suggestionsServerCache.keys().next().value);
+  }
+  return c.json({ suggestions: finalSuggs });
+});
+
+app.get('/api/recommendations', async (c) => {
+  const songId = (c.req.query('id') || c.req.query('pid') || c.req.query('videoId') || '').trim();
+  const artist = (c.req.query('artist') || '').trim();
+  const title = (c.req.query('title') || '').trim();
+  const cleanVideoId = songId.replace(/^yt[-_]/, '');
+  let results = [];
+
+  if (artist || title) {
+    try {
+      const primaryArtist = (artist.split(/[,&]/)[0] || '').trim();
+      const q = primaryArtist ? `${primaryArtist} hits` : title;
+      const apiRes = await fetch(`https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(q)}&n=25&p=1`, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+        signal: AbortSignal.timeout(4000)
+      });
+      const json = await apiRes.json();
+      if (json.results && Array.isArray(json.results)) {
+        results = json.results.map(item => {
+          const img = (item.image || '').replace('150x150', '500x500').replace('50x50', '500x500').replace('.webp', '.jpg');
+          const songTitle = (item.song || item.title || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;/g, "'");
+          const a = item.primary_artists || item.singers || 'Artist';
+          let directStream = item.encrypted_media_url ? decryptSaavnMedia(item.encrypted_media_url) : '';
+          if (!directStream) directStream = `/api/yt/stream?id=${encodeURIComponent(item.id || '')}&q=${encodeURIComponent(songTitle + ' ' + a)}`;
+          return { id: item.id, title: songTitle, name: songTitle, artist: a, artists: a.split('&').map(n => ({ name: n.trim() })), album: (item.album || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&'), duration: parseInt(item.duration, 10) || 180, thumbnail: img, image: img, streamUrl: directStream, src: directStream };
+        });
+      }
+    } catch (e) {}
+  }
+
+  if (results.length === 0) {
+    try {
+      const params = new URLSearchParams();
+      if (cleanVideoId && cleanVideoId.length === 11) params.append('videoId', cleanVideoId);
+      if (title) params.append('title', title);
+      if (artist) params.append('artist', artist);
+      params.append('limit', '25');
+      const auraRes = await fetch(`https://auramusic-2026.vercel.app/api/yt/similar?${params.toString()}`, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', Accept: 'application/json' },
+        signal: AbortSignal.timeout(4500)
+      });
+      if (auraRes.ok) {
+        const auraTracks = await auraRes.json();
+        if (Array.isArray(auraTracks)) {
+          results = auraTracks.map(item => {
+            const tTitle = item.name || item.title || '';
+            const tArtist = item.artist || 'Artist';
+            const img = item.image || item.rawImage || item.thumbnail || '';
+            const stream = item.streamUrl || `/api/yt/stream?id=${encodeURIComponent(item.id || item.videoId || '')}&q=${encodeURIComponent(tTitle + ' ' + tArtist)}`;
+            return { id: item.id || item.videoId || randomHex(4), title: tTitle, name: tTitle, artist: tArtist, artists: [{ name: tArtist }], album: item.album || tTitle, duration: typeof item.duration === 'number' ? item.duration : (parseInt(item.duration, 10) || 210), thumbnail: img, image: img, streamUrl: stream, src: stream };
+          });
+        }
+      }
+    } catch (e) {}
+  }
+
+  const isDevotionalContext = (title + ' ' + artist).toLowerCase().match(/hanuman|chalisa|bhajan|aarti|krishna|shiva|ram|bhakti|mantra/);
+  const seenTitleKeys = new Set();
+  const cleanResults = [];
+  for (const s of results) {
+    const key = getBaseTitleServer(s.title);
+    if (!isDevotionalContext && (s.title + ' ' + s.artist).toLowerCase().match(/chalisa|bhajan|aarti|amritwani|gayatri|stotram|katha|jaap|mantra|shlok/)) continue;
+    if (key && !seenTitleKeys.has(key)) {
+      seenTitleKeys.add(key);
+      cleanResults.push(s);
+    }
+  }
+  return c.json({ results: cleanResults, songs: cleanResults });
+});
+
+// --- 4. Static Assets & SPA Fallback ---
+app.all('*', async (c) => {
+  if (c.env?.ASSETS) {
+    return c.env.ASSETS.fetch(c.req.raw);
+  }
+  return c.text('Not Found', 404);
+});
+
+export default app;
