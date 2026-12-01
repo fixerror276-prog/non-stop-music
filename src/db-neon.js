@@ -5,7 +5,18 @@ const memUsers = new Map();
 const memOtps = new Map();
 const memSessions = new Map();
 const memGuests = new Map();
-let memSiteConfig = { maintenanceMode: false, maintenanceMessage: '', announcement: '', signupsEnabled: true };
+let memSiteConfig = {
+  maintenanceMode: false,
+  maintenanceMessage: '',
+  announcement: '',
+  signupsEnabled: true,
+  appVersion: 'v2.6.0 • Lossless Edition',
+  aboutDescription: 'Non Stop Music provides 100% free, unlimited, ad-free music streaming with lossless 320kbps audio quality, lockscreen controls, and offline listening.',
+  creatorName: 'Made by Pankaj',
+  instagramHandle: '@pankaj_hr03',
+  whatsappNumber: '+91 91368 77471',
+  supportEmail: 'pankaj200721@gmail.com'
+};
 let schemaInitialized = false;
 
 async function getSql(env) {
@@ -369,7 +380,18 @@ export const AuthStore = {
   },
 
   async getSiteConfig(env) {
-    const defaults = { maintenanceMode: false, maintenanceMessage: '', announcement: '', signupsEnabled: true };
+    const defaults = {
+      maintenanceMode: false,
+      maintenanceMessage: '',
+      announcement: '',
+      signupsEnabled: true,
+      appVersion: 'v2.6.0 • Lossless Edition',
+      aboutDescription: 'Non Stop Music provides 100% free, unlimited, ad-free music streaming with lossless 320kbps audio quality, lockscreen controls, and offline listening.',
+      creatorName: 'Made by Pankaj',
+      instagramHandle: '@pankaj_hr03',
+      whatsappNumber: '+91 91368 77471',
+      supportEmail: 'pankaj200721@gmail.com'
+    };
     const sql = await getSql(env);
     if (sql) {
       try {
@@ -390,7 +412,13 @@ export const AuthStore = {
       maintenanceMode: Boolean(patch.maintenanceMode ?? current.maintenanceMode),
       maintenanceMessage: String(patch.maintenanceMessage ?? current.maintenanceMessage ?? '').slice(0, 300),
       announcement: String(patch.announcement ?? current.announcement ?? '').slice(0, 300),
-      signupsEnabled: patch.signupsEnabled !== undefined ? Boolean(patch.signupsEnabled) : current.signupsEnabled
+      signupsEnabled: patch.signupsEnabled !== undefined ? Boolean(patch.signupsEnabled) : current.signupsEnabled,
+      appVersion: String(patch.appVersion ?? current.appVersion ?? '').slice(0, 80),
+      aboutDescription: String(patch.aboutDescription ?? current.aboutDescription ?? '').slice(0, 500),
+      creatorName: String(patch.creatorName ?? current.creatorName ?? '').slice(0, 80),
+      instagramHandle: String(patch.instagramHandle ?? current.instagramHandle ?? '').slice(0, 80),
+      whatsappNumber: String(patch.whatsappNumber ?? current.whatsappNumber ?? '').slice(0, 40),
+      supportEmail: String(patch.supportEmail ?? current.supportEmail ?? '').slice(0, 120)
     };
     const sql = await getSql(env);
     if (sql) {

@@ -4090,6 +4090,33 @@
           bar.appendChild(x);
           document.body.appendChild(bar);
         }
+        // Apply live About & Social links managed from Admin Panel
+        const vEl = document.getElementById('about-version-text');
+        if (vEl && cfg.appVersion) vEl.textContent = cfg.appVersion;
+        const dEl = document.getElementById('about-desc-text');
+        if (dEl && cfg.aboutDescription) dEl.textContent = cfg.aboutDescription;
+        const cEl = document.getElementById('about-creator-text');
+        if (cEl && cfg.creatorName) cEl.textContent = cfg.creatorName;
+        if (cfg.instagramHandle) {
+          const cleanIg = cfg.instagramHandle.replace(/^@/, '').trim();
+          const igLink = document.getElementById('about-insta-link');
+          const igHandle = document.getElementById('about-insta-handle');
+          if (igLink) igLink.href = `https://instagram.com/${encodeURIComponent(cleanIg)}`;
+          if (igHandle) igHandle.textContent = cfg.instagramHandle.startsWith('@') ? cfg.instagramHandle : `@${cleanIg}`;
+        }
+        if (cfg.whatsappNumber) {
+          const cleanWa = cfg.whatsappNumber.replace(/[^0-9]/g, '');
+          const waLink = document.getElementById('about-wa-link');
+          const waNum = document.getElementById('about-wa-number');
+          if (waLink && cleanWa) waLink.href = `https://wa.me/${cleanWa}?text=Hello%2C%20I%20am%20using%20Non%20Stop%20Music`;
+          if (waNum) waNum.textContent = cfg.whatsappNumber;
+        }
+        if (cfg.supportEmail) {
+          const mLink = document.getElementById('about-mail-link');
+          const mTxt = document.getElementById('about-mail-text');
+          if (mLink) mLink.href = `mailto:${cfg.supportEmail}?subject=Non%20Stop%20Music%20Support%20%26%20Feedback`;
+          if (mTxt) mTxt.textContent = cfg.supportEmail;
+        }
       }).catch(() => {});
     } catch (e) {}
   });

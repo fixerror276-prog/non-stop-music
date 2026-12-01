@@ -215,6 +215,35 @@
           <input type="text" id="cfg-announcement" placeholder="e.g., Welcome to Non Stop Music! Lossless 320kbps live." />
         </div>
 
+        <hr style="border:none;border-top:1px solid rgba(255,255,255,0.08);margin:20px 0;" />
+        <h3 style="font-size:0.98rem;font-weight:800;margin-bottom:12px;">About Section &amp; Social / Contact Links</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
+          <div class="field">
+            <label>App Version Tagline</label>
+            <input type="text" id="cfg-version" placeholder="v2.6.0 • Lossless Edition" />
+          </div>
+          <div class="field">
+            <label>Creator Attribution</label>
+            <input type="text" id="cfg-creator" placeholder="Made by Pankaj" />
+          </div>
+          <div class="field">
+            <label>Instagram ID / Handle</label>
+            <input type="text" id="cfg-insta" placeholder="@pankaj_hr03" />
+          </div>
+          <div class="field">
+            <label>WhatsApp Number</label>
+            <input type="text" id="cfg-wa" placeholder="+91 91368 77471" />
+          </div>
+          <div class="field">
+            <label>Support Email</label>
+            <input type="email" id="cfg-email" placeholder="pankaj200721@gmail.com" />
+          </div>
+        </div>
+        <div class="field">
+          <label>About Description</label>
+          <textarea id="cfg-about-desc" rows="2" placeholder="App description shown in Profile -> About"></textarea>
+        </div>
+
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">
           <button class="btn btn-green" onclick="saveSiteConfig()">Save Site Settings</button>
           <button class="btn btn-danger" onclick="revokeAllSessions()">Force Logout All Users</button>
@@ -328,7 +357,7 @@
         const data = await res.json();
         if (res.ok && data.status === 'success' && data.token) {
           clearInterval(otpInterval);
-          localStorage.setItem(TOKEN_KEY, data.token);
+          sessionStorage.setItem(TOKEN_KEY, data.token);
           await loadDashboard();
         } else {
           showAlert('login-alert', data.message || 'Invalid OTP', false);
@@ -348,7 +377,7 @@
     }
 
     async function loadDashboard() {
-      const token = localStorage.getItem(TOKEN_KEY) || '';
+      const token = sessionStorage.getItem(TOKEN_KEY) || '';
       if (!token) {
         document.getElementById('login-view').style.display = 'block';
         document.getElementById('dashboard-view').style.display = 'none';
@@ -358,7 +387,7 @@
       try {
         const res = await fetch('/api/v1/admin/dashboard', { headers: { 'Authorization': 'Bearer ' + token } });
         if (!res.ok) {
-          localStorage.removeItem(TOKEN_KEY);
+          sessionStorage.removeItem(TOKEN_KEY);
           document.getElementById('login-view').style.display = 'block';
           document.getElementById('dashboard-view').style.display = 'none';
           document.getElementById('topbar-actions').style.display = 'none';
@@ -379,6 +408,12 @@
         document.getElementById('cfg-maint-msg').value = data.siteConfig?.maintenanceMessage || '';
         document.getElementById('cfg-signups').checked = data.siteConfig?.signupsEnabled !== false;
         document.getElementById('cfg-announcement').value = data.siteConfig?.announcement || '';
+        document.getElementById('cfg-version').value = data.siteConfig?.appVersion || '';
+        document.getElementById('cfg-creator').value = data.siteConfig?.creatorName || '';
+        document.getElementById('cfg-insta').value = data.siteConfig?.instagramHandle || '';
+        document.getElementById('cfg-wa').value = data.siteConfig?.whatsappNumber || '';
+        document.getElementById('cfg-email').value = data.siteConfig?.supportEmail || '';
+        document.getElementById('cfg-about-desc').value = data.siteConfig?.aboutDescription || '';
         renderTables();
       } catch (e) {}
     }
@@ -431,7 +466,7 @@
     }
 
     async function adminPost(url, body) {
-      const token = localStorage.getItem(TOKEN_KEY) || '';
+      const token = sessionStorage.getItem(TOKEN_KEY) || '';
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
@@ -457,7 +492,13 @@
         maintenanceMode: document.getElementById('cfg-maint').checked,
         maintenanceMessage: document.getElementById('cfg-maint-msg').value.trim(),
         signupsEnabled: document.getElementById('cfg-signups').checked,
-        announcement: document.getElementById('cfg-announcement').value.trim()
+        announcement: document.getElementById('cfg-announcement').value.trim(),
+        appVersion: document.getElementById('cfg-version').value.trim(),
+        creatorName: document.getElementById('cfg-creator').value.trim(),
+        instagramHandle: document.getElementById('cfg-insta').value.trim(),
+        whatsappNumber: document.getElementById('cfg-wa').value.trim(),
+        supportEmail: document.getElementById('cfg-email').value.trim(),
+        aboutDescription: document.getElementById('cfg-about-desc').value.trim()
       });
       if (res.status === 'success') showAlert('controls-alert', 'Site settings saved to NeonDB!', true);
       else showAlert('controls-alert', res.message || 'Failed to save settings', false);
@@ -488,8 +529,8 @@
     }
 
     async function adminLogout() {
-      const token = localStorage.getItem(TOKEN_KEY) || '';
-      localStorage.removeItem(TOKEN_KEY);
+      const token = sessionStorage.getItem(TOKEN_KEY) || '';
+      sessionStorage.removeItem(TOKEN_KEY);
       if (token) fetch('/api/v1/admin/logout', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } }).catch(() => {});
       resetAdminLogin();
       await loadDashboard();
