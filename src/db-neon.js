@@ -55,6 +55,17 @@ async function getSql(env) {
 }
 
 export const AuthStore = {
+  async ping(env) {
+    if (!env || !env.DATABASE_URL) return { connected: false, reason: 'DATABASE_URL not set' };
+    try {
+      const sql = await getSql(env);
+      await sql`SELECT 1`;
+      return { connected: true };
+    } catch (e) {
+      return { connected: false, reason: e.message };
+    }
+  },
+
   async findUserByEmail(env, email) {
     const clean = (email || '').trim().toLowerCase();
     if (!clean) return null;

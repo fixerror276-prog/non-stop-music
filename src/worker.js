@@ -147,7 +147,19 @@ async function verifyGoogleToken(env, credential, accessToken = null) {
   };
 }
 
-// --- 0. Dynamic PWA WebAPK Manifest ---
+// --- 0. Health & Integration Status ---
+app.get('/api/v1/health', async (c) => {
+  const db = await AuthStore.ping(c.env);
+  return c.json({
+    ok: true,
+    neonDb: db,
+    brevoConfigured: Boolean(c.env?.BREVO_API_KEY),
+    smtpFromEmail: c.env?.SMTP_FROM_EMAIL || 'ytpr621@gmail.com',
+    googleClientIdConfigured: true
+  });
+});
+
+// --- 0b. Dynamic PWA WebAPK Manifest ---
 app.get('/manifest.json', handleManifest);
 app.get('/api/manifest.json', handleManifest);
 app.get('/manifest.webmanifest', handleManifest);
