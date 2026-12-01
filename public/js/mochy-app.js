@@ -2997,9 +2997,24 @@
       logoutBtn.dataset.bound = 'true';
       logoutBtn.addEventListener('click', () => {
         if (confirm('Log out of this session?')) {
+          const token = localStorage.getItem('auramusic_token') || localStorage.getItem('aura_auth_token') || '';
           localStorage.removeItem('mochy_user');
           localStorage.removeItem('aura_auth_user');
+          localStorage.removeItem('auramusic_user');
           localStorage.removeItem('auramusic_current_user');
+          localStorage.removeItem('freefy_user');
+          localStorage.removeItem('auramusic_token');
+          localStorage.removeItem('aura_auth_token');
+          try { window.google?.accounts?.id?.disableAutoSelect?.(); } catch (e) {}
+          if (token) {
+            fetch('/api/v1/auth/logout', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` }
+            }).catch(() => {});
+          }
+          if (window.FreefyAuth && typeof window.FreefyAuth.logout === 'function') {
+            try { window.FreefyAuth.logout(); } catch (e) {}
+          }
           updateTopBarAvatar();
           renderProfileScreen();
           if (window.showToast) window.showToast('Logged out');

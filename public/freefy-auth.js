@@ -363,14 +363,17 @@
   }
 
   function clearSession() {
+    const token = getToken();
     localStorage.removeItem('auramusic_token');
     localStorage.removeItem('aura_auth_token');
     localStorage.removeItem('auramusic_user');
     localStorage.removeItem('aura_auth_user');
+    localStorage.removeItem('auramusic_current_user');
     localStorage.removeItem('mochy_user');
+    localStorage.removeItem('freefy_user');
+    try { window.google?.accounts?.id?.disableAutoSelect?.(); } catch (e) {}
 
-    // Notify backend
-    const token = getToken();
+    // Notify backend to delete session from NeonDB
     if (token) {
       fetch('/api/v1/auth/logout', {
         method: 'POST',
