@@ -810,7 +810,10 @@
       // - 'mix' mode (default): use Smart Mix radio (1-2 same artist -> same language hits), NOT title-matching search list!
       // - 'artist' mode: play all songs of this singer/search in a row!
       if (songList && songList === state.currentSearchResults) {
-        if ((state.searchQueueMode || 'mix') === 'artist') {
+        if (el.searchInput && el.searchInput.value.trim()) {
+          saveRecentSearch(el.searchInput.value.trim());
+        }
+        if (state.isCurrentSearchSinger && (state.searchQueueMode || 'mix') === 'artist') {
           playSong(song, songList, true);
         } else {
           playSong(song);
@@ -3116,6 +3119,7 @@
     function saveRecentSearch(q) {
       if (!q || !q.trim()) return;
       const clean = q.trim();
+      if (clean.length < 2) return;
       let list = getRecentSearches().filter(item => item.toLowerCase() !== clean.toLowerCase());
       list.unshift(clean);
       if (list.length > 8) list.pop(); // Keep 8 recent items max, changing dynamically!
@@ -3281,7 +3285,7 @@
     }
 
     let activeSearchSessionId = 0;
-    async function triggerSearch(query, updateInput = false) {
+    async function triggerSearch(query, updateInput = false, saveHistory = true) {
       window.triggerSearch = triggerSearch;
       if (!el.searchInput) return;
       if (updateInput && el.searchInput.value !== query) {
@@ -3304,7 +3308,9 @@
         el.searchList.innerHTML = '<div style="padding:24px; color:var(--text-secondary); text-align:center;">Searching songs...</div>';
       }
 
-      saveRecentSearch(query);
+      if (saveHistory) {
+        saveRecentSearch(query);
+      }
 
       try {
         const rawSongs = await searchSongs(query);
@@ -3346,6 +3352,31 @@
 
         if (el.pillSongCount) el.pillSongCount.textContent = songs.length;
 
+        // Show Smart Search / All Search toggle ONLY when user searched a singer's name (not a song title like "Tum Ho")
+        const qModeBar = document.getElementById('search-queue-mode-bar');
+        const qNorm = (query || '').toLowerCase().trim();
+        const qClean = qNorm.replace(/[^a-z0-9]/g, '');
+        const KNOWN_SINGERS = [
+          'arijit', 'atif', 'cheema y', 'karan aujla', 'diljit', 'shubh', 'ap dhillon',
+          'sidhu moose', 'shreya ghoshal', 'mohit chauhan', 'jubin', 'vishal mishra',
+          'darshan raval', 'armaan malik', 'sonu nigam', 'kk', 'pritam', 'rahman',
+          'honey singh', 'badshah', 'guru randhawa', 'b praak', 'arjan dhillon',
+          'talwiinder', 'kumar sanu', 'udit narayan', 'alka yagnik', 'lata mangeshkar',
+          'kishore kumar', 'neha kakkar', 'sunidhi', 'anirudh', 'prateek kuhad',
+          'anuv jain', 'king', 'mc stan', 'divine', 'raftaar', 'krsna', 'rito riba',
+          'parmish verma', 'sachet', 'mithoon', 'sachin jigar', 'bintu pabra'
+        ];
+        const topTitleClean = (songs[0]?.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const artistMatchCount = songs.slice(0, 6).filter(s => (s.artist || '').toLowerCase().includes(qNorm)).length;
+        const isSingerSearch = songs.length > 0 && (
+          KNOWN_SINGERS.some(singer => qNorm === singer || qNorm.startsWith(singer + ' ') || singer.replace(/\s+/g, '') === qClean) ||
+          (artistMatchCount >= 3 && topTitleClean !== qClean)
+        );
+        state.isCurrentSearchSinger = isSingerSearch;
+        if (qModeBar) {
+          qModeBar.style.display = isSingerSearch ? 'flex' : 'none';
+        }
+
         // Populate Top Result Card
         if (songs.length > 0) {
           const top = songs[0];
@@ -3357,7 +3388,8 @@
           if (el.topCardArtist) el.topCardArtist.innerHTML = `${top.artist} <span class="badge-song">SONG</span>`;
           if (el.auraTopCard) {
             el.auraTopCard.onclick = () => {
-              if ((state.searchQueueMode || 'mix') === 'artist') {
+              if (el.searchInput && el.searchInput.value.trim()) saveRecentSearch(el.searchInput.value.trim());
+              if (state.isCurrentSearchSinger && (state.searchQueueMode || 'mix') === 'artist') {
                 playSong(top, songs, true);
               } else {
                 playSong(top);
@@ -3367,9 +3399,10 @@
           if (el.btnTopCardPlay) {
             el.btnTopCardPlay.onclick = (e) => {
               e.stopPropagation();
+              if (el.searchInput && el.searchInput.value.trim()) saveRecentSearch(el.searchInput.value.trim());
               if (state.currentTrack && String(state.currentTrack.id) === String(top.id)) {
                 window.MochyAudio.togglePlay();
-              } else if ((state.searchQueueMode || 'mix') === 'artist') {
+              } else if (state.isCurrentSearchSinger && (state.searchQueueMode || 'mix') === 'artist') {
                 playSong(top, songs, true);
               } else {
                 playSong(top);
@@ -3556,8 +3589,8 @@
         if (headerQuickChips) headerQuickChips.style.display = 'none';
         renderSuggestions(q);
         searchTimer = setTimeout(() => {
-          // Pass updateInput = false so the user's typing (including spaces) is NEVER overwritten!
-          triggerSearch(q, false);
+          // Pass updateInput = false and saveHistory = false so typing prefixes never pollute Recent Searches!
+          triggerSearch(q, false, false);
         }, 300);
       });
     }
