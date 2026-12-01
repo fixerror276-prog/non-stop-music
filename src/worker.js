@@ -218,13 +218,15 @@ async function handleAdminGate(c) {
     return c.text('Not Found', 404);
   }
   if (c.env?.ASSETS) {
-    const assetUrl = new URL('/admin.html', c.req.url);
-    return c.env.ASSETS.fetch(new Request(assetUrl.toString(), c.req.raw));
+    const assetUrl = new URL('/admin-ui', c.req.url);
+    return c.env.ASSETS.fetch(new Request(assetUrl.toString()));
   }
   return c.text('Not Found', 404);
 }
 app.get('/admin', handleAdminGate);
 app.get('/admin.html', handleAdminGate);
+app.get('/admin-ui', (c) => c.text('Not Found', 404));
+app.get('/admin-ui.html', (c) => c.text('Not Found', 404));
 
 // Public site config for maintenance mode, announcement banner & signup toggle
 app.get('/api/v1/site-config', async (c) => {
