@@ -65,7 +65,7 @@ async function sendBrevoEmail(env, { to, otpCode, isPasswordReset = false }) {
   if (!apiKey) return { ok: false, error: 'BREVO_API_KEY not configured' };
   if (!to || !otpCode) return { ok: false, error: 'Missing recipient or OTP code' };
 
-  const fromEmail = env?.SMTP_FROM_EMAIL || 'ytpr621@gmail.com';
+  const fromEmail = env?.SMTP_FROM_EMAIL || 'ytpr621@12791857.brevosend.com';
   const subject = isPasswordReset
     ? `Your Non Stop Music Password Reset Code: ${otpCode}`
     : `Your Non Stop Music Verification Code: ${otpCode}`;
@@ -160,7 +160,7 @@ app.get('/api/v1/health', async (c) => {
     ok: true,
     neonDb: db,
     brevoConfigured: Boolean(c.env?.BREVO_API_KEY),
-    smtpFromEmail: c.env?.SMTP_FROM_EMAIL || 'ytpr621@gmail.com',
+    smtpFromEmail: c.env?.SMTP_FROM_EMAIL || 'ytpr621@12791857.brevosend.com',
     googleClientIdConfigured: true
   });
 });
