@@ -150,10 +150,6 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m9 12v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m4-9 5 5 5-5"/></svg>
             <span>Install WebAPK (Instant)</span>
           </button>
-          <a href="${APK_DOWNLOAD_URL}" download="NonStopMusic.apk" class="aura-install-btn secondary" style="width: 100%; text-decoration: none; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: 99px; background: rgba(255,255,255,0.08); color: #ffffff; font-weight: 700; font-size: 0.88rem; border: 1px solid rgba(255,255,255,0.16);">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-            <span>Download Android APK (.apk)</span>
-          </a>
         </div>
       </div>
     `;
