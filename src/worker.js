@@ -813,9 +813,9 @@ app.get('/api/search', async (c) => {
     const auraUrl = `https://auramusic-2026.vercel.app/api/search?q=${encodeURIComponent(q)}`;
 
     const [saavnRes, autoRes, auraRes] = await Promise.allSettled([
-      fetch(saavnUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }, signal: AbortSignal.timeout(4000) }),
-      fetch(autoUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }, signal: AbortSignal.timeout(2500) }),
-      fetch(auraUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }, signal: AbortSignal.timeout(3500) })
+      fetch(saavnUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Accept-Language': 'en-IN,en;q=0.9' }, signal: AbortSignal.timeout(4500) }),
+      fetch(autoUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Accept-Language': 'en-IN,en;q=0.9' }, signal: AbortSignal.timeout(4000) }),
+      fetch(auraUrl, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }, signal: AbortSignal.timeout(4000) })
     ]);
 
     if (autoRes.status === 'fulfilled' && autoRes.value.ok) {
@@ -825,8 +825,8 @@ app.get('/api/search', async (c) => {
         if (topPids.length > 0) {
           const detailPromises = topPids.map(pid =>
             fetch(`https://www.jiosaavn.com/api.php?__call=song.getDetails&cc=in&_marker=0%3F_marker%3D0&_format=json&pids=${encodeURIComponent(pid)}`, {
-              headers: { 'User-Agent': 'Mozilla/5.0' },
-              signal: AbortSignal.timeout(2000)
+              headers: { 'User-Agent': 'Mozilla/5.0', 'Accept-Language': 'en-IN,en;q=0.9' },
+              signal: AbortSignal.timeout(3500)
             }).then(r => (r.ok ? r.json() : null)).catch(() => null)
           );
           const detailJsons = await Promise.all(detailPromises);
