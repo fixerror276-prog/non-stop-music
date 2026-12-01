@@ -380,6 +380,68 @@
   // AuraMusic Radio System: Fetch similar taste songs and build smart radio queue
   const SOUTH_INDIAN_LANGS_CLIENT = new Set(['tamil', 'telugu', 'malayalam', 'kannada', 'tulu']);
 
+  // Hands-free Endless Radio + 40-50 min Natural Mood Drift
+  const MOOD_ADJACENT_FLOW = {
+    chill: ['sad', 'romantic', 'punjabi'],
+    sad: ['chill', 'romantic', 'punjabi'],
+    romantic: ['chill', 'sad', 'punjabi'],
+    punjabi: ['party', 'chill', 'romantic'],
+    party: ['punjabi', 'chill', 'romantic']
+  };
+  const autoSession = {
+    startedAt: Date.now(),
+    lastShiftAt: 0,
+    baseMood: 'romantic',
+    currentMood: 'romantic',
+    page: 1,
+    shiftStep: 0,
+    isExtending: false
+  };
+
+  function inferSongMood(song) {
+    if (!song) return 'romantic';
+    const ctx = `${song.title || ''} ${song.artist || ''} ${song.album || ''}`.toLowerCase();
+    const lang = (song.language || '').toLowerCase();
+    if (lang === 'punjabi' || /\b(diljit|karan aujla|shubh|ap dhillon|sidhu|moose wala|gippy|harrdy|guru randhawa)\b/.test(ctx)) {
+      return 'punjabi';
+    }
+    if (/\b(party|club|dj|remix|dance|badshah|honey singh|bhangra|tauba|kala chashma|saturday)\b/.test(ctx)) {
+      return 'party';
+    }
+    if (/\b(sad|bewafa|dard|tanha|channa mereya|agar tum|kabira|hamari adhuri|bekhayali|tadap|judai|b praak|jaani)\b/.test(ctx)) {
+      return 'sad';
+    }
+    if (/\b(lofi|lo-fi|chill|unplugged|acoustic|slowed|reverb|sukoon|raat|night)\b/.test(ctx)) {
+      return 'chill';
+    }
+    return 'romantic';
+  }
+
+  function resetAutoSessionForUserPick(song) {
+    const m = inferSongMood(song);
+    autoSession.startedAt = Date.now();
+    autoSession.lastShiftAt = 0;
+    autoSession.baseMood = m;
+    autoSession.currentMood = m;
+    autoSession.page = 1;
+    autoSession.shiftStep = 0;
+  }
+
+  function maybeDriftMoodAfter45Min() {
+    const anchorTime = autoSession.lastShiftAt || autoSession.startedAt;
+    const elapsedMinutes = (Date.now() - anchorTime) / 60000;
+    if (elapsedMinutes >= 45) {
+      const options = MOOD_ADJACENT_FLOW[autoSession.currentMood] || ['chill', 'sad', 'punjabi'];
+      const nextMood = options[autoSession.shiftStep % options.length];
+      autoSession.currentMood = nextMood;
+      autoSession.lastShiftAt = Date.now();
+      autoSession.shiftStep++;
+      autoSession.page = 1;
+      return true;
+    }
+    return false;
+  }
+
   async function loadSimilarTasteQueue(currentSong) {
     if (!currentSong) return;
     try {
@@ -392,7 +454,9 @@
         artist: currentSong.artist || '',
         title: currentSong.title || '',
         lang: seedLang,
-        mode: state.searchQueueMode || 'mix'
+        mode: state.searchQueueMode || 'mix',
+        mood: autoSession.currentMood,
+        page: '1'
       });
       const res = await fetch(`/api/recommendations?${qParams.toString()}`);
       if (!res.ok) return;
@@ -419,6 +483,7 @@
         if (cleanRecs.length > 0 && state.currentTrack && state.currentTrack.id === currentSong.id) {
           state.queue = [currentSong, ...cleanRecs];
           state.queueIndex = 0;
+          autoSession.page = 2;
 
           try {
             localStorage.setItem('mochy_last_queue', JSON.stringify(state.queue));
@@ -434,40 +499,54 @@
     }
   }
 
-  // Extend queue dynamically when nearing end
+  // Extend queue dynamically infinitely when nearing end
   async function extendQueueWithSimilarTaste(currentSong) {
-    if (!currentSong) return;
+    if (!currentSong || autoSession.isExtending) return;
+    autoSession.isExtending = true;
     try {
       const vid = currentSong.videoId || (String(currentSong.id || '').startsWith('yt_') ? String(currentSong.id).replace('yt_', '') : '');
       const seedLang = (currentSong.language || '').toLowerCase();
       const allowSouth = SOUTH_INDIAN_LANGS_CLIENT.has(seedLang);
-      const qParams = new URLSearchParams({
-        id: currentSong.id || '',
-        videoId: vid || '',
-        artist: currentSong.artist || '',
-        title: currentSong.title || '',
-        lang: seedLang,
-        mode: state.searchQueueMode || 'mix'
-      });
-      const res = await fetch(`/api/recommendations?${qParams.toString()}`);
-      if (!res.ok) return;
-      if (!state.currentTrack || state.currentTrack.id !== currentSong.id) return;
-      const data = await res.json();
-      if (!state.currentTrack || state.currentTrack.id !== currentSong.id) return;
-      const recs = (data.results || data.songs || []).map(normalizeSong).filter(Boolean);
       const existingIds = new Set(state.queue.map(s => String(s.id)));
       const existingTitles = new Set(state.queue.map(s => getBaseTitleKey(s.title) || (s.title || '').toLowerCase().replace(/[^a-z0-9]/g, '')));
-      const newItems = [];
-      for (const r of recs) {
-        if (!allowSouth && SOUTH_INDIAN_LANGS_CLIENT.has((r.language || '').toLowerCase())) continue;
-        const tKey = getBaseTitleKey(r.title) || (r.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-        if (!existingIds.has(String(r.id)) && !existingTitles.has(tKey)) {
-          existingIds.add(String(r.id));
-          existingTitles.add(tKey);
-          newItems.push(r);
+      let newItems = [];
+
+      // Try up to 2 pages (and adjacent mood fallback if needed) so queue never loops back to song 1
+      for (let attempt = 0; attempt < 2 && newItems.length === 0; attempt++) {
+        const pageToFetch = Math.max(2, autoSession.page);
+        autoSession.page = pageToFetch + 1;
+        const qParams = new URLSearchParams({
+          id: currentSong.id || '',
+          videoId: vid || '',
+          artist: currentSong.artist || '',
+          title: currentSong.title || '',
+          lang: seedLang,
+          mode: state.searchQueueMode || 'mix',
+          mood: autoSession.currentMood,
+          page: String(pageToFetch)
+        });
+        const res = await fetch(`/api/recommendations?${qParams.toString()}`);
+        if (!res.ok) continue;
+        const data = await res.json();
+        const recs = (data.results || data.songs || []).map(normalizeSong).filter(Boolean);
+        for (const r of recs) {
+          if (!allowSouth && SOUTH_INDIAN_LANGS_CLIENT.has((r.language || '').toLowerCase())) continue;
+          const tKey = getBaseTitleKey(r.title) || (r.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          if (!existingIds.has(String(r.id)) && !existingTitles.has(tKey)) {
+            existingIds.add(String(r.id));
+            existingTitles.add(tKey);
+            newItems.push(r);
+          }
+        }
+        if (newItems.length === 0 && attempt === 0) {
+          const options = MOOD_ADJACENT_FLOW[autoSession.currentMood] || ['chill', 'sad', 'punjabi'];
+          autoSession.currentMood = options[autoSession.shiftStep % options.length];
+          autoSession.shiftStep++;
+          autoSession.page = 1;
         }
       }
-      if (newItems.length > 0 && state.currentTrack && state.currentTrack.id === currentSong.id) {
+
+      if (newItems.length > 0 && state.currentTrack) {
         state.queue.push(...newItems);
         try {
           localStorage.setItem('mochy_last_queue', JSON.stringify(state.queue));
@@ -476,7 +555,10 @@
           window.MochyAudio.prefetchNext(state.queue[state.queueIndex + 1]);
         }
       }
-    } catch (e) {}
+    } catch (e) {
+    } finally {
+      autoSession.isExtending = false;
+    }
   }
 
   // Dynamic Play / Pause State Synchronizers for Search Page
@@ -511,8 +593,13 @@
   }
 
   // Play a song with instant UI response and race-condition elimination
-  async function playSong(song, newQueue = null, isCuratedQueue = false, isPrevNav = false) {
+  async function playSong(song, newQueue = null, isCuratedQueue = false, isPrevNav = false, isAutoNext = false) {
     if (!song) return;
+
+    // Reset 45-min hands-free mood drift timer whenever user manually searches/picks a song
+    if (!isAutoNext && !isPrevNav) {
+      resetAutoSessionForUserPick(song);
+    }
 
     // Invalidate any background taste playlist search
     currentPlaylistLoadId++;
@@ -631,35 +718,42 @@
       }
       return;
     }
+
+    // After 40-50 mins of uninterrupted hands-free play, smoothly drift to an adjacent mood
+    const moodShifted = maybeDriftMoodAfter45Min();
+    if (moodShifted && state.queueIndex < state.queue.length - 1) {
+      state.queue = state.queue.slice(0, state.queueIndex + 1);
+    }
+
     if (state.isShuffle && state.queue.length > 1) {
       let idx = Math.floor(Math.random() * state.queue.length);
       if (idx === state.queueIndex) idx = (idx + 1) % state.queue.length;
       state.queueIndex = idx;
-      playSong(state.queue[idx], state.queue, true);
+      playSong(state.queue[idx], state.queue, true, false, true);
       return;
     }
     if (state.queueIndex + 1 < state.queue.length) {
       state.queueIndex++;
-      playSong(state.queue[state.queueIndex], state.queue, true);
+      playSong(state.queue[state.queueIndex], state.queue, true, false, true);
 
-      // If near the end of queue, fetch more same-taste songs
-      if (state.queueIndex >= state.queue.length - 2) {
+      // If near the end of queue, fetch more same-taste/mood songs
+      if (state.queueIndex >= state.queue.length - 3) {
         extendQueueWithSimilarTaste(state.queue[state.queueIndex]);
       }
     } else if (state.repeatMode === 'all') {
       state.queueIndex = 0;
-      playSong(state.queue[0], state.queue, true);
+      playSong(state.queue[0], state.queue, true, false, true);
     } else {
       // Endless same-taste autoplay: fetch more tracks AND play the next one!
       const anchor = state.queue[state.queueIndex] || state.currentTrack;
       await extendQueueWithSimilarTaste(anchor);
       if (state.queueIndex + 1 < state.queue.length) {
         state.queueIndex++;
-        playSong(state.queue[state.queueIndex], state.queue, true);
+        playSong(state.queue[state.queueIndex], state.queue, true, false, true);
       } else if (state.queue.length > 0) {
-        // Fallback wrap-around so background music never stops dead
+        // Fallback wrap-around only if network/API is completely unreachable
         state.queueIndex = 0;
-        playSong(state.queue[0], state.queue, true);
+        playSong(state.queue[0], state.queue, true, false, true);
       }
     }
   }

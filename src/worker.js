@@ -1209,6 +1209,8 @@ app.get('/api/recommendations', async (c) => {
   const title = (c.req.query('title') || '').trim();
   const rawLang = (c.req.query('lang') || '').trim().toLowerCase();
   const mode = (c.req.query('mode') || 'mix').trim().toLowerCase(); // 'mix' (1-2 same artist then same-lang mix) or 'artist' (all same artist)
+  const page = Math.max(1, parseInt(c.req.query('page') || '1', 10) || 1);
+  const reqMood = (c.req.query('mood') || '').trim().toLowerCase();
   const cleanVideoId = songId.replace(/^yt[-_]/, '');
 
   const detectedLang = detectLanguageHint(rawLang, artist, title);
@@ -1242,31 +1244,80 @@ app.get('/api/recommendations', async (c) => {
 
   const seedCtx = `${title} ${artist}`.toLowerCase();
   const isDevotionalContext = !!seedCtx.match(/hanuman|chalisa|bhajan|aarti|krishna|shiva|ram|bhakti|mantra|ramayana/);
-  const isPartyOrRapSeed = !!seedCtx.match(/party|club|saturday|tauba|dj|remix|badshah|honey singh|rap|hip hop|brown rang|blue eyes|kala chashma|afghan jalebi|daddy cool/);
-  const isRomanticOrSoftSeed = !isDevotionalContext && !isPartyOrRapSeed && (
+  const isPartyOrRapSeed = reqMood === 'party' || !!seedCtx.match(/party|club|saturday|tauba|dj|remix|badshah|honey singh|rap|hip hop|brown rang|blue eyes|kala chashma|afghan jalebi|daddy cool/);
+  const isRomanticOrSoftSeed = !isDevotionalContext && !isPartyOrRapSeed && reqMood !== 'party' && (
+    reqMood === 'chill' || reqMood === 'sad' || reqMood === 'romantic' ||
     detectedLang === 'hindi' ||
     !!seedCtx.match(/tum ho|tum hi ho|tu chahiye|kesariya|channa|raataan|agar tum|hawayein|shayad|kaise hua|apna bana|pehle bhi|arijit|atif|mohit chauhan|shreya|jubin|vishal mishra|darshan|armaan|kk|sonu nigam|pritam|mithoon|sachin-jigar/)
   );
 
+  const MOOD_QUERY_POOLS = {
+    chill: [
+      'Arijit Singh Atif Aslam Chill Acoustic Songs',
+      'Bollywood Lo-Fi Chill Unplugged Hits',
+      'Mohit Chauhan KK Jubin Nautiyal Soft Hits',
+      'Hindi Late Night Chill Songs'
+    ],
+    sad: [
+      'Arijit Singh Sad Heartbreak Songs',
+      'Bollywood Sad Emotional Hits',
+      'B Praak Jaani Darshan Raval Sad Songs',
+      'Atif Aslam Sad Love Songs'
+    ],
+    romantic: [
+      'Arijit Singh Atif Aslam Mohit Chauhan Romantic Love Songs',
+      'Bollywood Romantic Hits Pritam Mithoon',
+      'Shreya Ghoshal Armaan Malik Love Songs',
+      'Vishal Mishra Jubin Nautiyal Romantic'
+    ],
+    punjabi: [
+      'Punjabi Top Trending Hits Karan Aujla Diljit Shubh',
+      'AP Dhillon Gurinder Gill Punjabi Hits',
+      'Sidhu Moose Wala Gippy Grewal Punjabi',
+      'B Praak Harrdy Sandhu Punjabi Hits'
+    ],
+    party: [
+      'Bollywood Party Dance Hits Badshah Honey Singh',
+      'Punjabi Party Bhangra DJ Hits',
+      'Neha Kakkar Mika Singh Dance Hits',
+      'Bollywood Club Party Anthems'
+    ],
+    english: [
+      'English Top Pop Hits',
+      'English Chill Pop R&B Hits',
+      'The Weeknd Ed Sheeran Dua Lipa Hits'
+    ],
+    hindi: [
+      'Bollywood Hindi Top Hits',
+      'Latest Hindi Chartbusters 2025 2026',
+      'Bollywood Evergreen Superhits'
+    ]
+  };
+
+  const poolKey = MOOD_QUERY_POOLS[reqMood]
+    ? reqMood
+    : (detectedLang === 'punjabi'
+      ? 'punjabi'
+      : (detectedLang === 'english'
+        ? 'english'
+        : (isRomanticOrSoftSeed ? 'romantic' : 'hindi')));
+  const pool = MOOD_QUERY_POOLS[poolKey] || MOOD_QUERY_POOLS.hindi;
+  const poolIdx = Math.floor((page - 1) / 2) % pool.length;
+  const jioPage = ((page - 1) % 2) + 1;
+
   const artistQuery = primaryArtist ? `${primaryArtist} hits` : title;
-  const langMixQuery = detectedLang === 'punjabi'
-    ? 'Punjabi Top Trending Hits Karan Aujla Diljit Shubh'
-    : (detectedLang === 'english'
-      ? 'English Top Pop Hits'
-      : (isRomanticOrSoftSeed
-        ? 'Arijit Singh Atif Aslam Mohit Chauhan Romantic Love Songs'
-        : 'Bollywood Hindi Top Hits'));
+  const langMixQuery = pool[poolIdx];
 
   try {
     const fetches = [
-      artistQuery
-        ? fetch(`https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(artistQuery)}&n=20&p=1`, {
+      (artistQuery && (page === 1 || mode === 'artist'))
+        ? fetch(`https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(artistQuery)}&n=20&p=${mode === 'artist' ? page : 1}`, {
             headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Accept-Language': 'en-IN,en;q=0.9' },
             signal: AbortSignal.timeout(4000)
           })
         : Promise.resolve(null),
       mode !== 'artist'
-        ? fetch(`https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(langMixQuery)}&n=25&p=1`, {
+        ? fetch(`https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(langMixQuery)}&n=25&p=${jioPage}`, {
             headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Accept-Language': 'en-IN,en;q=0.9' },
             signal: AbortSignal.timeout(4000)
           })
