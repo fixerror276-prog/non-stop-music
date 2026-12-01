@@ -409,8 +409,8 @@ app.post('/api/v1/auth/register/send-otp', async (c) => {
   if (existing) return c.json({ status: 'error', message: 'Account already exists. Please sign in instead.' }, 422);
 
   const pending = await AuthStore.getOtp(c.env, 'reg:' + cleanEmail);
-  if (pending && Date.now() - pending.createdAt < 30000) {
-    const waitSec = Math.ceil((30000 - (Date.now() - pending.createdAt)) / 1000);
+  if (pending && Date.now() < pending.resendAllowedAt) {
+    const waitSec = Math.ceil((pending.resendAllowedAt - Date.now()) / 1000);
     return c.json({ status: 'error', message: `Please wait ${waitSec}s before requesting a new code.` }, 429);
   }
 
@@ -427,8 +427,8 @@ app.post('/api/v1/auth/register/send-otp', async (c) => {
     salt,
     mode: 'register',
     attempts: 0,
-    resendAllowedAt: Date.now() + 30000,
-    expiresAt: Date.now() + 10 * 60 * 1000,
+    resendAllowedAt: Date.now() + 60 * 1000,
+    expiresAt: Date.now() + 60 * 1000,
     createdAt: Date.now()
   });
 
@@ -436,7 +436,7 @@ app.post('/api/v1/auth/register/send-otp', async (c) => {
   if (!mailRes.ok) {
     return c.json({ status: 'error', message: `Email delivery failed: ${mailRes.error}` }, 502);
   }
-  return c.json({ status: 'success', message: 'Verification code sent to your email.', email: cleanEmail, expiresIn: 600 });
+  return c.json({ status: 'success', message: 'Verification code sent to your email (valid for 60s).', email: cleanEmail, expiresIn: 60 });
 });
 
 app.post('/api/v1/auth/register/verify-otp', async (c) => {
@@ -505,11 +505,36 @@ app.post('/api/v1/auth/google-login', async (c) => {
   }
 });
 
+app.post('/api/v1/auth/profile', async (c) => {
+  const authHeader = c.req.header('authorization') || '';
+  const token = authHeader.replace(/^Bearer\s+/i, '');
+  const session = await AuthStore.getSession(c.env, token);
+  if (!session || !session.user?.email) {
+    return c.json({ status: 'error', message: 'Unauthorized' }, 401);
+  }
+  const { name, avatar } = await c.req.json().catch(() => ({}));
+  const updated = await AuthStore.upsertUser(c.env, {
+    id: session.user.id,
+    email: session.user.email,
+    name: (name || session.user.name || '').trim(),
+    avatar: (avatar || session.user.avatar || '/avatars/p1.jpg').trim(),
+    authProvider: session.user.authProvider || 'email'
+  });
+  await AuthStore.saveSession(c.env, token, sanitizeUser(updated), Date.now() + 30 * 24 * 60 * 60 * 1000);
+  return c.json({ status: 'success', user: sanitizeUser(updated) });
+});
+
 app.post('/api/v1/auth/forgot-password/send-otp', async (c) => {
   const { email } = await c.req.json().catch(() => ({}));
   const cleanEmail = (email || '').trim().toLowerCase();
   const user = await AuthStore.findUserByEmail(c.env, cleanEmail);
   if (!user) return c.json({ status: 'error', message: 'No account found with this email.' }, 404);
+
+  const existing = await AuthStore.getOtp(c.env, 'reset:' + cleanEmail);
+  if (existing && Date.now() < existing.resendAllowedAt) {
+    const waitSec = Math.ceil((existing.resendAllowedAt - Date.now()) / 1000);
+    return c.json({ status: 'error', message: `Please wait ${waitSec}s before requesting a new code.` }, 429);
+  }
 
   const rawCode = randomOtpCode();
   const salt = randomHex(16);
@@ -520,8 +545,8 @@ app.post('/api/v1/auth/forgot-password/send-otp', async (c) => {
     salt,
     mode: 'reset',
     attempts: 0,
-    resendAllowedAt: Date.now() + 30000,
-    expiresAt: Date.now() + 10 * 60 * 1000,
+    resendAllowedAt: Date.now() + 60 * 1000,
+    expiresAt: Date.now() + 60 * 1000,
     createdAt: Date.now()
   });
 
@@ -529,7 +554,24 @@ app.post('/api/v1/auth/forgot-password/send-otp', async (c) => {
   if (!mailRes.ok) {
     return c.json({ status: 'error', message: `Email delivery failed: ${mailRes.error}` }, 502);
   }
-  return c.json({ status: 'success', message: 'Password reset code sent to your email.' });
+  return c.json({ status: 'success', message: 'Password reset code sent (valid for 60s).', expiresIn: 60 });
+});
+
+app.post('/api/v1/auth/forgot-password/verify-otp', async (c) => {
+  const { email, code } = await c.req.json().catch(() => ({}));
+  const cleanEmail = (email || '').trim().toLowerCase();
+  if (!cleanEmail || !code) return c.json({ status: 'error', message: 'Email and 6-digit code are required.' }, 400);
+  const pending = await AuthStore.getOtp(c.env, 'reset:' + cleanEmail);
+  if (!pending || Date.now() > pending.expiresAt) {
+    return c.json({ status: 'error', message: 'Code expired (60s limit). Please request a new OTP.' }, 400);
+  }
+  if (pending.attempts >= 5) return c.json({ status: 'error', message: 'Too many invalid attempts.' }, 429);
+  const testHash = await sha256Hex(String(code).trim() + pending.salt);
+  if (testHash !== pending.hash) {
+    await AuthStore.incrementOtpAttempts(c.env, 'reset:' + cleanEmail);
+    return c.json({ status: 'error', message: 'Incorrect reset code.' }, 400);
+  }
+  return c.json({ status: 'success', message: 'OTP verified. Create your new password.' });
 });
 
 app.post('/api/v1/auth/forgot-password/reset', async (c) => {

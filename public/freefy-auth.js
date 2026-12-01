@@ -318,6 +318,7 @@
   let activeTab = 'signin'; // 'signin' | 'signup' | 'otp' | 'forgot_email' | 'forgot_otp' | 'forgot_newpass'
   let pendingEmail = '';
   let pendingName = '';
+  let pendingPassword = '';
   let pendingOtpMode = 'register'; // 'register' | 'forgot'
   let resendCountdown = 60;
   let countdownTimer = null;
@@ -738,6 +739,11 @@
       setupOtpInputHandlers();
       startResendCountdown();
     }
+
+    if (activeTab === 'forgot_email' && pendingEmail) {
+      const fe = document.getElementById('forgot-email');
+      if (fe && !fe.value) fe.value = pendingEmail;
+    }
   }
 
   function showAlert(msg, type = 'error') {
@@ -887,8 +893,17 @@
       if (res.ok && data.status === 'success') {
         pendingEmail = email;
         pendingName = name;
+        pendingPassword = password;
         pendingOtpMode = 'register';
         openAuthModal('otp');
+      } else if (res.status === 422 || /already exists/i.test(data.message || '')) {
+        pendingEmail = email;
+        openAuthModal('signin');
+        const se = document.getElementById('signin-email');
+        const sp = document.getElementById('signin-password');
+        if (se) se.value = email;
+        if (sp) sp.focus();
+        showAlert('Account already exists! Enter your password to sign in, or click Forgot password.', 'error');
       } else {
         showAlert(data.message || 'Could not send verification code.', 'error');
       }
@@ -923,8 +938,18 @@
           showAlert(data.message || 'Verification failed. Please check the code.', 'error');
         }
       } else if (pendingOtpMode === 'forgot') {
-        window._verifiedResetCode = code;
-        openAuthModal('forgot_newpass');
+        const res = await fetch('/api/v1/auth/forgot-password/verify-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: pendingEmail, code })
+        });
+        const data = await res.json();
+        if (res.ok && data.status === 'success') {
+          window._verifiedResetCode = code;
+          openAuthModal('forgot_newpass');
+        } else {
+          showAlert(data.message || 'Invalid or expired reset code.', 'error');
+        }
       }
     } catch (err) {
       showAlert('Network error verifying code.', 'error');
@@ -939,7 +964,7 @@
       showLoading(true);
       const endpoint = pendingOtpMode === 'register' ? '/api/v1/auth/register/send-otp' : '/api/v1/auth/forgot-password/send-otp';
       const body = pendingOtpMode === 'register' 
-        ? { name: pendingName, email: pendingEmail, password: 'dummy_resend_trigger' }
+        ? { name: pendingName, email: pendingEmail, password: pendingPassword || 'Pass1234!' }
         : { email: pendingEmail };
 
       const res = await fetch(endpoint, {
@@ -1037,7 +1062,16 @@
   window.AuraAuth = {
     openModal: openAuthModal,
     closeModal: closeAuthModal,
-    setTab: (tab) => openAuthModal(tab),
+    setTab: (tab) => {
+      const typedEmail = (document.getElementById('signin-email')?.value || document.getElementById('signup-email')?.value || '').trim();
+      if (typedEmail) pendingEmail = typedEmail;
+      openAuthModal(tab);
+      if (tab === 'forgot_email' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(pendingEmail)) {
+        const fe = document.getElementById('forgot-email');
+        if (fe) fe.value = pendingEmail;
+        handleForgotSendOtp({ preventDefault: () => {} });
+      }
+    },
     handleLogin,
     handleRegisterSendOtp,
     handleVerifyOtp,

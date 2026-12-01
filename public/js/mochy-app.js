@@ -2740,6 +2740,18 @@
     const heroEmail = document.getElementById('profile-hero-email');
     if (heroEmail && updated.email) heroEmail.textContent = updated.email;
 
+    // Sync updated name & PFP (avatar) to NeonDB nsm_users when signed in
+    try {
+      const token = localStorage.getItem('auramusic_token') || localStorage.getItem('aura_auth_token') || '';
+      if (token && updated.email) {
+        fetch('/api/v1/auth/profile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+          body: JSON.stringify({ name: updated.name, avatar: updated.avatar })
+        }).catch(() => {});
+      }
+    } catch (e) {}
+
     return updated;
   }
 
