@@ -1436,6 +1436,106 @@
     ]
   };
 
+  // Daily Rotating Top Singers Pool (Changes automatically every 24 hours!)
+  const DAILY_TOP_SINGERS_POOL = [
+    {
+      query: 'Sidhu Moose Wala 295',
+      title: 'Sidhu Moose Wala • Legend Forever Hits',
+      subtitle: 'Daily Top Artist Spotlight',
+      artistName: 'Sidhu Moose Wala',
+      artistAvatar: 'https://c.saavncdn.com/609/Moosetape-Punjabi-2021-20260626155141-500x500.jpg',
+      img: 'https://c.saavncdn.com/609/Moosetape-Punjabi-2021-20260626155141-500x500.jpg'
+    },
+    {
+      query: 'Armaan Malik Bol Do Na Zara',
+      title: 'Armaan Malik • Velvet Romantic Melodies',
+      subtitle: 'Daily Top Artist Spotlight',
+      artistName: 'Armaan Malik',
+      artistAvatar: 'https://c.saavncdn.com/633/Azhar-1-Hindi-2016-500x500.jpg',
+      img: 'https://c.saavncdn.com/633/Azhar-1-Hindi-2016-500x500.jpg'
+    },
+    {
+      query: 'Karan Aujla Tauba Tauba',
+      title: 'Karan Aujla • Global Punjabi Wave',
+      subtitle: 'Trending Artist of the Day',
+      artistName: 'Karan Aujla',
+      artistAvatar: 'https://c.saavncdn.com/992/Bad-Newz-Hindi-2024-20250730113701-500x500.jpg',
+      img: 'https://c.saavncdn.com/992/Bad-Newz-Hindi-2024-20250730113701-500x500.jpg'
+    },
+    {
+      query: 'Arijit Singh Kesariya Chaleya',
+      title: 'Arijit Singh • Soulful Romance Classics',
+      subtitle: 'India Most Streamed Voice',
+      artistName: 'Arijit Singh',
+      artistAvatar: 'https://c.saavncdn.com/047/Jawan-Hindi-2023-20230921190854-500x500.jpg',
+      img: 'https://c.saavncdn.com/047/Jawan-Hindi-2023-20230921190854-500x500.jpg'
+    },
+    {
+      query: 'King Maan Meri Jaan',
+      title: 'King • Midnight Pop & Anthem Hits',
+      subtitle: 'Daily Top Artist Spotlight',
+      artistName: 'King',
+      artistAvatar: 'https://c.saavncdn.com/734/Champagne-Talk-Hindi-2022-20221008011951-500x500.jpg',
+      img: 'https://c.saavncdn.com/734/Champagne-Talk-Hindi-2022-20221008011951-500x500.jpg'
+    },
+    {
+      query: 'Diljit Dosanjh Lover',
+      title: 'Diljit Dosanjh • MoonChild Era Hits',
+      subtitle: 'Global Punjabi Icon',
+      artistName: 'Diljit Dosanjh',
+      artistAvatar: 'https://c.saavncdn.com/209/MoonChild-Era-Punjabi-2021-20240715073449-500x500.jpg',
+      img: 'https://c.saavncdn.com/209/MoonChild-Era-Punjabi-2021-20240715073449-500x500.jpg'
+    },
+    {
+      query: 'Shubh Cheques Still Rollin',
+      title: 'Shubh • Still Rollin Punjabi Fire',
+      subtitle: 'Daily Top Artist Spotlight',
+      artistName: 'Shubh',
+      artistAvatar: 'https://c.saavncdn.com/704/Still-Rollin-Punjabi-2023-20230512121542-500x500.jpg',
+      img: 'https://c.saavncdn.com/704/Still-Rollin-Punjabi-2023-20230512121542-500x500.jpg'
+    },
+    {
+      query: 'Shreya Ghoshal Romantic Hits',
+      title: 'Shreya Ghoshal • Golden Era Melodies',
+      subtitle: 'Timeless Voice Spotlight',
+      artistName: 'Shreya Ghoshal',
+      artistAvatar: 'https://c.saavncdn.com/198/Shreya-Ghoshal-Romantic-Hits-Hindi-2026-20260623182752-500x500.jpg',
+      img: 'https://c.saavncdn.com/198/Shreya-Ghoshal-Romantic-Hits-Hindi-2026-20260623182752-500x500.jpg'
+    },
+    {
+      query: 'Cheema Y California Love',
+      title: 'Cheema Y • Punjabi Street Anthems',
+      subtitle: 'Daily Top Artist Spotlight',
+      artistName: 'Cheema Y',
+      artistAvatar: 'https://c.saavncdn.com/647/ANYWAY-Punjabi-2023-20260507164257-500x500.jpg',
+      img: 'https://c.saavncdn.com/647/ANYWAY-Punjabi-2023-20260507164257-500x500.jpg'
+    },
+    {
+      query: 'Tum Ho Mohit Chauhan Rockstar',
+      title: 'Mohit Chauhan & A.R. Rahman • Rockstar',
+      subtitle: 'Daily Top Artist Spotlight',
+      artistName: 'Mohit Chauhan',
+      artistAvatar: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg',
+      img: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg'
+    },
+    {
+      query: 'Vishal Mishra Pehle Bhi Main',
+      title: 'Vishal Mishra • Soulful Acoustic Hits',
+      subtitle: 'Daily Top Artist Spotlight',
+      artistName: 'Vishal Mishra',
+      artistAvatar: 'https://c.saavncdn.com/092/ANIMAL-Hindi-2023-20260724191152-500x500.jpg',
+      img: 'https://c.saavncdn.com/092/ANIMAL-Hindi-2023-20260724191152-500x500.jpg'
+    },
+    {
+      query: 'Heeriye Jasleen Royal Arijit Singh',
+      title: 'Jasleen Royal & Arijit • Pure Romance',
+      subtitle: 'Daily Top Artist Spotlight',
+      artistName: 'Jasleen Royal',
+      artistAvatar: 'https://c.saavncdn.com/022/Heeriye-feat-Arijit-Singh-Hindi-2023-20230928050405-500x500.jpg',
+      img: 'https://c.saavncdn.com/022/Heeriye-feat-Arijit-Singh-Hindi-2023-20230928050405-500x500.jpg'
+    }
+  ];
+
   function getAutoMood() {
     const hr = new Date().getHours();
     if (hr >= 5 && hr < 12) return 'morning';
@@ -1446,7 +1546,21 @@
 
   function refreshHeroByMood(requestedMood = 'auto') {
     const activeMood = (requestedMood === 'auto') ? getAutoMood() : requestedMood;
-    const slides = MOOD_HERO_PRESETS[activeMood] || MOOD_HERO_PRESETS.romantic;
+    const dayIndex = Math.floor(Date.now() / (24 * 60 * 60 * 1000));
+    let slides;
+    if (requestedMood === 'auto') {
+      // Rotate 5 different top singers every 24 hours!
+      const poolLen = DAILY_TOP_SINGERS_POOL.length;
+      const startIdx = (dayIndex * 5) % poolLen;
+      slides = [];
+      for (let i = 0; i < 5; i++) {
+        slides.push(DAILY_TOP_SINGERS_POOL[(startIdx + i) % poolLen]);
+      }
+    } else {
+      const moodList = MOOD_HERO_PRESETS[activeMood] || MOOD_HERO_PRESETS.romantic;
+      const offset = dayIndex % moodList.length;
+      slides = [...moodList.slice(offset), ...moodList.slice(0, offset)];
+    }
 
     if (!el.heroCarouselSlider) return;
     el.heroCarouselSlider.innerHTML = '';
