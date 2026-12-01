@@ -1376,6 +1376,8 @@ app.get('/api/recommendations', async (c) => {
     if (!allowSouthIndian && fullMeta.match(/\b(tamil|telugu|malayalam|kannada)\b/)) return false;
     // Also check Punjabi vs Hindi consistency in mix mode
     if (mode !== 'artist' && detectedLang === 'punjabi' && sLang && sLang !== 'punjabi' && sLang !== 'hindi') return false;
+    // Block covers, small-creator recreates, karaoke, ringtone, 8D, instrumental, status tracks
+    if (fullMeta.match(/\b(cover|recreate|recreated|karaoke|ringtone|8d audio|8d|instrumental|bgm|whatsapp status|tribute|female cover|male cover)\b/)) return false;
     // Block devotional/mythological tracks unless user is listening to devotional music
     if (!isDevotionalContext && fullMeta.match(/chalisa|bhajan|aarti|amritwani|gayatri|stotram|katha|jaap|mantra|shlok|ramayana|jai jai ram|mangal rang|bhakti|devotional|hanuman/)) return false;
     // When listening to romantic/soft songs, block loud party/DJ/remix/item tracks

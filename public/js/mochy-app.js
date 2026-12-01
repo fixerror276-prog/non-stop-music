@@ -1759,36 +1759,32 @@
         // 1. PLAY IMMEDIATELY on user tap (0ms) within synchronous user gesture!
         playSong(seedSong, [seedSong], true);
 
-        // 2. Fetch full songs in background & keep poster/title/audio 100% synced!
+        // 2. Fetch official matching track in background & build clean multi-singer same-taste radio!
         (async () => {
           try {
-            let songs = await searchSongs(query);
+            let songs = await searchSongs(cleanSearch || query);
             if (!songs || songs.length === 0) {
               songs = await searchSongs(`${title} ${artist}`);
             }
             if (songs && songs.length > 0) {
-              state.queue = songs;
+              const titleLow = (title || '').toLowerCase();
+              const artistLow = (artist || '').toLowerCase().split(/[,&]/)[0].trim();
+              const badRe = /\b(cover|recreate|recreated|karaoke|ringtone|8d|instrumental|bgm|status|tribute|slowed|reverb|lofi|lo-fi|mashup|remix|dj )\b/i;
+
+              const scored = songs.map(s => {
+                const st = (s.title || '').toLowerCase();
+                const sa = (s.artist || '').toLowerCase();
+                let score = 0;
+                if (titleLow && st.includes(titleLow)) score += 10;
+                if (artistLow && sa.includes(artistLow)) score += 8;
+                if (badRe.test(`${s.title || ''} ${s.album || ''}`)) score -= 15;
+                return { s, score };
+              }).sort((a, b) => b.score - a.score);
+
+              const realSong = scored[0].s;
               if (state.currentTrack && state.currentTrack.id === seedSong.id) {
-                const realSong = songs[0];
-                // Always sync realSong audio + metadata if title/stream differs so banner & audio never mismatch
-                const sameTitle = (realSong.title || '').toLowerCase().includes((seedSong.title || '').toLowerCase().slice(0, 6));
-                if (!sameTitle || (window.MochyAudio && window.MochyAudio.audio && (window.MochyAudio.audio.paused || window.MochyAudio.audio.error))) {
-                  playSong(realSong, songs, true);
-                  return;
-                }
-                state.currentTrack = realSong;
-                if (el.miniPlayerTitle) el.miniPlayerTitle.textContent = realSong.title;
-                if (el.miniPlayerArtist) el.miniPlayerArtist.textContent = realSong.artist;
-                if (el.miniPlayerCover) el.miniPlayerCover.src = realSong.thumbnail;
-                if (el.playerFullTitle) el.playerFullTitle.textContent = realSong.title;
-                if (el.playerFullArtist) el.playerFullArtist.textContent = realSong.artist;
-                if (el.playerModalImg) el.playerModalImg.src = realSong.thumbnail;
-              }
-              try {
-                localStorage.setItem('mochy_last_queue', JSON.stringify(state.queue));
-              } catch (err) {}
-              if (songs.length > 1 && window.MochyAudio) {
-                window.MochyAudio.prefetchNext(songs[1]);
+                // Play realSong WITHOUT passing raw search results as queue — let loadSimilarTasteQueue build clean diverse radio!
+                playSong(realSong, null, false, false, false);
               }
             }
           } catch (err) {}
