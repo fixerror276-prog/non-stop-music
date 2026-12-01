@@ -156,6 +156,13 @@ class MochyLyricsEngine {
   }
 
   /**
+   * Alias for backward compatibility with mochy-app.js
+   */
+  updateTime(currentTime) {
+    return this.updateCurrentTime(currentTime);
+  }
+
+  /**
    * Sync active line with audio currentTime
    */
   updateCurrentTime(currentTime) {

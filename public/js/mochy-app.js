@@ -811,12 +811,7 @@
       // - 'artist' mode: play all songs of this singer/search in a row!
       if (songList && songList === state.currentSearchResults) {
         if ((state.searchQueueMode || 'mix') === 'artist') {
-          const primaryArt = (song.artist || '').split(/[,&]/)[0].trim().toLowerCase();
-          const artistMatches = primaryArt
-            ? songList.filter(item => (item.artist || '').toLowerCase().includes(primaryArt))
-            : songList;
-          const queueToUse = artistMatches.length >= 2 ? artistMatches : songList;
-          playSong(song, queueToUse, true);
+          playSong(song, songList, true);
         } else {
           playSong(song);
         }
@@ -851,9 +846,9 @@
   // Default Recently Played items matching Mochy Music Android UI exactly
   const DEFAULT_RECENTLY_PLAYED = [
     {
-      id: 'ttnjNg04',
-      title: 'Tu Chahiye',
-      artist: 'Pritam, Atif Aslam',
+      id: 'Yz5MzAgx',
+      title: 'Tu Jo Mila',
+      artist: 'Pritam, KK',
       album: 'Bajrangi Bhaijaan',
       thumbnail: 'https://c.saavncdn.com/128/Bajrangi-Bhaijaan-Hindi-2015-20260724191009-500x500.jpg'
     },
@@ -936,11 +931,11 @@
   const TASTE_PLAYLIST_COLLECTIONS = {
     romantic: [
       {
-        title: 'Tu Chahiye & Love Anthems',
+        title: 'Tu Jo Mila & Love Anthems',
         caption: 'Romantic Essentials',
         lang: 'Hindi',
         songsCount: '30 songs',
-        query: 'Tu Chahiye Bajrangi Bhaijaan',
+        query: 'Tu Jo Mila Bajrangi Bhaijaan KK',
         thumbnail: 'https://c.saavncdn.com/128/Bajrangi-Bhaijaan-Hindi-2015-20260724191009-500x500.jpg'
       },
       {
@@ -3456,7 +3451,7 @@
         state.searchQueueMode = 'mix';
         try { localStorage.setItem('mochy_search_queue_mode', 'mix'); } catch (e) {}
         syncQueueModeUI();
-        if (window.showToast) window.showToast('Smart Mix: 1-2 songs then same-language hits');
+        if (window.showToast) window.showToast('Smart Search: 1-2 songs then same-language hits');
         if (state.currentTrack) loadSimilarTasteQueue(state.currentTrack);
       });
     }
@@ -3465,16 +3460,9 @@
         state.searchQueueMode = 'artist';
         try { localStorage.setItem('mochy_search_queue_mode', 'artist'); } catch (e) {}
         syncQueueModeUI();
-        if (window.showToast) window.showToast('All Singer Songs mode ON');
+        if (window.showToast) window.showToast('All Search: Playing all search results in order');
         if (Array.isArray(state.currentSearchResults) && state.currentSearchResults.length > 0) {
-          const anchor = state.currentTrack && state.currentSearchResults.some(s => String(s.id) === String(state.currentTrack.id))
-            ? state.currentTrack
-            : state.currentSearchResults[0];
-          const primaryArt = (anchor.artist || '').split(/[,&]/)[0].trim().toLowerCase();
-          const artistMatches = primaryArt
-            ? state.currentSearchResults.filter(item => (item.artist || '').toLowerCase().includes(primaryArt))
-            : state.currentSearchResults;
-          const queueToUse = artistMatches.length >= 2 ? artistMatches : state.currentSearchResults;
+          const queueToUse = state.currentSearchResults;
           if (state.currentTrack && queueToUse.some(s => String(s.id) === String(state.currentTrack.id))) {
             state.queue = [...queueToUse];
             state.queueIndex = state.queue.findIndex(s => String(s.id) === String(state.currentTrack.id));
