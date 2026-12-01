@@ -810,8 +810,8 @@
       // - 'mix' mode (default): use Smart Mix radio (1-2 same artist -> same language hits), NOT title-matching search list!
       // - 'artist' mode: play all songs of this singer/search in a row!
       if (songList && songList === state.currentSearchResults) {
-        if (el.searchInput && el.searchInput.value.trim()) {
-          saveRecentSearch(el.searchInput.value.trim());
+        if (el.searchInput && el.searchInput.value.trim() && typeof window.saveRecentSearch === 'function') {
+          window.saveRecentSearch(el.searchInput.value.trim());
         }
         if (state.isCurrentSearchSinger && (state.searchQueueMode || 'mix') === 'artist') {
           playSong(song, songList, true);
@@ -3230,6 +3230,7 @@
       }
     }
 
+    window.saveRecentSearch = saveRecentSearch;
     function saveRecentSearch(q) {
       if (!q || !q.trim()) return;
       const clean = q.trim();
@@ -3502,7 +3503,7 @@
           if (el.topCardArtist) el.topCardArtist.innerHTML = `${top.artist} <span class="badge-song">SONG</span>`;
           if (el.auraTopCard) {
             el.auraTopCard.onclick = () => {
-              if (el.searchInput && el.searchInput.value.trim()) saveRecentSearch(el.searchInput.value.trim());
+              if (el.searchInput && el.searchInput.value.trim() && typeof window.saveRecentSearch === 'function') window.saveRecentSearch(el.searchInput.value.trim());
               if (state.isCurrentSearchSinger && (state.searchQueueMode || 'mix') === 'artist') {
                 playSong(top, songs, true);
               } else {
@@ -3513,7 +3514,7 @@
           if (el.btnTopCardPlay) {
             el.btnTopCardPlay.onclick = (e) => {
               e.stopPropagation();
-              if (el.searchInput && el.searchInput.value.trim()) saveRecentSearch(el.searchInput.value.trim());
+              if (el.searchInput && el.searchInput.value.trim() && typeof window.saveRecentSearch === 'function') window.saveRecentSearch(el.searchInput.value.trim());
               if (state.currentTrack && String(state.currentTrack.id) === String(top.id)) {
                 window.MochyAudio.togglePlay();
               } else if (state.isCurrentSearchSinger && (state.searchQueueMode || 'mix') === 'artist') {
