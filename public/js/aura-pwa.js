@@ -32,20 +32,15 @@
     // 5. Android TWA / WebAPK referrer
     const isAndroidTWA = document.referrer && document.referrer.includes('android-app://');
 
-    // 6. Mobile viewport check: launched without browser address bar (Android WebAPK / Shortcut)
-    const isMobileNoAddressBar = (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) &&
-      (window.screen.availHeight > 450) &&
-      (window.screen.availHeight - window.innerHeight < 35);
-
-    // 7. Check if document element already tagged
-    const hasClass = document.documentElement.classList.contains('is-standalone-pwa') ||
-                     (document.body && document.body.classList.contains('is-standalone-pwa'));
-
-    const result = Boolean(isSession || isUrl || isStandaloneMQ || isNavStandalone || isAndroidTWA || isMobileNoAddressBar || hasClass);
+    const result = Boolean(isUrl || isStandaloneMQ || isNavStandalone || isAndroidTWA);
 
     if (result) {
       try {
         sessionStorage.setItem('nonstop_is_webapk', 'true');
+      } catch(e) {}
+    } else {
+      try {
+        sessionStorage.removeItem('nonstop_is_webapk');
       } catch(e) {}
     }
 
@@ -153,7 +148,7 @@
         <div class="aura-install-actions" style="display: flex; flex-direction: column; gap: 10px; width: 100%;">
           <button id="aura-modal-webapk-btn" class="aura-install-btn primary" style="width: 100%;">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m9 12v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m4-9 5 5 5-5"/></svg>
-            <span>Install Web App (Instant)</span>
+            <span>Install WebAPK (Instant)</span>
           </button>
           <a href="${APK_DOWNLOAD_URL}" download="NonStopMusic.apk" class="aura-install-btn secondary" style="width: 100%; text-decoration: none; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: 99px; background: rgba(255,255,255,0.08); color: #ffffff; font-weight: 700; font-size: 0.88rem; border: 1px solid rgba(255,255,255,0.16);">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
@@ -202,21 +197,11 @@
     ].filter(Boolean);
 
     installBtns.forEach(btn => {
-      btn.onclick = async function(e) {
+      btn.onclick = function(e) {
         e.preventDefault();
         e.stopPropagation();
-        if (deferredPrompt) {
-          deferredPrompt.prompt();
-          const { outcome } = await deferredPrompt.userChoice;
-          console.log('[WebAPK] User response:', outcome);
-          if (outcome === 'accepted') {
-            localStorage.setItem('nonstop_pwa_installed', 'true');
-            applyStandaloneUI();
-          }
-          deferredPrompt = null;
-        } else {
-          showAppInstallModal();
-        }
+        // Always show the Web App info + features modal first, with Install WebAPK button below it!
+        showAppInstallModal();
       };
     });
   }
@@ -227,20 +212,7 @@
     isStandalone: isStandaloneMode,
     getDeferredPrompt: () => deferredPrompt,
     triggerInstallPrompt: async () => {
-      if (deferredPrompt) {
-        deferredPrompt.prompt();
-        try {
-          const { outcome } = await deferredPrompt.userChoice;
-          console.log('[WebAPK] User response:', outcome);
-          if (outcome === 'accepted') {
-            localStorage.setItem('nonstop_pwa_installed', 'true');
-            applyStandaloneUI();
-          }
-        } catch (e) {}
-        deferredPrompt = null;
-      } else {
-        showAppInstallModal();
-      }
+      showAppInstallModal();
     }
   };
 

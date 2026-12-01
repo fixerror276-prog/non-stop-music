@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
-  <link rel="stylesheet" href="/css/mochy.css?v=20261201D" />
+  <link rel="stylesheet" href="/css/mochy.css?v=20261201E" />
   <style id="pwa-critical-mode-style">
     /* Native Display Mode Check: Hide install button strictly in WebAPK / standalone app */
     @media all and (display-mode: standalone),
@@ -70,14 +70,10 @@
         );
         var isNavStandalone = window.navigator && window.navigator.standalone === true;
         var isTWA = document.referrer && document.referrer.indexOf('android-app://') !== -1;
-        var isSessionWebAPK = sessionStorage.getItem('nonstop_is_webapk') === 'true';
+        var isSessionWebAPK = false;
+        try { isSessionWebAPK = sessionStorage.getItem('nonstop_is_webapk') === 'true'; } catch(e) {}
 
-        // Check if Android app without Chrome browser address bar (screen height diff < 35px)
-        var isAndroidApp = (/Android/i.test(navigator.userAgent)) &&
-          (window.screen.availHeight > 450) &&
-          (window.screen.availHeight - window.innerHeight < 35);
-
-        if (isUrlStandalone || isMQStandalone || isNavStandalone || isTWA || isSessionWebAPK || isAndroidApp) {
+        if (isUrlStandalone || isMQStandalone || isNavStandalone || isTWA) {
           sessionStorage.setItem('nonstop_is_webapk', 'true');
           document.documentElement.classList.add('is-standalone-pwa');
           document.addEventListener('DOMContentLoaded', function() {
@@ -85,6 +81,8 @@
             var btn = document.getElementById('btn-stadium-install');
             if (btn) btn.style.setProperty('display', 'none', 'important');
           });
+        } else if (isSessionWebAPK) {
+          try { sessionStorage.removeItem('nonstop_is_webapk'); } catch(e) {}
         }
       } catch(e) {}
     })();
@@ -1195,11 +1193,11 @@
     </div>
   </div>
 
-  <script src="/js/mochy-audio.js?v=20261201D"></script>
-  <script src="/js/mochy-lyrics.js?v=20261201D"></script>
-  <script src="/js/aura-snow.js?v=20261201D"></script>
-  <script src="/js/mochy-app.js?v=20261201D"></script>
-  <script src="/freefy-auth.js?v=20261201D"></script>
-  <script src="/js/aura-pwa.js?v=20261201D"></script>
+  <script src="/js/mochy-audio.js?v=20261201E"></script>
+  <script src="/js/mochy-lyrics.js?v=20261201E"></script>
+  <script src="/js/aura-snow.js?v=20261201E"></script>
+  <script src="/js/mochy-app.js?v=20261201E"></script>
+  <script src="/freefy-auth.js?v=20261201E"></script>
+  <script src="/js/aura-pwa.js?v=20261201E"></script>
 </body>
 </html>
