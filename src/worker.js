@@ -159,6 +159,24 @@ app.get('/api/v1/health', async (c) => {
   });
 });
 
+// Track 1 unique guest record per IP (deduplicated via ON CONFLICT (ip))
+app.post('/api/v1/guest/track', async (c) => {
+  const ip = c.req.header('cf-connecting-ip') || c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || '';
+  const ua = c.req.header('user-agent') || '';
+  const country = c.req.header('cf-ipcountry') || '';
+  if (ip) {
+    c.executionCtx?.waitUntil?.(AuthStore.trackGuest(c.env, { ip, userAgent: ua, country }));
+    if (!c.executionCtx) await AuthStore.trackGuest(c.env, { ip, userAgent: ua, country });
+  }
+  return c.json({ ok: true });
+});
+
+// Site user & unique guest count stats
+app.get('/api/v1/stats', async (c) => {
+  const stats = await AuthStore.getStats(c.env);
+  return c.json({ ok: true, ...stats });
+});
+
 // --- 0b. Dynamic PWA WebAPK Manifest ---
 app.get('/manifest.json', handleManifest);
 app.get('/api/manifest.json', handleManifest);

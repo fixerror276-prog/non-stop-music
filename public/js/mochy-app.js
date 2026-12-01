@@ -4028,5 +4028,11 @@
     // Apply user selected or default Icon 13 immediately
     applyAppIcon(getActiveAppIconId(), false);
     loadHome();
+    try {
+      if (!sessionStorage.getItem('nsm_guest_tracked')) {
+        sessionStorage.setItem('nsm_guest_tracked', '1');
+        fetch('/api/v1/guest/track', { method: 'POST' }).catch(() => {});
+      }
+    } catch (e) {}
   });
 })();

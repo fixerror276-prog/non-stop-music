@@ -4,6 +4,7 @@ import { neon } from '@neondatabase/serverless';
 const memUsers = new Map();
 const memOtps = new Map();
 const memSessions = new Map();
+const memGuests = new Map();
 let schemaInitialized = false;
 
 async function getSql(env) {
@@ -44,6 +45,16 @@ async function getSql(env) {
           user_json JSONB NOT NULL,
           expires_at BIGINT NOT NULL,
           created_at BIGINT NOT NULL
+        )
+      `;
+      await sql`
+        CREATE TABLE IF NOT EXISTS nsm_guests (
+          ip TEXT PRIMARY KEY,
+          user_agent TEXT,
+          country TEXT,
+          visit_count INT DEFAULT 1,
+          first_seen_at TIMESTAMPTZ DEFAULT NOW(),
+          last_seen_at TIMESTAMPTZ DEFAULT NOW()
         )
       `;
       schemaInitialized = true;
@@ -249,5 +260,48 @@ export const AuthStore = {
       return;
     }
     memSessions.delete(token);
+  },
+
+  async trackGuest(env, { ip, userAgent = '', country = '' }) {
+    const cleanIp = (ip || '').trim();
+    if (!cleanIp || cleanIp === 'unknown') return null;
+    const ua = String(userAgent || '').slice(0, 300);
+    const ctry = String(country || '').slice(0, 16);
+    const sql = await getSql(env);
+    if (sql) {
+      await sql`
+        INSERT INTO nsm_guests (ip, user_agent, country, visit_count, first_seen_at, last_seen_at)
+        VALUES (${cleanIp}, ${ua}, ${ctry}, 1, NOW(), NOW())
+        ON CONFLICT (ip) DO UPDATE SET
+          visit_count = nsm_guests.visit_count + 1,
+          last_seen_at = NOW(),
+          user_agent = COALESCE(NULLIF(${ua}, ''), nsm_guests.user_agent),
+          country = COALESCE(NULLIF(${ctry}, ''), nsm_guests.country)
+      `;
+      return { ok: true };
+    }
+    const existing = memGuests.get(cleanIp);
+    memGuests.set(cleanIp, {
+      ip: cleanIp,
+      userAgent: ua || existing?.userAgent || '',
+      country: ctry || existing?.country || '',
+      visitCount: (existing?.visitCount || 0) + 1,
+      lastSeenAt: new Date().toISOString()
+    });
+    return { ok: true };
+  },
+
+  async getStats(env) {
+    const sql = await getSql(env);
+    if (sql) {
+      const [uRows, gRows] = await Promise.all([
+        sql`SELECT COUNT(*)::int AS total FROM nsm_users`,
+        sql`SELECT COUNT(*)::int AS total FROM nsm_guests`
+      ]);
+      const users = uRows[0]?.total || 0;
+      const guests = gRows[0]?.total || 0;
+      return { users, guests, totalUniqueVisitors: users + guests };
+    }
+    return { users: memUsers.size, guests: memGuests.size, totalUniqueVisitors: memUsers.size + memGuests.size };
   }
 };
