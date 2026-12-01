@@ -87,28 +87,44 @@ button, a, input, [role="button"],
   100% { transform: scale(1.01); }
 }
 
-/* Custom Scrollbars — visible & draggable on PC */
+/* Custom Scrollbars — clearly visible & draggable with mouse pointer on PC */
 ::-webkit-scrollbar {
-  width: 8px;
+  width: 10px;
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.07);
+  border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.42);
   border-radius: 999px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.55);
-  border: 2px solid transparent;
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  background: rgba(203, 166, 247, 0.85);
+  border: 1px solid transparent;
   background-clip: padding-box;
 }
-* {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.3) rgba(255, 255, 255, 0.04);
+/* Ensure horizontal rows also show draggable scrollbar on PC */
+@media (pointer: fine), (min-width: 768px) {
+  .hero-carousel-slider,
+  .aura-quick-chips-row,
+  .aura-filter-pills-bar,
+  .home-mood-bar,
+  .carousel-scroll-row {
+    scrollbar-width: auto !important;
+  }
+  .hero-carousel-slider::-webkit-scrollbar,
+  .aura-quick-chips-row::-webkit-scrollbar,
+  .aura-filter-pills-bar::-webkit-scrollbar,
+  .home-mood-bar::-webkit-scrollbar,
+  .carousel-scroll-row::-webkit-scrollbar {
+    display: block !important;
+    height: 8px !important;
+  }
 }
 @media (max-width: 767px) and (pointer: coarse) {
   ::-webkit-scrollbar {
