@@ -183,37 +183,119 @@ app.get('/api/v1/stats', async (c) => {
   return c.json({ ok: true, ...stats });
 });
 
-// --- 0a. Admin Panel Auth & Live NeonDB Dashboard API ---
+// --- 0a. Admin Panel Auth (Zero Hardcoded Secrets) & Web Management API ---
 function isAllowedAdminEmail(env, email) {
   const clean = (email || '').trim().toLowerCase();
   const configured = (env?.ADMIN_EMAIL || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
-  const owners = new Set(['singpankaj817@gmail.com', 'ytpr621@gmail.com', ...configured]);
-  return owners.has(clean);
+  return configured.length > 0 && configured.includes(clean);
 }
 
-app.post('/api/v1/admin/login', async (c) => {
-  const { email, password } = await c.req.json().catch(() => ({}));
+function isValidAdminKey(env, key) {
+  const expected = (env?.ADMIN_ACCESS_KEY || '').trim();
+  return Boolean(expected) && String(key || '').trim() === expected;
+}
+
+async function requireAdminSession(c) {
+  const authHeader = c.req.header('authorization') || '';
+  const token = authHeader.replace(/^Bearer\s+/i, '');
+  if (!token || !token.startsWith('adm_')) return null;
+  const session = await AuthStore.getSession(c.env, token);
+  if (!session || session.user?.role !== 'admin' || !isAllowedAdminEmail(c.env, session.user?.email)) {
+    return null;
+  }
+  return session;
+}
+
+// Gate /admin and /admin.html behind ADMIN_ACCESS_KEY (?key=...) — returns 404 without valid key
+async function handleAdminGate(c) {
+  const key = c.req.query('key') || '';
+  if (!isValidAdminKey(c.env, key)) {
+    return c.text('Not Found', 404);
+  }
+  if (c.env?.ASSETS) {
+    const assetUrl = new URL('/admin.html', c.req.url);
+    return c.env.ASSETS.fetch(new Request(assetUrl.toString(), c.req.raw));
+  }
+  return c.text('Not Found', 404);
+}
+app.get('/admin', handleAdminGate);
+app.get('/admin.html', handleAdminGate);
+
+// Public site config for maintenance mode, announcement banner & signup toggle
+app.get('/api/v1/site-config', async (c) => {
+  const config = await AuthStore.getSiteConfig(c.env);
+  return c.json({ ok: true, ...config });
+});
+
+// Step 1: Verify Access Key + Admin Email + Admin Password, then send 60s OTP ONLY to ADMIN_EMAIL
+app.post('/api/v1/admin/send-otp', async (c) => {
+  const { accessKey, email, password } = await c.req.json().catch(() => ({}));
+  if (!isValidAdminKey(c.env, accessKey)) {
+    return c.json({ status: 'error', message: 'Invalid admin access key.' }, 403);
+  }
   const cleanEmail = (email || '').trim().toLowerCase();
   if (!cleanEmail || !password) {
     return c.json({ status: 'error', message: 'Admin email and password are required.' }, 400);
   }
   if (!isAllowedAdminEmail(c.env, cleanEmail)) {
-    return c.json({ status: 'error', message: 'Access denied: not an admin account.' }, 403);
+    return c.json({ status: 'error', message: 'Access denied: this email is not authorized for Admin.' }, 403);
   }
-
-  let verified = false;
-  if (c.env?.ADMIN_PASSWORD && password === c.env.ADMIN_PASSWORD) {
-    verified = true;
-  } else {
-    const user = await AuthStore.findUserByEmail(c.env, cleanEmail);
-    if (user && user.passwordHash && (await verifyPassword(password, user.passwordHash))) {
-      verified = true;
-    }
-  }
-  if (!verified) {
+  const expectedPass = c.env?.ADMIN_PASSWORD || '';
+  if (!expectedPass || password !== expectedPass) {
     return c.json({ status: 'error', message: 'Invalid admin password.' }, 401);
   }
 
+  const existing = await AuthStore.getOtp(c.env, 'admin:' + cleanEmail);
+  if (existing && Date.now() < existing.resendAllowedAt) {
+    const waitSec = Math.ceil((existing.resendAllowedAt - Date.now()) / 1000);
+    return c.json({ status: 'error', message: `Please wait ${waitSec}s before requesting a new admin OTP.` }, 429);
+  }
+
+  const rawCode = randomOtpCode();
+  const salt = randomHex(16);
+  const hash = await sha256Hex(rawCode + salt);
+  await AuthStore.saveOtp(c.env, {
+    identifier: 'admin:' + cleanEmail,
+    hash,
+    salt,
+    mode: 'admin',
+    attempts: 0,
+    resendAllowedAt: Date.now() + 60 * 1000,
+    expiresAt: Date.now() + 60 * 1000,
+    createdAt: Date.now()
+  });
+
+  const mailRes = await sendBrevoEmail(c.env, { to: cleanEmail, otpCode: rawCode, isPasswordReset: false });
+  if (!mailRes.ok) {
+    return c.json({ status: 'error', message: `Email delivery failed: ${mailRes.error}` }, 502);
+  }
+  return c.json({ status: 'success', message: 'Admin OTP sent to your verified admin email (valid for 60s).', expiresIn: 60 });
+});
+
+// Step 2: Verify 60s Admin OTP & issue Admin session
+app.post('/api/v1/admin/verify-otp', async (c) => {
+  const { accessKey, email, code } = await c.req.json().catch(() => ({}));
+  if (!isValidAdminKey(c.env, accessKey)) {
+    return c.json({ status: 'error', message: 'Invalid admin access key.' }, 403);
+  }
+  const cleanEmail = (email || '').trim().toLowerCase();
+  if (!isAllowedAdminEmail(c.env, cleanEmail) || !code) {
+    return c.json({ status: 'error', message: 'Authorized email and 6-digit OTP are required.' }, 400);
+  }
+  const pending = await AuthStore.getOtp(c.env, 'admin:' + cleanEmail);
+  if (!pending || Date.now() > pending.expiresAt) {
+    return c.json({ status: 'error', message: 'Admin OTP expired (60s limit). Please request a new OTP.' }, 400);
+  }
+  if (pending.attempts >= 5) {
+    return c.json({ status: 'error', message: 'Too many invalid attempts.' }, 429);
+  }
+  const testHash = await sha256Hex(String(code).trim() + pending.salt);
+  if (testHash !== pending.hash) {
+    await AuthStore.incrementOtpAttempts(c.env, 'admin:' + cleanEmail);
+    return c.json({ status: 'error', message: 'Invalid admin OTP code.' }, 400);
+  }
+
+  await AuthStore.deleteOtp(c.env, 'admin:' + cleanEmail);
   const token = 'adm_' + randomHex(32);
   const adminUser = { id: 'admin_' + cleanEmail, email: cleanEmail, name: 'Admin', role: 'admin' };
   await AuthStore.saveSession(c.env, token, adminUser, Date.now() + 7 * 24 * 60 * 60 * 1000);
@@ -221,17 +303,61 @@ app.post('/api/v1/admin/login', async (c) => {
 });
 
 app.get('/api/v1/admin/dashboard', async (c) => {
-  const authHeader = c.req.header('authorization') || '';
-  const token = authHeader.replace(/^Bearer\s+/i, '');
-  if (!token || !token.startsWith('adm_')) {
-    return c.json({ status: 'error', message: 'Unauthorized' }, 401);
-  }
-  const session = await AuthStore.getSession(c.env, token);
-  if (!session || session.user?.role !== 'admin' || !isAllowedAdminEmail(c.env, session.user?.email)) {
-    return c.json({ status: 'error', message: 'Admin session expired. Please log in again.' }, 401);
-  }
+  const session = await requireAdminSession(c);
+  if (!session) return c.json({ status: 'error', message: 'Unauthorized' }, 401);
   const dashboard = await AuthStore.getAdminDashboard(c.env);
-  return c.json({ status: 'success', admin: session.user, ...dashboard });
+  return c.json({
+    status: 'success',
+    admin: session.user,
+    health: {
+      neonDb: Boolean(c.env?.DATABASE_URL),
+      brevo: Boolean(c.env?.BREVO_API_KEY),
+      googleAuth: true
+    },
+    ...dashboard
+  });
+});
+
+app.post('/api/v1/admin/site-config', async (c) => {
+  const session = await requireAdminSession(c);
+  if (!session) return c.json({ status: 'error', message: 'Unauthorized' }, 401);
+  const patch = await c.req.json().catch(() => ({}));
+  const config = await AuthStore.saveSiteConfig(c.env, patch);
+  return c.json({ status: 'success', siteConfig: config });
+});
+
+app.post('/api/v1/admin/user/ban', async (c) => {
+  const session = await requireAdminSession(c);
+  if (!session) return c.json({ status: 'error', message: 'Unauthorized' }, 401);
+  const { email, banned } = await c.req.json().catch(() => ({}));
+  if (!email) return c.json({ status: 'error', message: 'Email required' }, 400);
+  if (isAllowedAdminEmail(c.env, email)) return c.json({ status: 'error', message: 'Cannot ban admin account' }, 400);
+  await AuthStore.setUserBanned(c.env, email, Boolean(banned));
+  return c.json({ status: 'success' });
+});
+
+app.post('/api/v1/admin/user/delete', async (c) => {
+  const session = await requireAdminSession(c);
+  if (!session) return c.json({ status: 'error', message: 'Unauthorized' }, 401);
+  const { email } = await c.req.json().catch(() => ({}));
+  if (!email) return c.json({ status: 'error', message: 'Email required' }, 400);
+  if (isAllowedAdminEmail(c.env, email)) return c.json({ status: 'error', message: 'Cannot delete admin account' }, 400);
+  await AuthStore.deleteUser(c.env, email);
+  return c.json({ status: 'success' });
+});
+
+app.post('/api/v1/admin/sessions/revoke-all', async (c) => {
+  const session = await requireAdminSession(c);
+  if (!session) return c.json({ status: 'error', message: 'Unauthorized' }, 401);
+  await AuthStore.revokeAllSessions(c.env);
+  return c.json({ status: 'success' });
+});
+
+app.post('/api/v1/admin/guests/clear', async (c) => {
+  const session = await requireAdminSession(c);
+  if (!session) return c.json({ status: 'error', message: 'Unauthorized' }, 401);
+  await AuthStore.clearGuests(c.env);
+  return c.json({ status: 'success' });
 });
 
 app.post('/api/v1/admin/logout', async (c) => {
@@ -456,6 +582,10 @@ app.post('/api/v1/auth/google/verify', async (c) => {
 });
 
 app.post('/api/v1/auth/register/send-otp', async (c) => {
+  const siteCfg = await AuthStore.getSiteConfig(c.env);
+  if (siteCfg && siteCfg.signupsEnabled === false) {
+    return c.json({ status: 'error', message: 'New registrations are currently paused by admin.' }, 403);
+  }
   const { name, email, password, password_confirmation } = await c.req.json().catch(() => ({}));
   if (!name || !name.trim()) return c.json({ status: 'error', message: 'Full name is required.' }, 400);
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return c.json({ status: 'error', message: 'A valid email address is required.' }, 400);
@@ -530,6 +660,9 @@ app.post('/api/v1/auth/login', async (c) => {
   const { email, password } = await c.req.json().catch(() => ({}));
   if (!email || !password) return c.json({ status: 'error', message: 'Email and password are required.' }, 400);
   const user = await AuthStore.findUserByEmail(c.env, email.trim().toLowerCase());
+  if (user?.isBanned) {
+    return c.json({ status: 'error', message: 'This account has been suspended by admin.' }, 403);
+  }
   if (!user || !(await verifyPassword(password, user.passwordHash))) {
     return c.json({ status: 'error', message: 'Invalid email or password.' }, 401);
   }
@@ -550,6 +683,10 @@ app.post('/api/v1/auth/google-login', async (c) => {
   const { credential, accessToken } = await c.req.json().catch(() => ({}));
   try {
     const profile = await verifyGoogleToken(c.env, credential, accessToken);
+    const existing = await AuthStore.findUserByEmail(c.env, profile.email);
+    if (existing?.isBanned) {
+      return c.json({ status: 'error', message: 'This account has been suspended by admin.' }, 403);
+    }
     const user = await AuthStore.upsertUser(c.env, {
       id: 'usr_' + randomHex(8),
       email: profile.email,

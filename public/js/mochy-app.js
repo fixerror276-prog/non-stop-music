@@ -4064,6 +4064,33 @@
         sessionStorage.setItem('nsm_guest_tracked', '1');
         fetch('/api/v1/guest/track', { method: 'POST' }).catch(() => {});
       }
+      fetch('/api/v1/site-config').then(r => r.ok ? r.json() : null).then(cfg => {
+        if (!cfg) return;
+        if (cfg.maintenanceMode) {
+          const ov = document.createElement('div');
+          ov.id = 'nsm-maintenance-overlay';
+          ov.style.cssText = 'position:fixed;inset:0;z-index:999999;background:#070709;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;';
+          const h = document.createElement('h2');
+          h.textContent = 'Non Stop Music • Under Maintenance';
+          h.style.cssText = 'font-size:1.4rem;font-weight:800;margin-bottom:10px;color:#fe4559;';
+          const p = document.createElement('p');
+          p.textContent = cfg.maintenanceMessage || 'We are upgrading our servers. Back shortly!';
+          p.style.cssText = 'color:#cbd5e1;max-width:420px;line-height:1.5;';
+          ov.appendChild(h);
+          ov.appendChild(p);
+          document.body.appendChild(ov);
+        } else if (cfg.announcement) {
+          const bar = document.createElement('div');
+          bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;background:linear-gradient(90deg,#fe4559,#9333ea);color:#fff;font-size:0.78rem;font-weight:700;text-align:center;padding:6px 32px 6px 12px;';
+          bar.textContent = cfg.announcement;
+          const x = document.createElement('button');
+          x.textContent = '×';
+          x.style.cssText = 'position:absolute;right:10px;top:2px;background:none;border:none;color:#fff;font-size:1.1rem;cursor:pointer;';
+          x.onclick = () => bar.remove();
+          bar.appendChild(x);
+          document.body.appendChild(bar);
+        }
+      }).catch(() => {});
     } catch (e) {}
   });
 })();

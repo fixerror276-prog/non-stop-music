@@ -9,189 +9,63 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-      background: #070709;
-      color: #f8fafc;
-      min-height: 100vh;
-    }
+    body { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; background: #070709; color: #f8fafc; min-height: 100vh; }
     .topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 14px 20px;
-      background: rgba(18, 18, 22, 0.92);
-      border-bottom: 1px solid rgba(255,255,255,0.08);
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      backdrop-filter: blur(12px);
+      display: flex; align-items: center; justify-content: space-between; padding: 14px 20px;
+      background: rgba(18, 18, 22, 0.92); border-bottom: 1px solid rgba(255,255,255,0.08);
+      position: sticky; top: 0; z-index: 20; backdrop-filter: blur(12px);
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 800;
-      font-size: 1.15rem;
-      text-decoration: none;
-      color: #fff;
-    }
-    .brand img { width: 34px; height: 34px; object-fit: contain; }
-    .badge {
-      font-size: 0.7rem;
-      font-weight: 800;
-      padding: 3px 9px;
-      border-radius: 999px;
-      background: rgba(254, 69, 89, 0.18);
-      color: #fe4559;
-      border: 1px solid rgba(254, 69, 89, 0.35);
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-    }
-    .container {
-      max-width: 1180px;
-      margin: 0 auto;
-      padding: 24px 16px 60px;
-    }
-    .login-wrap {
-      max-width: 420px;
-      margin: 60px auto;
-      background: #121216;
-      border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 20px;
-      padding: 28px 24px;
-      box-shadow: 0 24px 60px rgba(0,0,0,0.6);
-    }
-    .login-wrap h1 { font-size: 1.45rem; font-weight: 800; margin-bottom: 6px; }
-    .login-wrap p { font-size: 0.84rem; color: #94a3b8; margin-bottom: 20px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.1rem; text-decoration: none; color: #fff; }
+    .brand img { width: 32px; height: 32px; object-fit: contain; }
+    .badge { font-size: 0.68rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: rgba(254,69,89,0.18); color: #fe4559; border: 1px solid rgba(254,69,89,0.35); text-transform: uppercase; letter-spacing: 0.06em; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 24px 16px 60px; }
+    .login-wrap { max-width: 420px; margin: 50px auto; background: #121216; border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 28px 24px; box-shadow: 0 24px 60px rgba(0,0,0,0.6); }
+    .login-wrap h1 { font-size: 1.4rem; font-weight: 800; margin-bottom: 6px; }
+    .login-wrap p { font-size: 0.83rem; color: #94a3b8; margin-bottom: 18px; line-height: 1.5; }
     .field { margin-bottom: 14px; }
     .field label { display: block; font-size: 0.78rem; font-weight: 700; color: #cbd5e1; margin-bottom: 6px; }
-    .field input {
-      width: 100%;
-      padding: 11px 14px;
-      border-radius: 10px;
-      border: 1px solid rgba(255,255,255,0.14);
-      background: #0b0b0e;
-      color: #fff;
-      font-size: 0.9rem;
-      outline: none;
+    .field input, .field textarea {
+      width: 100%; padding: 11px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14);
+      background: #0b0b0e; color: #fff; font-size: 0.9rem; outline: none; font-family: inherit;
     }
-    .field input:focus { border-color: #fe4559; }
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 10px 16px;
-      border-radius: 10px;
-      border: none;
-      font-weight: 700;
-      font-size: 0.85rem;
-      cursor: pointer;
-      transition: opacity 0.15s, transform 0.1s;
-    }
+    .field input:focus, .field textarea:focus { border-color: #fe4559; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 14px; border-radius: 10px; border: none; font-weight: 700; font-size: 0.82rem; cursor: pointer; transition: opacity 0.15s, transform 0.1s; }
     .btn:active { transform: scale(0.98); }
-    .btn-primary { width: 100%; background: #fe4559; color: #fff; padding: 12px; font-size: 0.92rem; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-primary { width: 100%; background: #fe4559; color: #fff; padding: 12px; font-size: 0.9rem; }
+    .btn-green { background: #1ed760; color: #000; }
     .btn-ghost { background: rgba(255,255,255,0.08); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.1); }
     .btn-danger { background: rgba(239,68,68,0.16); color: #fca5a5; border: 1px solid rgba(239,68,68,0.3); }
-    .alert {
-      padding: 10px 12px;
-      border-radius: 10px;
-      font-size: 0.82rem;
-      margin-bottom: 14px;
-      display: none;
-    }
+    .btn-sm { padding: 5px 10px; font-size: 0.74rem; border-radius: 8px; }
+    .alert { padding: 10px 12px; border-radius: 10px; font-size: 0.82rem; margin-bottom: 14px; display: none; }
     .alert-err { background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.4); color: #fecaca; }
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 14px;
-      margin-bottom: 24px;
-    }
-    .stat-card {
-      background: #121216;
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 16px;
-      padding: 18px;
-    }
-    .stat-label { font-size: 0.78rem; color: #94a3b8; font-weight: 600; margin-bottom: 6px; }
-    .stat-val { font-size: 1.85rem; font-weight: 800; color: #fff; }
-    .stat-sub { font-size: 0.74rem; color: #1ed760; margin-top: 4px; font-weight: 600; }
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 16px;
-    }
+    .alert-ok { background: rgba(30,215,96,0.15); border: 1px solid rgba(30,215,96,0.4); color: #bbf7d0; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 22px; }
+    .stat-card { background: #121216; border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 16px 18px; }
+    .stat-label { font-size: 0.76rem; color: #94a3b8; font-weight: 600; margin-bottom: 6px; }
+    .stat-val { font-size: 1.75rem; font-weight: 800; color: #fff; }
+    .stat-sub { font-size: 0.72rem; color: #1ed760; margin-top: 4px; font-weight: 600; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
     .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
-    .tab-btn {
-      padding: 8px 14px;
-      border-radius: 999px;
-      border: 1px solid rgba(255,255,255,0.12);
-      background: #121216;
-      color: #cbd5e1;
-      font-weight: 700;
-      font-size: 0.82rem;
-      cursor: pointer;
-    }
+    .tab-btn { padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.12); background: #121216; color: #cbd5e1; font-weight: 700; font-size: 0.82rem; cursor: pointer; }
     .tab-btn.active { background: #fff; color: #000; border-color: #fff; }
-    .search-box {
-      padding: 9px 14px;
-      border-radius: 10px;
-      border: 1px solid rgba(255,255,255,0.14);
-      background: #121216;
-      color: #fff;
-      font-size: 0.84rem;
-      min-width: 220px;
-      outline: none;
-    }
-    .table-card {
-      background: #121216;
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 16px;
-      overflow: hidden;
-    }
+    .search-box { padding: 9px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14); background: #121216; color: #fff; font-size: 0.84rem; min-width: 210px; outline: none; }
+    .table-card, .panel-card { background: #121216; border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; overflow: hidden; }
+    .panel-card { padding: 20px; }
     .table-scroll { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; min-width: 680px; }
-    th, td {
-      padding: 12px 14px;
-      text-align: left;
-      border-bottom: 1px solid rgba(255,255,255,0.06);
-      font-size: 0.83rem;
-      vertical-align: middle;
-    }
-    th {
-      font-size: 0.72rem;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: #94a3b8;
-      background: rgba(255,255,255,0.02);
-    }
-    .avatar-cell {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .avatar-cell img {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      object-fit: cover;
-      border: 1px solid rgba(255,255,255,0.2);
-      background: #1e293b;
-    }
-    .pill {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 0.72rem;
-      font-weight: 700;
-    }
+    table { width: 100%; border-collapse: collapse; min-width: 760px; }
+    th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 0.82rem; vertical-align: middle; }
+    th { font-size: 0.71rem; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; background: rgba(255,255,255,0.02); }
+    .avatar-cell { display: flex; align-items: center; gap: 10px; }
+    .avatar-cell img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(255,255,255,0.2); background: #1e293b; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.71rem; font-weight: 700; }
     .pill-email { background: rgba(59,130,246,0.18); color: #93c5fd; }
     .pill-google { background: rgba(30,215,96,0.16); color: #4ade80; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; color: #94a3b8; }
+    .pill-banned { background: rgba(239,68,68,0.2); color: #fca5a5; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.74rem; color: #94a3b8; }
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .toggle-row:last-child { border-bottom: none; }
+    input[type="checkbox"] { width: 18px; height: 18px; accent-color: #fe4559; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -208,31 +82,44 @@
   </header>
 
   <main class="container">
-    <!-- Login View -->
+    <!-- Step 1 & 2: Admin 2FA Login -->
     <section id="login-view" class="login-wrap">
-      <h1>Admin Login</h1>
-      <p>Sign in with your Non Stop Music admin email & password to view NeonDB users, PFPs, and unique guest stats.</p>
-      <div id="login-alert" class="alert alert-err"></div>
-      <form id="admin-login-form" onsubmit="handleAdminLogin(event)">
+      <h1>Admin Verification</h1>
+      <p id="login-subtitle">Enter your authorized admin email & password to receive a 60-second verification OTP.</p>
+      <div id="login-alert" class="alert"></div>
+
+      <form id="admin-step1-form" onsubmit="handleSendAdminOtp(event)">
         <div class="field">
           <label>Admin Email</label>
-          <input type="email" id="admin-email" required placeholder="singpankaj817@gmail.com" autocomplete="email" />
+          <input type="email" id="admin-email" required placeholder="Enter admin email" autocomplete="email" />
         </div>
         <div class="field">
-          <label>Password</label>
+          <label>Admin Password</label>
           <input type="password" id="admin-password" required placeholder="••••••••" autocomplete="current-password" />
         </div>
-        <button type="submit" id="btn-admin-login" class="btn btn-primary">Sign In to Admin Panel</button>
+        <button type="submit" id="btn-admin-send-otp" class="btn btn-primary">Send 60s Admin OTP</button>
+      </form>
+
+      <form id="admin-step2-form" style="display:none;" onsubmit="handleVerifyAdminOtp(event)">
+        <div class="field">
+          <label>6-Digit Email OTP (Expires in <span id="otp-timer">60</span>s)</label>
+          <input type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="6" id="admin-otp-code" required placeholder="123456" style="letter-spacing:6px;text-align:center;font-size:1.2rem;font-weight:800;" />
+        </div>
+        <button type="submit" id="btn-admin-verify-otp" class="btn btn-primary">Verify OTP &amp; Open Admin Panel</button>
+        <div style="display:flex;justify-content:space-between;margin-top:12px;">
+          <button type="button" class="btn btn-ghost btn-sm" onclick="resetAdminLogin()">Back</button>
+          <button type="button" id="btn-admin-resend" class="btn btn-ghost btn-sm" onclick="handleResendAdminOtp()" disabled>Resend in 60s</button>
+        </div>
       </form>
     </section>
 
-    <!-- Dashboard View -->
+    <!-- Dashboard -->
     <section id="dashboard-view" style="display:none;">
       <div class="stats-grid">
         <div class="stat-card">
           <div class="stat-label">Registered Users (nsm_users)</div>
           <div class="stat-val" id="stat-users">0</div>
-          <div class="stat-sub" id="stat-db">NeonDB Connected</div>
+          <div class="stat-sub" id="stat-db">NeonDB Live</div>
         </div>
         <div class="stat-card">
           <div class="stat-label">Unique Guests (nsm_guests / IP)</div>
@@ -242,7 +129,7 @@
         <div class="stat-card">
           <div class="stat-label">Total Unique Visitors</div>
           <div class="stat-val" id="stat-total">0</div>
-          <div class="stat-sub">Users + Unique Guests</div>
+          <div class="stat-sub">Users + Guests</div>
         </div>
         <div class="stat-card">
           <div class="stat-label">Active Sessions</div>
@@ -255,8 +142,12 @@
         <div class="tabs">
           <button class="tab-btn active" id="tab-users" onclick="switchTab('users')">Registered Users</button>
           <button class="tab-btn" id="tab-guests" onclick="switchTab('guests')">Unique Guests (IP)</button>
+          <button class="tab-btn" id="tab-controls" onclick="switchTab('controls')">Site Management</button>
         </div>
-        <input type="search" id="search-input" class="search-box" placeholder="Search name, email, IP..." oninput="renderTables()" />
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input type="search" id="search-input" class="search-box" placeholder="Search name, email, IP..." oninput="renderTables()" />
+          <button class="btn btn-ghost" onclick="exportUsersCsv()">Export CSV</button>
+        </div>
       </div>
 
       <div id="panel-users" class="table-card">
@@ -266,9 +157,10 @@
               <tr>
                 <th>User &amp; PFP</th>
                 <th>Email</th>
-                <th>Provider</th>
+                <th>Provider / Status</th>
                 <th>Password (PBKDF2 Hash)</th>
                 <th>Joined</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody id="tbody-users"></tbody>
@@ -292,58 +184,167 @@
           </table>
         </div>
       </div>
+
+      <div id="panel-controls" class="panel-card" style="display:none;">
+        <h2 style="font-size:1.1rem;font-weight:800;margin-bottom:6px;">Website Controls &amp; Live Operations</h2>
+        <p style="font-size:0.8rem;color:#94a3b8;margin-bottom:16px;">Changes save directly to NeonDB and apply live across Non Stop Music.</p>
+        <div id="controls-alert" class="alert"></div>
+
+        <div class="toggle-row">
+          <div>
+            <div style="font-weight:700;">Maintenance Mode</div>
+            <div style="font-size:0.76rem;color:#94a3b8;">Temporarily show maintenance screen to visitors.</div>
+          </div>
+          <input type="checkbox" id="cfg-maint" />
+        </div>
+        <div class="field" style="margin-top:8px;">
+          <label>Maintenance Message</label>
+          <input type="text" id="cfg-maint-msg" placeholder="We are upgrading our servers. Back shortly!" />
+        </div>
+
+        <div class="toggle-row">
+          <div>
+            <div style="font-weight:700;">Allow New Signups</div>
+            <div style="font-size:0.76rem;color:#94a3b8;">Pause or enable new email registrations.</div>
+          </div>
+          <input type="checkbox" id="cfg-signups" checked />
+        </div>
+
+        <div class="field" style="margin-top:12px;">
+          <label>Top Announcement Banner (leave blank to hide)</label>
+          <input type="text" id="cfg-announcement" placeholder="e.g., Welcome to Non Stop Music! Lossless 320kbps live." />
+        </div>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">
+          <button class="btn btn-green" onclick="saveSiteConfig()">Save Site Settings</button>
+          <button class="btn btn-danger" onclick="revokeAllSessions()">Force Logout All Users</button>
+          <button class="btn btn-danger" onclick="clearGuests()">Clear Guest IP Logs</button>
+        </div>
+      </div>
     </section>
   </main>
 
   <script>
     const TOKEN_KEY = 'nsm_admin_token';
-    let dashboardData = { users: [], guests: [], counts: {} };
-    let currentTab = 'users';
+    const ACCESS_KEY = new URLSearchParams(window.location.search).get('key') || '';
+    let pendingEmail = '';
+    let pendingPassword = '';
+    let otpInterval = null;
+    let dashboardData = { users: [], guests: [], counts: {}, siteConfig: {} };
 
     function esc(s) {
       return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
-    function showLoginAlert(msg) {
-      const el = document.getElementById('login-alert');
+    function showAlert(id, msg, ok = false) {
+      const el = document.getElementById(id);
+      el.className = 'alert ' + (ok ? 'alert-ok' : 'alert-err');
       el.textContent = msg;
       el.style.display = 'block';
     }
 
-    function switchTab(tab) {
-      currentTab = tab;
-      document.getElementById('tab-users').classList.toggle('active', tab === 'users');
-      document.getElementById('tab-guests').classList.toggle('active', tab === 'guests');
-      document.getElementById('panel-users').style.display = tab === 'users' ? 'block' : 'none';
-      document.getElementById('panel-guests').style.display = tab === 'guests' ? 'block' : 'none';
+    function startOtpTimer() {
+      clearInterval(otpInterval);
+      let sec = 60;
+      const timerEl = document.getElementById('otp-timer');
+      const resendBtn = document.getElementById('btn-admin-resend');
+      if (timerEl) timerEl.textContent = sec;
+      if (resendBtn) { resendBtn.disabled = true; resendBtn.textContent = `Resend in ${sec}s`; }
+      otpInterval = setInterval(() => {
+        sec--;
+        if (timerEl) timerEl.textContent = Math.max(0, sec);
+        if (resendBtn) {
+          if (sec > 0) resendBtn.textContent = `Resend in ${sec}s`;
+          else { resendBtn.disabled = false; resendBtn.textContent = 'Resend OTP'; clearInterval(otpInterval); }
+        }
+      }, 1000);
     }
 
-    async function handleAdminLogin(e) {
+    function resetAdminLogin() {
+      clearInterval(otpInterval);
+      document.getElementById('admin-step1-form').style.display = 'block';
+      document.getElementById('admin-step2-form').style.display = 'none';
+      document.getElementById('login-alert').style.display = 'none';
+    }
+
+    async function handleSendAdminOtp(e) {
       e.preventDefault();
-      const email = document.getElementById('admin-email').value.trim();
-      const password = document.getElementById('admin-password').value;
-      const btn = document.getElementById('btn-admin-login');
-      btn.disabled = true;
-      btn.textContent = 'Signing in...';
+      pendingEmail = document.getElementById('admin-email').value.trim();
+      pendingPassword = document.getElementById('admin-password').value;
+      const btn = document.getElementById('btn-admin-send-otp');
+      btn.disabled = true; btn.textContent = 'Sending OTP...';
       try {
-        const res = await fetch('/api/v1/admin/login', {
+        const res = await fetch('/api/v1/admin/send-otp', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password })
+          body: JSON.stringify({ accessKey: ACCESS_KEY, email: pendingEmail, password: pendingPassword })
+        });
+        const data = await res.json();
+        if (res.ok && data.status === 'success') {
+          document.getElementById('admin-step1-form').style.display = 'none';
+          document.getElementById('admin-step2-form').style.display = 'block';
+          showAlert('login-alert', data.message, true);
+          startOtpTimer();
+          document.getElementById('admin-otp-code').focus();
+        } else {
+          showAlert('login-alert', data.message || 'Verification failed', false);
+        }
+      } catch (err) {
+        showAlert('login-alert', 'Network error sending admin OTP', false);
+      } finally {
+        btn.disabled = false; btn.textContent = 'Send 60s Admin OTP';
+      }
+    }
+
+    async function handleResendAdminOtp() {
+      if (!pendingEmail || !pendingPassword) return resetAdminLogin();
+      const btn = document.getElementById('btn-admin-resend');
+      btn.disabled = true;
+      const res = await fetch('/api/v1/admin/send-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accessKey: ACCESS_KEY, email: pendingEmail, password: pendingPassword })
+      });
+      const data = await res.json();
+      if (res.ok && data.status === 'success') {
+        showAlert('login-alert', 'New 60s Admin OTP sent!', true);
+        startOtpTimer();
+      } else {
+        showAlert('login-alert', data.message || 'Could not resend OTP', false);
+      }
+    }
+
+    async function handleVerifyAdminOtp(e) {
+      e.preventDefault();
+      const code = document.getElementById('admin-otp-code').value.trim();
+      const btn = document.getElementById('btn-admin-verify-otp');
+      btn.disabled = true; btn.textContent = 'Verifying...';
+      try {
+        const res = await fetch('/api/v1/admin/verify-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ accessKey: ACCESS_KEY, email: pendingEmail, code })
         });
         const data = await res.json();
         if (res.ok && data.status === 'success' && data.token) {
+          clearInterval(otpInterval);
           localStorage.setItem(TOKEN_KEY, data.token);
           await loadDashboard();
         } else {
-          showLoginAlert(data.message || 'Invalid credentials');
+          showAlert('login-alert', data.message || 'Invalid OTP', false);
         }
       } catch (err) {
-        showLoginAlert('Network error signing in');
+        showAlert('login-alert', 'Network error verifying OTP', false);
       } finally {
-        btn.disabled = false;
-        btn.textContent = 'Sign In to Admin Panel';
+        btn.disabled = false; btn.textContent = 'Verify OTP & Open Admin Panel';
       }
+    }
+
+    function switchTab(tab) {
+      ['users', 'guests', 'controls'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('active', tab === t);
+        document.getElementById('panel-' + t).style.display = tab === t ? 'block' : 'none';
+      });
     }
 
     async function loadDashboard() {
@@ -355,9 +356,7 @@
         return;
       }
       try {
-        const res = await fetch('/api/v1/admin/dashboard', {
-          headers: { 'Authorization': 'Bearer ' + token }
-        });
+        const res = await fetch('/api/v1/admin/dashboard', { headers: { 'Authorization': 'Bearer ' + token } });
         if (!res.ok) {
           localStorage.removeItem(TOKEN_KEY);
           document.getElementById('login-view').style.display = 'block';
@@ -376,18 +375,18 @@
         document.getElementById('stat-sessions').textContent = data.counts?.activeSessions ?? 0;
         document.getElementById('stat-db').textContent = data.dbConnected ? 'NeonDB Live' : 'Memory Fallback';
         document.getElementById('admin-email-badge').textContent = data.admin?.email || 'Admin';
+        document.getElementById('cfg-maint').checked = Boolean(data.siteConfig?.maintenanceMode);
+        document.getElementById('cfg-maint-msg').value = data.siteConfig?.maintenanceMessage || '';
+        document.getElementById('cfg-signups').checked = data.siteConfig?.signupsEnabled !== false;
+        document.getElementById('cfg-announcement').value = data.siteConfig?.announcement || '';
         renderTables();
       } catch (e) {}
     }
 
     function renderTables() {
       const q = (document.getElementById('search-input').value || '').trim().toLowerCase();
-      const users = (dashboardData.users || []).filter(u =>
-        !q || `${u.name} ${u.email} ${u.authProvider}`.toLowerCase().includes(q)
-      );
-      const guests = (dashboardData.guests || []).filter(g =>
-        !q || `${g.ip} ${g.country} ${g.userAgent}`.toLowerCase().includes(q)
-      );
+      const users = (dashboardData.users || []).filter(u => !q || `${u.name} ${u.email} ${u.authProvider}`.toLowerCase().includes(q));
+      const guests = (dashboardData.guests || []).filter(g => !q || `${g.ip} ${g.country} ${g.userAgent}`.toLowerCase().includes(q));
 
       document.getElementById('tbody-users').innerHTML = users.length
         ? users.map(u => `
@@ -402,12 +401,21 @@
               </div>
             </td>
             <td>${esc(u.email)}</td>
-            <td><span class="pill ${u.authProvider === 'google' ? 'pill-google' : 'pill-email'}">${esc(u.authProvider)}</span></td>
+            <td>
+              <span class="pill ${u.authProvider === 'google' ? 'pill-google' : 'pill-email'}">${esc(u.authProvider)}</span>
+              ${u.isBanned ? '<span class="pill pill-banned">BANNED</span>' : ''}
+            </td>
             <td class="mono">${esc(u.passwordHash)}</td>
             <td style="color:#94a3b8;">${u.createdAt ? new Date(u.createdAt).toLocaleString() : '-'}</td>
+            <td>
+              <div style="display:flex;gap:6px;">
+                <button class="btn btn-ghost btn-sm" onclick="toggleBan('${esc(u.email)}', ${!u.isBanned})">${u.isBanned ? 'Unban' : 'Ban'}</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteUser('${esc(u.email)}')">Delete</button>
+              </div>
+            </td>
           </tr>
         `).join('')
-        : '<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:24px;">No users found</td></tr>';
+        : '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:24px;">No users found</td></tr>';
 
       document.getElementById('tbody-guests').innerHTML = guests.length
         ? guests.map(g => `
@@ -422,12 +430,68 @@
         : '<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:24px;">No guests recorded yet</td></tr>';
     }
 
+    async function adminPost(url, body) {
+      const token = localStorage.getItem(TOKEN_KEY) || '';
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify(body || {})
+      });
+      return res.json();
+    }
+
+    async function toggleBan(email, banned) {
+      if (!confirm(`${banned ? 'Ban' : 'Unban'} ${email}?`)) return;
+      await adminPost('/api/v1/admin/user/ban', { email, banned });
+      await loadDashboard();
+    }
+
+    async function deleteUser(email) {
+      if (!confirm(`Permanently delete user ${email}?`)) return;
+      await adminPost('/api/v1/admin/user/delete', { email });
+      await loadDashboard();
+    }
+
+    async function saveSiteConfig() {
+      const res = await adminPost('/api/v1/admin/site-config', {
+        maintenanceMode: document.getElementById('cfg-maint').checked,
+        maintenanceMessage: document.getElementById('cfg-maint-msg').value.trim(),
+        signupsEnabled: document.getElementById('cfg-signups').checked,
+        announcement: document.getElementById('cfg-announcement').value.trim()
+      });
+      if (res.status === 'success') showAlert('controls-alert', 'Site settings saved to NeonDB!', true);
+      else showAlert('controls-alert', res.message || 'Failed to save settings', false);
+    }
+
+    async function revokeAllSessions() {
+      if (!confirm('Force log out ALL regular users?')) return;
+      await adminPost('/api/v1/admin/sessions/revoke-all', {});
+      showAlert('controls-alert', 'All user sessions revoked!', true);
+      await loadDashboard();
+    }
+
+    async function clearGuests() {
+      if (!confirm('Clear all guest IP logs?')) return;
+      await adminPost('/api/v1/admin/guests/clear', {});
+      showAlert('controls-alert', 'Guest IP logs cleared!', true);
+      await loadDashboard();
+    }
+
+    function exportUsersCsv() {
+      const rows = [['Name', 'Email', 'Provider', 'Avatar', 'Banned', 'Created']];
+      (dashboardData.users || []).forEach(u => rows.push([u.name, u.email, u.authProvider, u.avatar, u.isBanned, u.createdAt]));
+      const csv = rows.map(r => r.map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = 'nonstopmusic-users.csv';
+      a.click();
+    }
+
     async function adminLogout() {
       const token = localStorage.getItem(TOKEN_KEY) || '';
       localStorage.removeItem(TOKEN_KEY);
-      if (token) {
-        fetch('/api/v1/admin/logout', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } }).catch(() => {});
-      }
+      if (token) fetch('/api/v1/admin/logout', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } }).catch(() => {});
+      resetAdminLogin();
       await loadDashboard();
     }
 
