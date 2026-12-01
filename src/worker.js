@@ -211,22 +211,35 @@ async function requireAdminSession(c) {
   return session;
 }
 
-// Gate /admin and /admin.html behind ADMIN_ACCESS_KEY (?key=...) — returns 404 without valid key
+async function serveCustom404(c) {
+  if (c.env?.ASSETS) {
+    try {
+      const r = await c.env.ASSETS.fetch(new Request(new URL('/404', c.req.url).toString()));
+      if (r && r.ok) {
+        return new Response(r.body, { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+      }
+    } catch (e) {}
+  }
+  return c.text('Not Found', 404);
+}
+
+// Gate /admin and /admin.html behind ADMIN_ACCESS_KEY (?key=...) — returns custom 404 without valid key
 async function handleAdminGate(c) {
   const key = c.req.query('key') || '';
   if (!isValidAdminKey(c.env, key)) {
-    return c.text('Not Found', 404);
+    return serveCustom404(c);
   }
   if (c.env?.ASSETS) {
     const assetUrl = new URL('/admin-ui', c.req.url);
     return c.env.ASSETS.fetch(new Request(assetUrl.toString()));
   }
-  return c.text('Not Found', 404);
+  return serveCustom404(c);
 }
 app.get('/admin', handleAdminGate);
 app.get('/admin.html', handleAdminGate);
-app.get('/admin-ui', (c) => c.text('Not Found', 404));
-app.get('/admin-ui.html', (c) => c.text('Not Found', 404));
+app.get('/admin-ui', serveCustom404);
+app.get('/admin-ui.html', serveCustom404);
+app.get('/404', serveCustom404);
 
 // Public site config for maintenance mode, announcement banner & signup toggle
 app.get('/api/v1/site-config', async (c) => {
@@ -268,7 +281,7 @@ app.post('/api/v1/admin/send-otp', async (c) => {
     mode: 'admin',
     attempts: 0,
     resendAllowedAt: Date.now() + 60 * 1000,
-    expiresAt: Date.now() + 60 * 1000,
+    expiresAt: Date.now() + 120 * 1000,
     createdAt: Date.now()
   });
 
@@ -276,7 +289,7 @@ app.post('/api/v1/admin/send-otp', async (c) => {
   if (!mailRes.ok) {
     return c.json({ status: 'error', message: `Email delivery failed: ${mailRes.error}` }, 502);
   }
-  return c.json({ status: 'success', message: 'Admin OTP sent to your verified admin email (valid for 60s).', expiresIn: 60 });
+  return c.json({ status: 'success', message: 'Admin OTP sent to your verified admin email (valid for 2 mins).', expiresIn: 120 });
 });
 
 // Step 2: Verify 60s Admin OTP & issue Admin session

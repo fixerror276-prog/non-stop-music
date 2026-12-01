@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy • Non Stop Music</title>
+  <meta name="description" content="Read the Privacy Policy for Non Stop Music — how we protect your account, hashed passwords, OTP verification, and listening preferences." />
+  <link rel="canonical" href="https://nonstopmusic.in/privacy.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Privacy Policy • Non Stop Music" />
+  <meta property="og:description" content="How Non Stop Music protects your account, PBKDF2-hashed passwords, and listening experience." />
+  <meta property="og:image" content="https://nonstopmusic.in/app-icons/icon-13.jpg" />
+  <meta property="og:url" content="https://nonstopmusic.in/privacy.html" />
+  <link rel="icon" type="image/png" href="/app-icons/icon-13-cutout.png" />
+  <script>if (location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') location.replace('https://' + location.host + location.pathname + location.search);</script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #070709; color: #e2e8f0; line-height: 1.65; }
+    header { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; background: #121216; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #fff; font-weight: 800; font-size: 1.05rem; }
+    .brand img { width: 32px; height: 32px; object-fit: contain; }
+    nav a { color: #cbd5e1; text-decoration: none; font-size: 0.85rem; font-weight: 600; margin-left: 14px; }
+    nav a:hover { color: #fe4559; }
+    main { max-width: 780px; margin: 0 auto; padding: 32px 18px 64px; }
+    h1 { font-size: 1.9rem; font-weight: 900; color: #fff; margin-bottom: 6px; }
+    .updated { font-size: 0.8rem; color: #94a3b8; margin-bottom: 24px; }
+    section { background: #121216; border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 18px 20px; margin-bottom: 14px; }
+    h2 { font-size: 1.05rem; font-weight: 800; color: #fff; margin-bottom: 8px; }
+    p, li { font-size: 0.88rem; color: #cbd5e1; }
+    ul { padding-left: 18px; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="/">
+      <img src="/app-icons/icon-13-cutout.png" alt="Non Stop Music Logo" />
+      <span><span style="color:#fe4559;">Non Stop</span> Music</span>
+    </a>
+    <nav aria-label="Primary Navigation">
+      <a href="/">Home</a>
+      <a href="/faq.html">FAQ</a>
+      <a href="/privacy.html">Privacy</a>
+    </nav>
+  </header>
+  <main>
+    <h1>Privacy Policy</h1>
+    <p class="updated">Last updated: December 2026 • Non Stop Music (nonstopmusic.in)</p>
+
+    <section>
+      <h2>1. Information We Collect</h2>
+      <p>When you create an account or sign in with Google or Email OTP on Non Stop Music, we store your display name, email address, chosen profile avatar, and authentication provider in our Neon PostgreSQL database.</p>
+    </section>
+
+    <section>
+      <h2>2. Password &amp; OTP Security</h2>
+      <ul>
+        <li>Passwords are never stored in plain text — every password is protected using cryptographic <strong>PBKDF2-SHA256</strong> salting and hashing.</li>
+        <li>Email verification OTP codes are hashed, rate-limited, and expire automatically after <strong>60 seconds</strong>.</li>
+        <li>All traffic is encrypted over HTTPS and protected by Cloudflare security &amp; spam mitigation.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>3. Guest Visitors &amp; Local Storage</h2>
+      <p>Your liked songs, playlists, and custom app icons are saved locally on your device. For anonymous site analytics, we record a single deduplicated visitor entry per IP address without personal tracking profiles.</p>
+    </section>
+
+    <section>
+      <h2>4. Account Deletion &amp; Contact</h2>
+      <p>You can log out at any time from your Profile page. To request account or data deletion, contact us via the support links in Profile → About on <a href="/" style="color:#fe4559;">nonstopmusic.in</a>.</p>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /admin-ui
+Disallow: /api/
+
+Sitemap: https://nonstopmusic.in/sitemap.xml

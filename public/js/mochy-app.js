@@ -255,6 +255,34 @@
     if (!screenName) return;
     state.currentScreen = screenName;
 
+    // Dynamic per-page SEO title & meta description
+    const SCREEN_META = {
+      home: {
+        title: 'Non Stop Music • Free 320kbps Ad-Free Music Streaming',
+        desc: 'Stream unlimited Bollywood, Punjabi, Romantic, Lo-Fi & Party music in 320kbps lossless HD for free with zero ads.'
+      },
+      search: {
+        title: 'Search Songs, Artists & Playlists • Non Stop Music',
+        desc: 'Search and play any Bollywood, Punjabi, Hindi, or Lo-Fi track instantly in 320kbps lossless audio.'
+      },
+      library: {
+        title: 'Your Library & Saved Playlists • Non Stop Music',
+        desc: 'Access your liked songs, custom playlists, and offline-ready tracks on Non Stop Music.'
+      },
+      profile: {
+        title: 'Profile, Preferences & About • Non Stop Music',
+        desc: 'Manage your Non Stop Music profile, avatar, audio quality, FAQ, and privacy settings.'
+      },
+      settings: {
+        title: 'Settings & App Icons • Non Stop Music',
+        desc: 'Customize your Non Stop Music audio quality, custom icons, and app preferences.'
+      }
+    };
+    const metaInfo = SCREEN_META[screenName] || SCREEN_META.home;
+    document.title = metaInfo.title;
+    const metaDescEl = document.querySelector('meta[name="description"]');
+    if (metaDescEl) metaDescEl.setAttribute('content', metaInfo.desc);
+
     // Toggle body class for search screen specific layout (hides top bar on search)
     if (screenName === 'search') {
       document.body.classList.add('screen-is-search');
@@ -4116,6 +4144,18 @@
           const mTxt = document.getElementById('about-mail-text');
           if (mLink) mLink.href = `mailto:${cfg.supportEmail}?subject=Non%20Stop%20Music%20Support%20%26%20Feedback`;
           if (mTxt) mTxt.textContent = cfg.supportEmail;
+        }
+        // Dynamic Google Analytics (GA4) when configured from Admin Panel
+        if (cfg.googleAnalyticsId && /^G-[A-Z0-9]+$/i.test(cfg.googleAnalyticsId) && !window.__nsmGaLoaded) {
+          window.__nsmGaLoaded = true;
+          const s = document.createElement('script');
+          s.async = true;
+          s.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(cfg.googleAnalyticsId)}`;
+          document.head.appendChild(s);
+          window.dataLayer = window.dataLayer || [];
+          window.gtag = function () { window.dataLayer.push(arguments); };
+          window.gtag('js', new Date());
+          window.gtag('config', cfg.googleAnalyticsId);
         }
       }).catch(() => {});
     } catch (e) {}

@@ -102,8 +102,8 @@
 
       <form id="admin-step2-form" style="display:none;" onsubmit="handleVerifyAdminOtp(event)">
         <div class="field">
-          <label>6-Digit Email OTP (Expires in <span id="otp-timer">60</span>s)</label>
-          <input type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="6" id="admin-otp-code" required placeholder="123456" style="letter-spacing:6px;text-align:center;font-size:1.2rem;font-weight:800;" />
+          <label>6-Digit Email OTP (Resend in <span id="otp-timer">60</span>s)</label>
+          <input type="tel" inputmode="numeric" maxlength="6" id="admin-otp-code" required placeholder="123456" oninput="this.value=this.value.replace(/\D/g,'').slice(0,6)" style="letter-spacing:6px;text-align:center;font-size:1.2rem;font-weight:800;" />
         </div>
         <button type="submit" id="btn-admin-verify-otp" class="btn btn-primary">Verify OTP &amp; Open Admin Panel</button>
         <div style="display:flex;justify-content:space-between;margin-top:12px;">
@@ -237,6 +237,10 @@
           <div class="field">
             <label>Support Email</label>
             <input type="email" id="cfg-email" placeholder="pankaj200721@gmail.com" />
+          </div>
+          <div class="field">
+            <label>Google Analytics ID (GA4)</label>
+            <input type="text" id="cfg-ga" placeholder="G-XXXXXXXXXX" />
           </div>
         </div>
         <div class="field">
@@ -413,6 +417,7 @@
         document.getElementById('cfg-insta').value = data.siteConfig?.instagramHandle || '';
         document.getElementById('cfg-wa').value = data.siteConfig?.whatsappNumber || '';
         document.getElementById('cfg-email').value = data.siteConfig?.supportEmail || '';
+        document.getElementById('cfg-ga').value = data.siteConfig?.googleAnalyticsId || '';
         document.getElementById('cfg-about-desc').value = data.siteConfig?.aboutDescription || '';
         renderTables();
       } catch (e) {}
@@ -498,6 +503,7 @@
         instagramHandle: document.getElementById('cfg-insta').value.trim(),
         whatsappNumber: document.getElementById('cfg-wa').value.trim(),
         supportEmail: document.getElementById('cfg-email').value.trim(),
+        googleAnalyticsId: document.getElementById('cfg-ga').value.trim(),
         aboutDescription: document.getElementById('cfg-about-desc').value.trim()
       });
       if (res.status === 'success') showAlert('controls-alert', 'Site settings saved to NeonDB!', true);

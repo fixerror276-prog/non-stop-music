@@ -15,7 +15,8 @@ let memSiteConfig = {
   creatorName: 'Made by Pankaj',
   instagramHandle: '@pankaj_hr03',
   whatsappNumber: '+91 91368 77471',
-  supportEmail: 'pankaj200721@gmail.com'
+  supportEmail: 'pankaj200721@gmail.com',
+  googleAnalyticsId: ''
 };
 let schemaInitialized = false;
 
@@ -390,7 +391,8 @@ export const AuthStore = {
       creatorName: 'Made by Pankaj',
       instagramHandle: '@pankaj_hr03',
       whatsappNumber: '+91 91368 77471',
-      supportEmail: 'pankaj200721@gmail.com'
+      supportEmail: 'pankaj200721@gmail.com',
+      googleAnalyticsId: ''
     };
     const sql = await getSql(env);
     if (sql) {
@@ -418,7 +420,8 @@ export const AuthStore = {
       creatorName: String(patch.creatorName ?? current.creatorName ?? '').slice(0, 80),
       instagramHandle: String(patch.instagramHandle ?? current.instagramHandle ?? '').slice(0, 80),
       whatsappNumber: String(patch.whatsappNumber ?? current.whatsappNumber ?? '').slice(0, 40),
-      supportEmail: String(patch.supportEmail ?? current.supportEmail ?? '').slice(0, 120)
+      supportEmail: String(patch.supportEmail ?? current.supportEmail ?? '').slice(0, 120),
+      googleAnalyticsId: String(patch.googleAnalyticsId ?? current.googleAnalyticsId ?? '').trim().slice(0, 40)
     };
     const sql = await getSql(env);
     if (sql) {
