@@ -319,6 +319,7 @@
       title: s.title || s.name || 'Untitled',
       artist: artistName || 'Artist',
       album: typeof s.album === 'object' ? s.album?.name : (s.album || ''),
+      language: (s.language || '').toLowerCase(),
       duration: typeof s.duration === 'number' ? formatTime(s.duration) : (s.duration || '03:45'),
       thumbnail: thumb || '/icon-192.png',
       streamUrl: s.streamUrl || s.src || '',
@@ -377,15 +378,21 @@
   }
 
   // AuraMusic Radio System: Fetch similar taste songs and build smart radio queue
+  const SOUTH_INDIAN_LANGS_CLIENT = new Set(['tamil', 'telugu', 'malayalam', 'kannada', 'tulu']);
+
   async function loadSimilarTasteQueue(currentSong) {
     if (!currentSong) return;
     try {
       const vid = currentSong.videoId || (String(currentSong.id || '').startsWith('yt_') ? String(currentSong.id).replace('yt_', '') : '');
+      const seedLang = (currentSong.language || '').toLowerCase();
+      const allowSouth = SOUTH_INDIAN_LANGS_CLIENT.has(seedLang);
       const qParams = new URLSearchParams({
         id: currentSong.id || '',
         videoId: vid || '',
         artist: currentSong.artist || '',
-        title: currentSong.title || ''
+        title: currentSong.title || '',
+        lang: seedLang,
+        mode: state.searchQueueMode || 'mix'
       });
       const res = await fetch(`/api/recommendations?${qParams.toString()}`);
       if (!res.ok) return;
@@ -395,12 +402,13 @@
       const recs = (data.results || data.songs || []).map(normalizeSong).filter(Boolean);
 
       if (recs.length > 0) {
-        // Filter out current song & deduplicate by ID and clean title
-        const currentTitleKey = (currentSong.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        // Filter out current song, South Indian tracks (unless seed is South Indian), & deduplicate by base title
+        const currentTitleKey = getBaseTitleKey(currentSong.title) || (currentSong.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
         const seen = new Set([String(currentSong.id), currentTitleKey]);
         const cleanRecs = [];
         for (const r of recs) {
-          const tKey = (r.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          if (!allowSouth && SOUTH_INDIAN_LANGS_CLIENT.has((r.language || '').toLowerCase())) continue;
+          const tKey = getBaseTitleKey(r.title) || (r.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
           if (!seen.has(String(r.id)) && !seen.has(tKey)) {
             seen.add(String(r.id));
             seen.add(tKey);
@@ -431,11 +439,15 @@
     if (!currentSong) return;
     try {
       const vid = currentSong.videoId || (String(currentSong.id || '').startsWith('yt_') ? String(currentSong.id).replace('yt_', '') : '');
+      const seedLang = (currentSong.language || '').toLowerCase();
+      const allowSouth = SOUTH_INDIAN_LANGS_CLIENT.has(seedLang);
       const qParams = new URLSearchParams({
         id: currentSong.id || '',
         videoId: vid || '',
         artist: currentSong.artist || '',
-        title: currentSong.title || ''
+        title: currentSong.title || '',
+        lang: seedLang,
+        mode: state.searchQueueMode || 'mix'
       });
       const res = await fetch(`/api/recommendations?${qParams.toString()}`);
       if (!res.ok) return;
@@ -444,10 +456,11 @@
       if (!state.currentTrack || state.currentTrack.id !== currentSong.id) return;
       const recs = (data.results || data.songs || []).map(normalizeSong).filter(Boolean);
       const existingIds = new Set(state.queue.map(s => String(s.id)));
-      const existingTitles = new Set(state.queue.map(s => (s.title || '').toLowerCase().replace(/[^a-z0-9]/g, '')));
+      const existingTitles = new Set(state.queue.map(s => getBaseTitleKey(s.title) || (s.title || '').toLowerCase().replace(/[^a-z0-9]/g, '')));
       const newItems = [];
       for (const r of recs) {
-        const tKey = (r.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (!allowSouth && SOUTH_INDIAN_LANGS_CLIENT.has((r.language || '').toLowerCase())) continue;
+        const tKey = getBaseTitleKey(r.title) || (r.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
         if (!existingIds.has(String(r.id)) && !existingTitles.has(tKey)) {
           existingIds.add(String(r.id));
           existingTitles.add(tKey);
@@ -793,6 +806,22 @@
 
     row.addEventListener('click', (e) => {
       if (e.target.closest('.aura-action-btn')) return;
+      // If playing from Search Results:
+      // - 'mix' mode (default): use Smart Mix radio (1-2 same artist -> same language hits), NOT title-matching search list!
+      // - 'artist' mode: play all songs of this singer/search in a row!
+      if (songList && songList === state.currentSearchResults) {
+        if ((state.searchQueueMode || 'mix') === 'artist') {
+          const primaryArt = (song.artist || '').split(/[,&]/)[0].trim().toLowerCase();
+          const artistMatches = primaryArt
+            ? songList.filter(item => (item.artist || '').toLowerCase().includes(primaryArt))
+            : songList;
+          const queueToUse = artistMatches.length >= 2 ? artistMatches : songList;
+          playSong(song, queueToUse, true);
+        } else {
+          playSong(song);
+        }
+        return;
+      }
       playSong(song, songList);
     });
 
@@ -3061,14 +3090,24 @@
     }
 
     // ========================================================================
-    // SEARCH HUB (Recent Searches, Trending Searches & Categories)
+    // SEARCH HUB (Private Per-Device/User Recent Searches, Trending & Categories)
     // ========================================================================
-    const DEFAULT_RECENT_SEARCHES = ["Arijit Singh", "Tu Chahiye", "Tum Ho", "Kesariya", "Tauba Tauba", "Bholi Si Surat"];
+    const DEFAULT_RECENT_SEARCHES = [];
     const TRENDING_SEARCHES = ["Arijit Singh", "Karan Aujla", "Diljit Dosanjh", "Saiyaara", "Bollywood Workout", "Hindi Sad Songs", "Punjabi Party", "Chill Lo-Fi", "90s Bollywood"];
+
+    function getRecentSearchesKey() {
+      try {
+        const u = JSON.parse(localStorage.getItem('mochy_user') || localStorage.getItem('freefy_user') || 'null');
+        const uid = u && (u.id || u.email || u.identifier) ? String(u.id || u.email || u.identifier).toLowerCase().replace(/[^a-z0-9]/g, '_') : 'device';
+        return `mochy_recent_searches_${uid}`;
+      } catch (e) {
+        return 'mochy_recent_searches_device';
+      }
+    }
 
     function getRecentSearches() {
       try {
-        const stored = localStorage.getItem('mochy_recent_searches');
+        const stored = localStorage.getItem(getRecentSearchesKey());
         if (stored !== null) {
           const parsed = JSON.parse(stored);
           return Array.isArray(parsed) ? parsed : [];
@@ -3086,7 +3125,7 @@
       list.unshift(clean);
       if (list.length > 8) list.pop(); // Keep 8 recent items max, changing dynamically!
       try {
-        localStorage.setItem('mochy_recent_searches', JSON.stringify(list));
+        localStorage.setItem(getRecentSearchesKey(), JSON.stringify(list));
       } catch (e) {}
       renderRecentSearches();
     }
@@ -3094,7 +3133,7 @@
     function deleteRecentSearch(itemToDelete) {
       let list = getRecentSearches().filter(item => item.toLowerCase() !== itemToDelete.toLowerCase());
       try {
-        localStorage.setItem('mochy_recent_searches', JSON.stringify(list));
+        localStorage.setItem(getRecentSearchesKey(), JSON.stringify(list));
       } catch (e) {}
       renderRecentSearches();
     }
@@ -3318,7 +3357,11 @@
           if (el.topCardArtist) el.topCardArtist.innerHTML = `${top.artist} <span class="badge-song">SONG</span>`;
           if (el.auraTopCard) {
             el.auraTopCard.onclick = () => {
-              playSong(top, songs);
+              if ((state.searchQueueMode || 'mix') === 'artist') {
+                playSong(top, songs, true);
+              } else {
+                playSong(top);
+              }
             };
           }
           if (el.btnTopCardPlay) {
@@ -3326,8 +3369,10 @@
               e.stopPropagation();
               if (state.currentTrack && String(state.currentTrack.id) === String(top.id)) {
                 window.MochyAudio.togglePlay();
+              } else if ((state.searchQueueMode || 'mix') === 'artist') {
+                playSong(top, songs, true);
               } else {
-                playSong(top, songs);
+                playSong(top);
               }
             };
           }
@@ -3366,7 +3411,13 @@
                 <div class="card-title-text">${s.title}</div>
                 <div class="card-artist-text">${s.album || s.artist}</div>
               `;
-              plCard.addEventListener('click', () => playSong(s, songs));
+              plCard.addEventListener('click', () => {
+                if ((state.searchQueueMode || 'mix') === 'artist') {
+                  playSong(s, songs, true);
+                } else {
+                  playSong(s);
+                }
+              });
               el.rowSearchPlaylists.appendChild(plCard);
             });
           } else {
@@ -3384,6 +3435,53 @@
     // Initialize Recent & Trending Searches
     renderRecentSearches();
     renderTrendingSearches();
+
+    // Wire Search Queue Mode Toggle (Smart Mix vs All Singer Songs)
+    state.searchQueueMode = localStorage.getItem('mochy_search_queue_mode') || 'mix';
+    const btnQMix = document.getElementById('btn-qmode-mix');
+    const btnQArtist = document.getElementById('btn-qmode-artist');
+    const syncQueueModeUI = () => {
+      if (btnQMix) btnQMix.classList.toggle('active', state.searchQueueMode === 'mix');
+      if (btnQArtist) btnQArtist.classList.toggle('active', state.searchQueueMode === 'artist');
+    };
+    syncQueueModeUI();
+
+    if (btnQMix) {
+      btnQMix.addEventListener('click', () => {
+        state.searchQueueMode = 'mix';
+        try { localStorage.setItem('mochy_search_queue_mode', 'mix'); } catch (e) {}
+        syncQueueModeUI();
+        if (window.showToast) window.showToast('Smart Mix: 1-2 songs then same-language hits');
+        if (state.currentTrack) loadSimilarTasteQueue(state.currentTrack);
+      });
+    }
+    if (btnQArtist) {
+      btnQArtist.addEventListener('click', () => {
+        state.searchQueueMode = 'artist';
+        try { localStorage.setItem('mochy_search_queue_mode', 'artist'); } catch (e) {}
+        syncQueueModeUI();
+        if (window.showToast) window.showToast('All Singer Songs mode ON');
+        if (Array.isArray(state.currentSearchResults) && state.currentSearchResults.length > 0) {
+          const anchor = state.currentTrack && state.currentSearchResults.some(s => String(s.id) === String(state.currentTrack.id))
+            ? state.currentTrack
+            : state.currentSearchResults[0];
+          const primaryArt = (anchor.artist || '').split(/[,&]/)[0].trim().toLowerCase();
+          const artistMatches = primaryArt
+            ? state.currentSearchResults.filter(item => (item.artist || '').toLowerCase().includes(primaryArt))
+            : state.currentSearchResults;
+          const queueToUse = artistMatches.length >= 2 ? artistMatches : state.currentSearchResults;
+          if (state.currentTrack && queueToUse.some(s => String(s.id) === String(state.currentTrack.id))) {
+            state.queue = [...queueToUse];
+            state.queueIndex = state.queue.findIndex(s => String(s.id) === String(state.currentTrack.id));
+            if (state.queueIndex + 1 < state.queue.length && window.MochyAudio) {
+              window.MochyAudio.prefetchNext(state.queue[state.queueIndex + 1]);
+            }
+          } else {
+            playSong(queueToUse[0], queueToUse, true);
+          }
+        }
+      });
+    }
 
     // Back button listener in search
     if (el.searchBackBtn) {
@@ -3489,7 +3587,8 @@
     // Clear All Recent Searches
     const clearSearchesHandler = () => {
       try {
-        localStorage.setItem('mochy_recent_searches', '[]');
+        localStorage.setItem(getRecentSearchesKey(), '[]');
+        localStorage.removeItem('mochy_recent_searches');
       } catch (e) {}
       renderRecentSearches();
       if (window.showToast) window.showToast('Recent searches cleared');

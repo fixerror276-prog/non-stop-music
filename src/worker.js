@@ -783,11 +783,35 @@ function getBaseTitleServer(title) {
     .replace(/[^a-z0-9]/g, '');
 }
 
+const SOUTH_INDIAN_LANGS = new Set(['tamil', 'telugu', 'malayalam', 'kannada', 'tulu']);
+const PUNJABI_ARTIST_HINTS = [
+  'cheema y', 'karan aujla', 'diljit', 'shubh', 'ap dhillon', 'sidhu moose wala',
+  'arjan dhillon', 'guru randhawa', 'parmish verma', 'nirvair pannu', 'hustinder',
+  'harkirat sangha', 'navaan sandhu', 'prem dhillon', 'jordan sandhu', 'ammy virk',
+  'hardy sandhu', 'harrdy sandhu', 'jass manak', 'babbu maan', 'garry sandhu',
+  'gippy grewal', 'nimrat khaira', 'sunanda sharma', 'khan bhaini', 'guri',
+  'bhalwaan', 'tarsem jassar', 'satinder sartaj', 'amrinder gill', 'talwiinder',
+  'dhanda nyoliwala', 'bintu pabra'
+];
+
+function isExplicitSouthIndianQuery(q) {
+  const low = (q || '').toLowerCase();
+  return /\b(tamil|telugu|malayalam|kannada|kollywood|tollywood|mollywood|sandalwood|anirudh|ilayaraja|yuvan|sid sriram|dhanush|pushpa|jailer|vikram|master|kaavaalaa|kurchi|naatu)\b/.test(low);
+}
+
+function detectLanguageHint(lang, artist, title) {
+  const l = (lang || '').toLowerCase().trim();
+  if (l && l !== 'unknown') return l;
+  const combined = `${artist || ''} ${title || ''}`.toLowerCase();
+  if (PUNJABI_ARTIST_HINTS.some(p => combined.includes(p))) return 'punjabi';
+  return 'hindi';
+}
+
 app.get('/api/search', async (c) => {
   const q = (c.req.query('q') || '').trim();
   if (!q) return c.json({ results: [], songs: [] });
 
-  const cacheKey = 'v3:' + q.toLowerCase();
+  const cacheKey = 'v4:' + q.toLowerCase();
   const cached = searchServerCache.get(cacheKey);
   if (cached && Date.now() - cached.timestamp < SEARCH_CACHE_TTL) {
     return c.json({ results: cached.results, songs: cached.results });
@@ -841,7 +865,7 @@ app.get('/api/search', async (c) => {
             const artist = item.primary_artists || item.singers || 'Artist';
             const albumName = item.album ? item.album.replace(/&quot;/g, '"').replace(/&amp;/g, '&') : songTitle;
             const directStream = fullAudioUrl || `/api/yt/stream?id=${encodeURIComponent(item.id || '')}&q=${encodeURIComponent(songTitle + ' ' + artist)}`;
-            addSong({ id: item.id, title: songTitle, name: songTitle, artist, album: albumName, duration: parseInt(item.duration, 10) || 210, thumbnail: img, image: img, streamUrl: directStream, src: directStream, isTopAutocomplete: true });
+            addSong({ id: item.id, title: songTitle, name: songTitle, artist, album: albumName, language: (item.language || '').toLowerCase(), duration: parseInt(item.duration, 10) || 210, thumbnail: img, image: img, streamUrl: directStream, src: directStream, isTopAutocomplete: true });
           });
         }
       } catch (e) {}
@@ -858,7 +882,7 @@ app.get('/api/search', async (c) => {
             const artist = item.primary_artists || item.singers || 'Artist';
             const albumName = item.album ? item.album.replace(/&quot;/g, '"').replace(/&amp;/g, '&') : songTitle;
             const directStream = fullAudioUrl || `/api/yt/stream?id=${encodeURIComponent(item.id || '')}&q=${encodeURIComponent(songTitle + ' ' + artist)}`;
-            addSong({ id: item.id, title: songTitle, name: songTitle, artist, album: albumName, duration: parseInt(item.duration, 10) || 210, thumbnail: img, image: img, streamUrl: directStream, src: directStream });
+            addSong({ id: item.id, title: songTitle, name: songTitle, artist, album: albumName, language: (item.language || '').toLowerCase(), duration: parseInt(item.duration, 10) || 210, thumbnail: img, image: img, streamUrl: directStream, src: directStream });
           });
         }
       } catch (e) {}
@@ -886,6 +910,12 @@ app.get('/api/search', async (c) => {
       const fullStr = ((s.title || s.name || '') + ' ' + (s.artist || '') + ' ' + (s.album || '')).toLowerCase();
       return !fullStr.match(/chalisa|bhajan|aarti|amritwani|gayatri|stotram|katha|jaap|mantra|shlok|hanuman chalisa/);
     });
+  }
+
+  // Block Tamil/Telugu/Malayalam/Kannada from general search unless explicitly searched
+  if (!isExplicitSouthIndianQuery(q) && results.length > 0) {
+    const nonSouth = results.filter(s => !SOUTH_INDIAN_LANGS.has((s.language || '').toLowerCase()));
+    if (nonSouth.length > 0) results = nonSouth;
   }
 
   if (results.length > 0) {
@@ -1156,32 +1186,75 @@ app.get('/api/recommendations', async (c) => {
   const songId = (c.req.query('id') || c.req.query('pid') || c.req.query('videoId') || '').trim();
   const artist = (c.req.query('artist') || '').trim();
   const title = (c.req.query('title') || '').trim();
+  const rawLang = (c.req.query('lang') || '').trim().toLowerCase();
+  const mode = (c.req.query('mode') || 'mix').trim().toLowerCase(); // 'mix' (1-2 same artist then same-lang mix) or 'artist' (all same artist)
   const cleanVideoId = songId.replace(/^yt[-_]/, '');
-  let results = [];
 
-  if (artist || title) {
-    try {
-      const primaryArtist = (artist.split(/[,&]/)[0] || '').trim();
-      const q = primaryArtist ? `${primaryArtist} hits` : title;
-      const apiRes = await fetch(`https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(q)}&n=25&p=1`, {
-        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
-        signal: AbortSignal.timeout(4000)
-      });
-      const json = await apiRes.json();
-      if (json.results && Array.isArray(json.results)) {
-        results = json.results.map(item => {
-          const img = (item.image || '').replace('150x150', '500x500').replace('50x50', '500x500').replace('.webp', '.jpg');
-          const songTitle = (item.song || item.title || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;/g, "'");
-          const a = item.primary_artists || item.singers || 'Artist';
-          let directStream = item.encrypted_media_url ? decryptSaavnMedia(item.encrypted_media_url) : '';
-          if (!directStream) directStream = `/api/yt/stream?id=${encodeURIComponent(item.id || '')}&q=${encodeURIComponent(songTitle + ' ' + a)}`;
-          return { id: item.id, title: songTitle, name: songTitle, artist: a, artists: a.split('&').map(n => ({ name: n.trim() })), album: (item.album || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&'), duration: parseInt(item.duration, 10) || 180, thumbnail: img, image: img, streamUrl: directStream, src: directStream };
-        });
-      }
-    } catch (e) {}
-  }
+  const detectedLang = detectLanguageHint(rawLang, artist, title);
+  const allowSouthIndian = SOUTH_INDIAN_LANGS.has(rawLang);
+  const primaryArtist = (artist.split(/[,&]/)[0] || '').trim();
 
-  if (results.length === 0) {
+  const mapSaavnItem = (item) => {
+    const img = (item.image || '').replace('150x150', '500x500').replace('50x50', '500x500').replace('.webp', '.jpg');
+    const songTitle = (item.song || item.title || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;/g, "'");
+    const a = item.primary_artists || item.singers || 'Artist';
+    let directStream = item.encrypted_media_url ? decryptSaavnMedia(item.encrypted_media_url) : '';
+    if (!directStream) directStream = `/api/yt/stream?id=${encodeURIComponent(item.id || '')}&q=${encodeURIComponent(songTitle + ' ' + a)}`;
+    return {
+      id: item.id,
+      title: songTitle,
+      name: songTitle,
+      artist: a,
+      artists: a.split('&').map(n => ({ name: n.trim() })),
+      album: (item.album || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&'),
+      language: (item.language || '').toLowerCase(),
+      duration: parseInt(item.duration, 10) || 180,
+      thumbnail: img,
+      image: img,
+      streamUrl: directStream,
+      src: directStream
+    };
+  };
+
+  let artistTracks = [];
+  let langMixTracks = [];
+
+  const artistQuery = primaryArtist ? `${primaryArtist} hits` : title;
+  const langMixQuery = detectedLang === 'punjabi'
+    ? 'Punjabi Top Trending Hits Karan Aujla Diljit Shubh'
+    : (detectedLang === 'english'
+      ? 'English Top Pop Hits'
+      : 'Bollywood Hindi Romantic Hits Arijit Pritam');
+
+  try {
+    const fetches = [
+      artistQuery
+        ? fetch(`https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(artistQuery)}&n=20&p=1`, {
+            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Accept-Language': 'en-IN,en;q=0.9' },
+            signal: AbortSignal.timeout(4000)
+          })
+        : Promise.resolve(null),
+      mode !== 'artist'
+        ? fetch(`https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&includeMetaTags=1&q=${encodeURIComponent(langMixQuery)}&n=25&p=1`, {
+            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Accept-Language': 'en-IN,en;q=0.9' },
+            signal: AbortSignal.timeout(4000)
+          })
+        : Promise.resolve(null)
+    ];
+
+    const [artRes, mixRes] = await Promise.allSettled(fetches);
+    if (artRes.status === 'fulfilled' && artRes.value && artRes.value.ok) {
+      const j = await artRes.value.json();
+      if (Array.isArray(j?.results)) artistTracks = j.results.map(mapSaavnItem);
+    }
+    if (mixRes.status === 'fulfilled' && mixRes.value && mixRes.value.ok) {
+      const j = await mixRes.value.json();
+      if (Array.isArray(j?.results)) langMixTracks = j.results.map(mapSaavnItem);
+    }
+  } catch (e) {}
+
+  // Fallback to AuraMusic similar if both empty
+  if (artistTracks.length === 0 && langMixTracks.length === 0) {
     try {
       const params = new URLSearchParams();
       if (cleanVideoId && cleanVideoId.length === 11) params.append('videoId', cleanVideoId);
@@ -1195,12 +1268,12 @@ app.get('/api/recommendations', async (c) => {
       if (auraRes.ok) {
         const auraTracks = await auraRes.json();
         if (Array.isArray(auraTracks)) {
-          results = auraTracks.map(item => {
+          artistTracks = auraTracks.map(item => {
             const tTitle = item.name || item.title || '';
             const tArtist = item.artist || 'Artist';
             const img = item.image || item.rawImage || item.thumbnail || '';
             const stream = item.streamUrl || `/api/yt/stream?id=${encodeURIComponent(item.id || item.videoId || '')}&q=${encodeURIComponent(tTitle + ' ' + tArtist)}`;
-            return { id: item.id || item.videoId || randomHex(4), title: tTitle, name: tTitle, artist: tArtist, artists: [{ name: tArtist }], album: item.album || tTitle, duration: typeof item.duration === 'number' ? item.duration : (parseInt(item.duration, 10) || 210), thumbnail: img, image: img, streamUrl: stream, src: stream };
+            return { id: item.id || item.videoId || randomHex(4), title: tTitle, name: tTitle, artist: tArtist, artists: [{ name: tArtist }], album: item.album || tTitle, language: detectedLang, duration: typeof item.duration === 'number' ? item.duration : (parseInt(item.duration, 10) || 210), thumbnail: img, image: img, streamUrl: stream, src: stream };
           });
         }
       }
@@ -1209,16 +1282,60 @@ app.get('/api/recommendations', async (c) => {
 
   const isDevotionalContext = (title + ' ' + artist).toLowerCase().match(/hanuman|chalisa|bhajan|aarti|krishna|shiva|ram|bhakti|mantra/);
   const seenTitleKeys = new Set();
-  const cleanResults = [];
-  for (const s of results) {
+  const seedKey = getBaseTitleServer(title);
+  if (seedKey) seenTitleKeys.add(seedKey);
+
+  const isAllowedTrack = (s) => {
     const key = getBaseTitleServer(s.title);
-    if (!isDevotionalContext && (s.title + ' ' + s.artist).toLowerCase().match(/chalisa|bhajan|aarti|amritwani|gayatri|stotram|katha|jaap|mantra|shlok/)) continue;
-    if (key && !seenTitleKeys.has(key)) {
-      seenTitleKeys.add(key);
+    if (!key || seenTitleKeys.has(key)) return false;
+    const sLang = (s.language || '').toLowerCase();
+    // Strictly block Tamil/Telugu/Malayalam/Kannada from auto recommendations unless seed song itself is South Indian
+    if (!allowSouthIndian && SOUTH_INDIAN_LANGS.has(sLang)) return false;
+    // Also check Punjabi vs Hindi consistency in mix mode
+    if (mode !== 'artist' && detectedLang === 'punjabi' && sLang && sLang !== 'punjabi' && sLang !== 'hindi') return false;
+    if (!isDevotionalContext && (s.title + ' ' + s.artist).toLowerCase().match(/chalisa|bhajan|aarti|amritwani|gayatri|stotram|katha|jaap|mantra|shlok/)) return false;
+    return true;
+  };
+
+  const cleanResults = [];
+  if (mode === 'artist') {
+    for (const s of artistTracks) {
+      if (isAllowedTrack(s)) {
+        seenTitleKeys.add(getBaseTitleServer(s.title));
+        cleanResults.push(s);
+      }
+    }
+  } else {
+    // Mix mode: 1-2 tracks from same artist first, then switch to other artists in same language!
+    let sameArtistAdded = 0;
+    const primaryLow = primaryArtist.toLowerCase();
+    for (const s of artistTracks) {
+      if (sameArtistAdded >= 2) break;
+      if (!isAllowedTrack(s)) continue;
+      if (!primaryLow || (s.artist || '').toLowerCase().includes(primaryLow)) {
+        seenTitleKeys.add(getBaseTitleServer(s.title));
+        cleanResults.push(s);
+        sameArtistAdded++;
+      }
+    }
+    // Now add same-language mix tracks from other artists
+    for (const s of langMixTracks) {
+      if (!isAllowedTrack(s)) continue;
+      if (primaryLow && (s.artist || '').toLowerCase().includes(primaryLow)) continue;
+      seenTitleKeys.add(getBaseTitleServer(s.title));
+      cleanResults.push(s);
+      if (cleanResults.length >= 20) break;
+    }
+    // Fill remaining if needed from artistTracks
+    for (const s of artistTracks) {
+      if (cleanResults.length >= 20) break;
+      if (!isAllowedTrack(s)) continue;
+      seenTitleKeys.add(getBaseTitleServer(s.title));
       cleanResults.push(s);
     }
   }
-  return c.json({ results: cleanResults, songs: cleanResults });
+
+  return c.json({ results: cleanResults, songs: cleanResults, language: detectedLang, mode });
 });
 
 // --- 4. Static Assets & SPA Fallback ---
