@@ -602,8 +602,8 @@
           </div>
 
           <div class="auth-field">
-            <label>Password (6+ chars)</label>
-            <input type="password" id="signup-password" minlength="6" required placeholder="••••••••" autocomplete="new-password" />
+            <label>Password (Letter + Number + Symbol, e.g. Music@123)</label>
+            <input type="password" id="signup-password" minlength="6" required placeholder="e.g. Music@123" autocomplete="new-password" />
           </div>
 
           <div class="auth-field">
@@ -628,14 +628,14 @@
 
         <div id="auth-alert-box" style="display:none;"></div>
 
-        <!-- 6 OTP Boxes with Auto Focus -->
+        <!-- 6 OTP Boxes with Auto Focus (Numeric Keypad Locked) -->
         <div class="otp-boxes-row" id="otp-inputs-row">
-          <input type="text" maxlength="1" class="otp-digit-input" data-index="0" autofocus />
-          <input type="text" maxlength="1" class="otp-digit-input" data-index="1" />
-          <input type="text" maxlength="1" class="otp-digit-input" data-index="2" />
-          <input type="text" maxlength="1" class="otp-digit-input" data-index="3" />
-          <input type="text" maxlength="1" class="otp-digit-input" data-index="4" />
-          <input type="text" maxlength="1" class="otp-digit-input" data-index="5" />
+          <input type="tel" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="1" class="otp-digit-input" data-index="0" autofocus />
+          <input type="tel" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="1" class="otp-digit-input" data-index="1" />
+          <input type="tel" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="1" class="otp-digit-input" data-index="2" />
+          <input type="tel" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="1" class="otp-digit-input" data-index="3" />
+          <input type="tel" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="1" class="otp-digit-input" data-index="4" />
+          <input type="tel" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="1" class="otp-digit-input" data-index="5" />
         </div>
 
         <button type="button" class="auth-submit-btn" id="btn-submit-otp" onclick="window.AuraAuth.handleVerifyOtp()">
@@ -696,8 +696,8 @@
 
         <form id="auth-forgot-reset-form" onsubmit="window.AuraAuth.handleForgotResetPass(event)">
           <div class="auth-field">
-            <label>New Password (6+ characters)</label>
-            <input type="password" id="forgot-new-pass" minlength="6" required placeholder="••••••••" autocomplete="new-password" />
+            <label>New Password (Letter + Number + Symbol, e.g. Music@123)</label>
+            <input type="password" id="forgot-new-pass" minlength="6" required placeholder="e.g. Music@123" autocomplete="new-password" />
           </div>
 
           <div class="auth-field">
@@ -878,6 +878,9 @@
     const password = document.getElementById('signup-password').value;
     const confirm = document.getElementById('signup-password-confirm').value;
 
+    if (!/^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{6,}$/.test(password)) {
+      return showAlert('Password must mix letters, a number & at least 1 symbol (e.g., Music@123).', 'error');
+    }
     if (password !== confirm) {
       return showAlert('Passwords do not match.', 'error');
     }
@@ -1019,6 +1022,9 @@
     const newPass = document.getElementById('forgot-new-pass').value;
     const confirm = document.getElementById('forgot-new-pass-confirm').value;
 
+    if (!/^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{6,}$/.test(newPass)) {
+      return showAlert('Password must mix letters, a number & at least 1 symbol (e.g., Music@123).', 'error');
+    }
     if (newPass !== confirm) {
       return showAlert('Passwords do not match.', 'error');
     }

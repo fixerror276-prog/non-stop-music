@@ -401,7 +401,9 @@ app.post('/api/v1/auth/register/send-otp', async (c) => {
   const { name, email, password, password_confirmation } = await c.req.json().catch(() => ({}));
   if (!name || !name.trim()) return c.json({ status: 'error', message: 'Full name is required.' }, 400);
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return c.json({ status: 'error', message: 'A valid email address is required.' }, 400);
-  if (!password || password.length < 6) return c.json({ status: 'error', message: 'Password must be at least 6 characters long.' }, 400);
+  if (!password || !/^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{6,}$/.test(password)) {
+    return c.json({ status: 'error', message: 'Password must be 6+ chars with at least 1 letter, 1 number & 1 symbol (e.g. Music@123).' }, 400);
+  }
   if (password_confirmation && password !== password_confirmation) return c.json({ status: 'error', message: 'Passwords do not match.' }, 400);
 
   const cleanEmail = email.trim().toLowerCase();
@@ -571,14 +573,20 @@ app.post('/api/v1/auth/forgot-password/verify-otp', async (c) => {
     await AuthStore.incrementOtpAttempts(c.env, 'reset:' + cleanEmail);
     return c.json({ status: 'error', message: 'Incorrect reset code.' }, 400);
   }
+  // Give 5 mins to finish typing the new password once OTP is verified within 60s
+  await AuthStore.saveOtp(c.env, { ...pending, expiresAt: Date.now() + 5 * 60 * 1000 });
   return c.json({ status: 'success', message: 'OTP verified. Create your new password.' });
 });
 
 app.post('/api/v1/auth/forgot-password/reset', async (c) => {
-  const { email, code, newPassword } = await c.req.json().catch(() => ({}));
+  const { email, code, newPassword, password } = await c.req.json().catch(() => ({}));
   const cleanEmail = (email || '').trim().toLowerCase();
-  if (!cleanEmail || !code || !newPassword || newPassword.length < 6) {
-    return c.json({ status: 'error', message: 'Valid email, code, and 6+ char password required.' }, 400);
+  const finalPass = newPassword || password || '';
+  if (!cleanEmail || !code) {
+    return c.json({ status: 'error', message: 'Valid email and OTP code are required.' }, 400);
+  }
+  if (!/^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{6,}$/.test(finalPass)) {
+    return c.json({ status: 'error', message: 'Password must be 6+ chars with at least 1 letter, 1 number & 1 symbol (e.g. Music@123).' }, 400);
   }
   const pending = await AuthStore.getOtp(c.env, 'reset:' + cleanEmail);
   if (!pending || Date.now() > pending.expiresAt) return c.json({ status: 'error', message: 'Invalid or expired reset code.' }, 400);
@@ -589,7 +597,7 @@ app.post('/api/v1/auth/forgot-password/reset', async (c) => {
   }
 
   await AuthStore.deleteOtp(c.env, 'reset:' + cleanEmail);
-  await AuthStore.updatePassword(c.env, cleanEmail, await hashPassword(newPassword));
+  await AuthStore.updatePassword(c.env, cleanEmail, await hashPassword(finalPass));
   return c.json({ status: 'success', message: 'Password reset successful!' });
 });
 
