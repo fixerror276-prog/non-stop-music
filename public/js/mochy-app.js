@@ -3206,6 +3206,11 @@
     }
 
     const CLIENT_POPULAR_PRESETS = [
+      "arijit singh", "arijit singh romantic songs", "cheema y", "cheema y all songs",
+      "karan aujla", "diljit dosanjh", "atif aslam", "shreya ghoshal", "shubh",
+      "ap dhillon", "sidhu moose wala", "jubin nautiyal", "mohit chauhan",
+      "vishal mishra", "darshan raval", "armaan malik", "guru randhawa", "b praak",
+      "arjan dhillon", "talwiinder", "california love cheema y", "wavy karan aujla",
       "tu aake dekh le", "tum hi ho", "tum ho", "tum ho toh", "tu chahiye", "tu hai kahan", 
       "tu jaane na", "tu mileya", "tu mil jaye", "tu mera koi na hoke bhi kuch laage", 
       "tu hai to mujhe phir aur kya chahiye", "tum se hi", "tum kya mile", "tum mile",

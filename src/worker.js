@@ -1101,6 +1101,11 @@ app.get('/api/yt/stream', async (c) => {
 });
 
 const POPULAR_SEARCH_PRESETS = [
+  'arijit singh', 'arijit singh romantic songs', 'cheema y', 'cheema y all songs',
+  'karan aujla', 'diljit dosanjh', 'atif aslam', 'shreya ghoshal', 'shubh',
+  'ap dhillon', 'sidhu moose wala', 'jubin nautiyal', 'mohit chauhan',
+  'vishal mishra', 'darshan raval', 'armaan malik', 'guru randhawa', 'b praak',
+  'arjan dhillon', 'talwiinder', 'california love cheema y', 'wavy karan aujla',
   'tu aake dekh le', 'tum hi ho', 'tum ho', 'tum ho toh', 'tu chahiye', 'tu hai kahan',
   'tu jaane na', 'tu mileya', 'tu mil jaye', 'tu mera koi na hoke bhi kuch laage',
   'tu hai to mujhe phir aur kya chahiye', 'tum se hi', 'tum kya mile', 'tum mile',
@@ -1118,7 +1123,7 @@ app.get('/api/suggestions', async (c) => {
   const q = (c.req.query('q') || '').trim();
   if (!q) return c.json({ suggestions: [] });
 
-  const cacheKey = 'sugg_v3:' + q.toLowerCase();
+  const cacheKey = 'sugg_v4:' + q.toLowerCase();
   const cached = suggestionsServerCache.get(cacheKey);
   if (cached && Date.now() - cached.timestamp < SEARCH_CACHE_TTL) {
     return c.json({ suggestions: cached.suggestions });
@@ -1219,12 +1224,22 @@ app.get('/api/recommendations', async (c) => {
   let artistTracks = [];
   let langMixTracks = [];
 
+  const seedCtx = `${title} ${artist}`.toLowerCase();
+  const isDevotionalContext = !!seedCtx.match(/hanuman|chalisa|bhajan|aarti|krishna|shiva|ram|bhakti|mantra|ramayana/);
+  const isPartyOrRapSeed = !!seedCtx.match(/party|club|saturday|tauba|dj|remix|badshah|honey singh|rap|hip hop|brown rang|blue eyes|kala chashma|afghan jalebi|daddy cool/);
+  const isRomanticOrSoftSeed = !isDevotionalContext && !isPartyOrRapSeed && (
+    detectedLang === 'hindi' ||
+    !!seedCtx.match(/tum ho|tum hi ho|tu chahiye|kesariya|channa|raataan|agar tum|hawayein|shayad|kaise hua|apna bana|pehle bhi|arijit|atif|mohit chauhan|shreya|jubin|vishal mishra|darshan|armaan|kk|sonu nigam|pritam|mithoon|sachin-jigar/)
+  );
+
   const artistQuery = primaryArtist ? `${primaryArtist} hits` : title;
   const langMixQuery = detectedLang === 'punjabi'
     ? 'Punjabi Top Trending Hits Karan Aujla Diljit Shubh'
     : (detectedLang === 'english'
       ? 'English Top Pop Hits'
-      : 'Bollywood Hindi Romantic Hits Arijit Pritam');
+      : (isRomanticOrSoftSeed
+        ? 'Arijit Singh Atif Aslam Mohit Chauhan Romantic Love Songs'
+        : 'Bollywood Hindi Top Hits'));
 
   try {
     const fetches = [
@@ -1280,7 +1295,6 @@ app.get('/api/recommendations', async (c) => {
     } catch (e) {}
   }
 
-  const isDevotionalContext = (title + ' ' + artist).toLowerCase().match(/hanuman|chalisa|bhajan|aarti|krishna|shiva|ram|bhakti|mantra/);
   const seenTitleKeys = new Set();
   const seedKey = getBaseTitleServer(title);
   if (seedKey) seenTitleKeys.add(seedKey);
@@ -1289,11 +1303,16 @@ app.get('/api/recommendations', async (c) => {
     const key = getBaseTitleServer(s.title);
     if (!key || seenTitleKeys.has(key)) return false;
     const sLang = (s.language || '').toLowerCase();
+    const fullMeta = `${s.title || ''} ${s.artist || ''} ${s.album || ''}`.toLowerCase();
     // Strictly block Tamil/Telugu/Malayalam/Kannada from auto recommendations unless seed song itself is South Indian
     if (!allowSouthIndian && SOUTH_INDIAN_LANGS.has(sLang)) return false;
+    if (!allowSouthIndian && fullMeta.match(/\b(tamil|telugu|malayalam|kannada)\b/)) return false;
     // Also check Punjabi vs Hindi consistency in mix mode
     if (mode !== 'artist' && detectedLang === 'punjabi' && sLang && sLang !== 'punjabi' && sLang !== 'hindi') return false;
-    if (!isDevotionalContext && (s.title + ' ' + s.artist).toLowerCase().match(/chalisa|bhajan|aarti|amritwani|gayatri|stotram|katha|jaap|mantra|shlok/)) return false;
+    // Block devotional/mythological tracks unless user is listening to devotional music
+    if (!isDevotionalContext && fullMeta.match(/chalisa|bhajan|aarti|amritwani|gayatri|stotram|katha|jaap|mantra|shlok|ramayana|jai jai ram|mangal rang|bhakti|devotional|hanuman/)) return false;
+    // When listening to romantic/soft songs, block loud party/DJ/remix/item tracks
+    if (isRomanticOrSoftSeed && fullMeta.match(/afro house|daddy cool|afghan jalebi|club mix|dance mix|remix|mashup|dj |bass boosted|sped up|slowed|lofi|lo-fi|bhojpuri|item|badshah|honey singh|tony kakkar|mika singh/)) return false;
     return true;
   };
 
