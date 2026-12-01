@@ -183,6 +183,64 @@ app.get('/api/v1/stats', async (c) => {
   return c.json({ ok: true, ...stats });
 });
 
+// --- 0a. Admin Panel Auth & Live NeonDB Dashboard API ---
+function isAllowedAdminEmail(env, email) {
+  const clean = (email || '').trim().toLowerCase();
+  const configured = (env?.ADMIN_EMAIL || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+  const owners = new Set(['singpankaj817@gmail.com', 'ytpr621@gmail.com', ...configured]);
+  return owners.has(clean);
+}
+
+app.post('/api/v1/admin/login', async (c) => {
+  const { email, password } = await c.req.json().catch(() => ({}));
+  const cleanEmail = (email || '').trim().toLowerCase();
+  if (!cleanEmail || !password) {
+    return c.json({ status: 'error', message: 'Admin email and password are required.' }, 400);
+  }
+  if (!isAllowedAdminEmail(c.env, cleanEmail)) {
+    return c.json({ status: 'error', message: 'Access denied: not an admin account.' }, 403);
+  }
+
+  let verified = false;
+  if (c.env?.ADMIN_PASSWORD && password === c.env.ADMIN_PASSWORD) {
+    verified = true;
+  } else {
+    const user = await AuthStore.findUserByEmail(c.env, cleanEmail);
+    if (user && user.passwordHash && (await verifyPassword(password, user.passwordHash))) {
+      verified = true;
+    }
+  }
+  if (!verified) {
+    return c.json({ status: 'error', message: 'Invalid admin password.' }, 401);
+  }
+
+  const token = 'adm_' + randomHex(32);
+  const adminUser = { id: 'admin_' + cleanEmail, email: cleanEmail, name: 'Admin', role: 'admin' };
+  await AuthStore.saveSession(c.env, token, adminUser, Date.now() + 7 * 24 * 60 * 60 * 1000);
+  return c.json({ status: 'success', token, admin: adminUser });
+});
+
+app.get('/api/v1/admin/dashboard', async (c) => {
+  const authHeader = c.req.header('authorization') || '';
+  const token = authHeader.replace(/^Bearer\s+/i, '');
+  if (!token || !token.startsWith('adm_')) {
+    return c.json({ status: 'error', message: 'Unauthorized' }, 401);
+  }
+  const session = await AuthStore.getSession(c.env, token);
+  if (!session || session.user?.role !== 'admin' || !isAllowedAdminEmail(c.env, session.user?.email)) {
+    return c.json({ status: 'error', message: 'Admin session expired. Please log in again.' }, 401);
+  }
+  const dashboard = await AuthStore.getAdminDashboard(c.env);
+  return c.json({ status: 'success', admin: session.user, ...dashboard });
+});
+
+app.post('/api/v1/admin/logout', async (c) => {
+  const authHeader = c.req.header('authorization') || '';
+  const token = authHeader.replace(/^Bearer\s+/i, '');
+  if (token) await AuthStore.deleteSession(c.env, token);
+  return c.json({ status: 'success' });
+});
+
 // --- 0b. Dynamic PWA WebAPK Manifest ---
 app.get('/manifest.json', handleManifest);
 app.get('/api/manifest.json', handleManifest);

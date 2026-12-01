@@ -303,5 +303,52 @@ export const AuthStore = {
       return { users, guests, totalUniqueVisitors: users + guests };
     }
     return { users: memUsers.size, guests: memGuests.size, totalUniqueVisitors: memUsers.size + memGuests.size };
+  },
+
+  async getAdminDashboard(env) {
+    const sql = await getSql(env);
+    if (sql) {
+      const [usersRows, guestsRows, sessRows] = await Promise.all([
+        sql`SELECT id, email, name, avatar, auth_provider, password_hash, created_at, updated_at FROM nsm_users ORDER BY created_at DESC LIMIT 200`,
+        sql`SELECT ip, country, user_agent, visit_count, first_seen_at, last_seen_at FROM nsm_guests ORDER BY last_seen_at DESC LIMIT 200`,
+        sql`SELECT COUNT(*)::int AS total FROM nsm_sessions WHERE expires_at > ${Date.now()}`
+      ]);
+      return {
+        dbConnected: true,
+        counts: {
+          users: usersRows.length,
+          guests: guestsRows.length,
+          totalUniqueVisitors: usersRows.length + guestsRows.length,
+          activeSessions: sessRows[0]?.total || 0
+        },
+        users: usersRows.map(r => ({
+          id: r.id,
+          email: r.email,
+          name: r.name,
+          avatar: r.avatar || '/avatars/p1.jpg',
+          authProvider: r.auth_provider || 'email',
+          passwordHash: r.password_hash ? `${String(r.password_hash).slice(0, 28)}...` : '(Google OAuth)',
+          hasPassword: Boolean(r.password_hash),
+          createdAt: r.created_at,
+          updatedAt: r.updated_at
+        })),
+        guests: guestsRows.map(g => ({
+          ip: g.ip,
+          country: g.country || '-',
+          userAgent: g.user_agent || '',
+          visitCount: g.visit_count || 1,
+          firstSeenAt: g.first_seen_at,
+          lastSeenAt: g.last_seen_at
+        }))
+      };
+    }
+    const users = Array.from(memUsers.values());
+    const guests = Array.from(memGuests.values());
+    return {
+      dbConnected: false,
+      counts: { users: users.length, guests: guests.length, totalUniqueVisitors: users.length + guests.length, activeSessions: memSessions.size },
+      users: users.map(u => ({ id: u.id, email: u.email, name: u.name, avatar: u.avatar, authProvider: u.authProvider, passwordHash: u.passwordHash ? `${u.passwordHash.slice(0, 28)}...` : '(Google OAuth)', hasPassword: Boolean(u.passwordHash), createdAt: u.createdAt })),
+      guests
+    };
   }
 };
