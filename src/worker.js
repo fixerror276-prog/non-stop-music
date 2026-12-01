@@ -61,8 +61,9 @@ function sanitizeUser(user) {
 
 // --- Brevo HTTP Email API (Cloudflare Workers compatible) ---
 async function sendBrevoEmail(env, { to, otpCode, isPasswordReset = false }) {
-  const apiKey = env?.BREVO_API_KEY;
-  if (!apiKey || !to || !otpCode) return false;
+  const apiKey = (env?.BREVO_API_KEY || '').trim();
+  if (!apiKey) return { ok: false, error: 'BREVO_API_KEY not configured' };
+  if (!to || !otpCode) return { ok: false, error: 'Missing recipient or OTP code' };
 
   const fromEmail = env?.SMTP_FROM_EMAIL || 'ytpr621@gmail.com';
   const subject = isPasswordReset
@@ -101,10 +102,15 @@ async function sendBrevoEmail(env, { to, otpCode, isPasswordReset = false }) {
         htmlContent
       })
     });
-    return res.ok;
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      console.warn('[Brevo API] Failed:', res.status, errText);
+      return { ok: false, status: res.status, error: errText || `Brevo HTTP ${res.status}` };
+    }
+    return { ok: true, status: res.status };
   } catch (e) {
     console.warn('[Brevo API] Error:', e.message);
-    return false;
+    return { ok: false, error: e.message };
   }
 }
 
@@ -256,7 +262,10 @@ app.post('/api/v1/auth/otp/request', async (c) => {
   });
 
   if (isEmail) {
-    c.executionCtx?.waitUntil?.(sendBrevoEmail(c.env, { to: cleanId, otpCode: rawCode }));
+    const mailRes = await sendBrevoEmail(c.env, { to: cleanId, otpCode: rawCode });
+    if (!mailRes.ok) {
+      return c.json({ error: `Email delivery failed: ${mailRes.error}` }, 502);
+    }
   }
 
   return c.json({
@@ -423,7 +432,10 @@ app.post('/api/v1/auth/register/send-otp', async (c) => {
     createdAt: Date.now()
   });
 
-  c.executionCtx?.waitUntil?.(sendBrevoEmail(c.env, { to: cleanEmail, otpCode: rawCode, isPasswordReset: false }));
+  const mailRes = await sendBrevoEmail(c.env, { to: cleanEmail, otpCode: rawCode, isPasswordReset: false });
+  if (!mailRes.ok) {
+    return c.json({ status: 'error', message: `Email delivery failed: ${mailRes.error}` }, 502);
+  }
   return c.json({ status: 'success', message: 'Verification code sent to your email.', email: cleanEmail, expiresIn: 600 });
 });
 
@@ -513,7 +525,10 @@ app.post('/api/v1/auth/forgot-password/send-otp', async (c) => {
     createdAt: Date.now()
   });
 
-  c.executionCtx?.waitUntil?.(sendBrevoEmail(c.env, { to: cleanEmail, otpCode: rawCode, isPasswordReset: true }));
+  const mailRes = await sendBrevoEmail(c.env, { to: cleanEmail, otpCode: rawCode, isPasswordReset: true });
+  if (!mailRes.ok) {
+    return c.json({ status: 'error', message: `Email delivery failed: ${mailRes.error}` }, 502);
+  }
   return c.json({ status: 'success', message: 'Password reset code sent to your email.' });
 });
 
