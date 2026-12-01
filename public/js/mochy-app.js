@@ -1156,7 +1156,7 @@
       if (hubPill) hubPill.textContent = `✨ ${label}`;
       if (homePill) homePill.textContent = `✨ ${label}`;
 
-      showToast(`Playing ${pl.title}...`);
+      if (window.showToast) window.showToast(`Playing ${pl.title}...`);
 
       const cleanTitle = pl.title.split('&')[0].replace(/Favourites/i, '').trim();
       const directSearchQuery = cleanTitle || (pl.query || '').split(/\s+/).slice(0, 3).join(' ');

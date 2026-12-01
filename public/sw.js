@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nonstop-music-webapk-v11.4';
+const CACHE_NAME = 'nonstop-music-webapk-v11.5';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

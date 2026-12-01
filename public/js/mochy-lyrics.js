@@ -65,20 +65,7 @@ class MochyLyricsEngine {
       }
     } catch (e) {}
 
-    // 2. Direct Saavn Dev Lyrics API if song has an ID
-    if (!lyricsData || !lyricsData.syncedLyrics) {
-      if (cleanId && !cleanId.startsWith('http')) {
-        try {
-          const res = await fetch(`https://saavn.dev/api/lyrics?id=${encodeURIComponent(cleanId)}`);
-          if (res.ok) {
-            const d = await res.json();
-            if (d.data && d.data.lyrics) {
-              lyricsData = { plainLyrics: d.data.lyrics.replace(/<br\s*\/?>/gi, '\n') };
-            }
-          }
-        } catch (e) {}
-      }
-    }
+    // 2. Lyrics already checked LRCLIB + JioSaavn on /api/v1/lyrics (removed dead saavn.dev domain)
 
     if (lyricsData && lyricsData.syncedLyrics) {
       this.lyricsLines = this._parseLrc(lyricsData.syncedLyrics);
