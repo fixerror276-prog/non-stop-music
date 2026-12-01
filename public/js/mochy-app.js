@@ -4158,6 +4158,18 @@
           window.gtag('config', cfg.googleAnalyticsId);
         }
       }).catch(() => {});
+      // Sleek Cookie & Storage Consent Banner (shown once until accepted)
+      if (!localStorage.getItem('nsm_cookie_consent')) {
+        const cb = document.createElement('div');
+        cb.id = 'nsm-cookie-banner';
+        cb.style.cssText = 'position:fixed;left:12px;right:12px;bottom:82px;max-width:520px;margin:0 auto;z-index:9998;background:rgba(18,18,22,0.96);border:1px solid rgba(255,255,255,0.14);border-radius:14px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 12px 32px rgba(0,0,0,0.7);backdrop-filter:blur(12px);';
+        cb.innerHTML = `<div style="font-size:0.76rem;color:#e2e8f0;line-height:1.4;">We use cookies &amp; local storage for playback, login &amp; analytics. <a href="/privacy.html" style="color:#fe4559;font-weight:700;text-decoration:none;">Privacy</a> • <a href="/terms.html" style="color:#cbd5e1;font-weight:600;text-decoration:none;">Terms</a></div><div style="display:flex;gap:6px;flex-shrink:0;"><button type="button" id="nsm-cookie-accept" style="padding:7px 12px;border-radius:99px;border:none;background:#fe4559;color:#fff;font-size:0.74rem;font-weight:800;cursor:pointer;">Accept</button></div>`;
+        document.body.appendChild(cb);
+        document.getElementById('nsm-cookie-accept')?.addEventListener('click', () => {
+          try { localStorage.setItem('nsm_cookie_consent', 'accepted'); } catch (e) {}
+          cb.remove();
+        });
+      }
     } catch (e) {}
   });
 })();
