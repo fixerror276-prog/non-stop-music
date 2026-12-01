@@ -11,6 +11,8 @@ class MochyAudioEngine {
   constructor() {
     this.audio = new Audio();
     this.audio.preload = 'auto';
+    this.audio.playsInline = true;
+    this.audio.setAttribute('playsinline', '');
     this.audio.volume = 1.0;
     this.audio.muted = false;
 
@@ -18,9 +20,14 @@ class MochyAudioEngine {
     this.preloadedTrack = null;
     this.preloader = new Audio();
     this.preloader.preload = 'auto';
+    this.preloader.volume = 0;
 
     this.playSequenceId = 0;
     this.streamAbortController = null;
+    this.userPaused = false;
+    this.isTransitioning = false;
+    this._stallTimer = null;
+    this._endedFiredForSeq = -1;
 
     this.onTimeUpdateCallback = null;
     this.onTrackEndedCallback = null;
@@ -36,69 +43,169 @@ class MochyAudioEngine {
     this._initMediaSession();
 
     this.audio.addEventListener('timeupdate', () => {
+      if (this._stallTimer) {
+        clearTimeout(this._stallTimer);
+        this._stallTimer = null;
+      }
       this._updatePositionState();
       if (this.onTimeUpdateCallback) {
         this.onTimeUpdateCallback(this.audio.currentTime, this.audio.duration || 0);
       }
     });
 
+    this.audio.addEventListener('playing', () => {
+      this.isTransitioning = false;
+      this.userPaused = false;
+      if (this._stallTimer) {
+        clearTimeout(this._stallTimer);
+        this._stallTimer = null;
+      }
+      this._updateMediaSessionState('playing');
+      this._updatePositionState();
+      if (this.onStateChangeCallback) this.onStateChangeCallback(true);
+    });
+
     this.audio.addEventListener('play', () => {
+      this.userPaused = false;
       this._updateMediaSessionState('playing');
       this._updatePositionState();
       if (this.onStateChangeCallback) this.onStateChangeCallback(true);
     });
 
     this.audio.addEventListener('pause', () => {
+      // Ignore synthetic pauses during track transitions
+      if (this.isTransitioning) return;
       this._updateMediaSessionState('paused');
       this._updatePositionState();
       if (this.onStateChangeCallback) this.onStateChangeCallback(false);
     });
 
+    // Recover automatically from brief stalls/app-switch/app-lock CPU drops
+    const handleStallOrWaiting = () => {
+      if (this.userPaused || !this.currentTrack || this.audio.ended) return;
+      if (this._stallTimer) clearTimeout(this._stallTimer);
+      this._stallTimer = setTimeout(() => {
+        if (this.userPaused || !this.currentTrack || this.audio.ended) return;
+        if (this.audio.readyState < 3 || this.audio.paused) {
+          try {
+            const p = this.audio.play();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          } catch (e) {}
+        }
+      }, 2500);
+    };
+    this.audio.addEventListener('waiting', handleStallOrWaiting);
+    this.audio.addEventListener('stalled', handleStallOrWaiting);
+
     this.audio.addEventListener('ended', () => {
+      if (this._stallTimer) {
+        clearTimeout(this._stallTimer);
+        this._stallTimer = null;
+      }
+      if (this._endedFiredForSeq === this.playSequenceId) return;
+      this._endedFiredForSeq = this.playSequenceId;
       this._updatePositionState();
       if (this.onTrackEndedCallback) this.onTrackEndedCallback();
     });
 
     this.audio.addEventListener('error', (e) => {
       console.error('[MochyAudio] Playback error:', e);
+      if (this._stallTimer) {
+        clearTimeout(this._stallTimer);
+        this._stallTimer = null;
+      }
       if (this.onErrorCallback) this.onErrorCallback(e);
+    });
+
+    // When returning from app-lock or another app, recover if playback got stalled or ended while suspended
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && this.currentTrack && !this.userPaused) {
+        if (this.audio.ended && this._endedFiredForSeq !== this.playSequenceId) {
+          this._endedFiredForSeq = this.playSequenceId;
+          if (this.onTrackEndedCallback) this.onTrackEndedCallback();
+        } else if (this.audio.paused && this.audio.src) {
+          try {
+            const p = this.audio.play();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          } catch (e) {}
+        }
+      }
     });
   }
 
   /**
-   * Fast stream resolver: checks track object, JioSaavn fast 320kbps resolver, or direct ID stream
+   * Fast stream resolver: returns direct CDN URL (https://aac.saavncdn.com/...)
+   * Avoids slow serverless proxy so mobile background & app-switch playback never stutters.
    */
   async resolveStreamUrl(track, signal = null) {
     if (!track) return null;
     if (typeof track === 'string') track = { id: track, title: track };
-    if (track.src && track.src.startsWith('http') && !track.src.includes('/api/v1/stream/resolve')) return track.src;
-    if (track.streamUrl && track.streamUrl.startsWith('http') && !track.streamUrl.includes('/api/v1/stream/resolve')) return track.streamUrl;
+    if (track.src && track.src.startsWith('http') && !track.src.includes('/api/v1/stream/resolve') && !track.src.includes('/api/yt/stream')) return track.src;
+    if (track.streamUrl && track.streamUrl.startsWith('http') && !track.streamUrl.includes('/api/v1/stream/resolve') && !track.streamUrl.includes('/api/yt/stream')) return track.streamUrl;
 
     const query = `${track.title || track.name || ''} ${track.artist || ''}`.trim();
 
-    // 1. Direct Saavn search & decryption via local stream resolver
-    if (query) {
+    // Extract query/id from relative /api/yt/stream URL if present
+    let targetId = track.id || '';
+    let targetQ = query;
+    const rawUrl = track.streamUrl || track.src || '';
+    if (rawUrl.includes('/api/yt/stream')) {
+      try {
+        const u = new URL(rawUrl, window.location.origin);
+        targetId = u.searchParams.get('id') || targetId;
+        targetQ = u.searchParams.get('q') || targetQ;
+      } catch (e) {}
+    }
+
+    // 1. Fast JSON resolve to get direct CDN URL (no serverless audio proxy bottleneck)
+    if (targetId || targetQ) {
       try {
         const fetchOpts = signal ? { signal } : {};
-        const res = await fetch(`/api/v1/stream/resolve?q=${encodeURIComponent(query)}`, fetchOpts);
+        const res = await fetch(`/api/yt/resolve?id=${encodeURIComponent(targetId)}&q=${encodeURIComponent(targetQ)}`, fetchOpts);
         if (res.ok) {
           const d = await res.json();
-          if (d.url) return d.url;
+          if (d && d.url && d.url.startsWith('http')) {
+            track.src = d.url;
+            track.streamUrl = d.url;
+            return d.url;
+          }
         }
       } catch (e) {}
     }
 
-    // 2. Direct ID or query stream endpoint
-    return `/api/yt/stream?id=${encodeURIComponent(track.id || '')}&q=${encodeURIComponent(query)}`;
+    // 2. Fallback Saavn stream resolver
+    if (targetQ) {
+      try {
+        const fetchOpts = signal ? { signal } : {};
+        const res = await fetch(`/api/v1/stream/resolve?q=${encodeURIComponent(targetQ)}`, fetchOpts);
+        if (res.ok) {
+          const d = await res.json();
+          if (d.url && d.url.startsWith('http')) {
+            track.src = d.url;
+            track.streamUrl = d.url;
+            return d.url;
+          }
+        }
+      } catch (e) {}
+    }
+
+    // 3. Last resort proxy stream endpoint
+    return `/api/yt/stream?id=${encodeURIComponent(targetId)}&q=${encodeURIComponent(targetQ)}`;
   }
 
   /**
    * Play a track object { id, title, artist, thumbnail }
-   * Guarantees instant 1-tap playback without interruption errors or rapid multi-tap race conditions
+   * Uses direct CDN URLs + synchronous swap on track end for uninterrupted background playback
    */
   async playTrack(track) {
     if (!track) return;
     const currentSeq = ++this.playSequenceId;
+    this.userPaused = false;
+    this.isTransitioning = true;
+    if (this._stallTimer) {
+      clearTimeout(this._stallTimer);
+      this._stallTimer = null;
+    }
 
     // Abort any pending fetch from previous song tap
     if (this.streamAbortController) {
@@ -115,9 +222,17 @@ class MochyAudioEngine {
       streamUrl = null;
     }
 
-    if (!streamUrl) {
-      const q = `${track.title || track.name || ''} ${track.artist || ''}`.trim();
-      streamUrl = `/api/yt/stream?id=${encodeURIComponent(track.id || '')}&q=${encodeURIComponent(q)}`;
+    // If not already a direct https:// CDN URL, resolve to direct CDN URL first (avoids Vercel proxy stutter!)
+    const isDirectHttp = streamUrl && streamUrl.startsWith('http') && !streamUrl.includes('/api/yt/stream');
+    if (!isDirectHttp) {
+      const resolved = await this.resolveStreamUrl(track, signal);
+      if (this.playSequenceId !== currentSeq) return;
+      if (resolved) {
+        streamUrl = resolved;
+      } else {
+        const q = `${track.title || track.name || ''} ${track.artist || ''}`.trim();
+        streamUrl = `/api/yt/stream?id=${encodeURIComponent(track.id || '')}&q=${encodeURIComponent(q)}`;
+      }
       track.src = streamUrl;
       track.streamUrl = streamUrl;
     }
@@ -125,56 +240,56 @@ class MochyAudioEngine {
     try {
       this.audio.volume = 1.0;
       this.audio.muted = false;
-      this.audio.pause();
+      // Do NOT call this.audio.pause() before swapping src — keeps Android AudioFocus & background session alive!
       this.audio.src = streamUrl;
-      this.audio.load();
 
       const p = this.audio.play();
       if (p !== undefined) {
         await p;
       }
+      this.isTransitioning = false;
       if (this.playSequenceId !== currentSeq) {
-        try { this.audio.pause(); } catch (e) {}
         return;
       }
     } catch (err) {
+      this.isTransitioning = false;
       if (this.playSequenceId !== currentSeq) return;
       if (err.name === 'AbortError' || (err.message && err.message.includes('interrupted'))) {
         return;
       }
       console.warn('[MochyAudio] Primary play attempt error:', err.message);
-      // Fast fallback resolution
+      // Fast fallback resolution via proxy if direct CDN failed
       try {
         const q = `${track.title || track.name || ''} ${track.artist || ''}`.trim();
         const fallbackUrl = `/api/yt/stream?id=${encodeURIComponent(track.id || '')}&q=${encodeURIComponent(q)}`;
         this.audio.volume = 1.0;
         this.audio.muted = false;
         this.audio.src = fallbackUrl;
-        this.audio.load();
         const p2 = this.audio.play();
         if (p2 !== undefined) await p2;
-        if (this.playSequenceId !== currentSeq) {
-          try { this.audio.pause(); } catch (e) {}
-        }
       } catch (e2) {
         if (this.playSequenceId !== currentSeq) return;
         console.warn('[MochyAudio] Secondary play fallback error:', e2.message);
+        if (this.onErrorCallback) this.onErrorCallback(e2);
       }
     }
   }
 
   /**
-   * Prefetch the next track to achieve 0ms transition gap
+   * Prefetch the next track's direct CDN URL & warm audio buffer for 0ms background transition
    */
   async prefetchNext(track) {
-    if (!track || !track.id) return;
+    if (!track || (!track.id && !track.title)) return;
     try {
-      const url = await this.resolveStreamUrl(track.id);
+      const url = await this.resolveStreamUrl(track);
       if (url) {
+        track.src = url;
+        track.streamUrl = url;
         this.preloadedTrack = track;
-        this.preloader.src = url;
-        // Warm local server cache
-        fetch(`/api/yt/prefetch?ids=${track.id}`).catch(() => {});
+        if (this.preloader.src !== url) {
+          this.preloader.src = url;
+          this.preloader.load();
+        }
       }
     } catch (e) {
       // Silent prefetch error
@@ -193,9 +308,11 @@ class MochyAudioEngine {
       return;
     }
     if (this.audio.paused) {
+      this.userPaused = false;
       if (this.audioCtx && this.audioCtx.state === 'suspended') this.audioCtx.resume();
       this.audio.play();
     } else {
+      this.userPaused = true;
       this.audio.pause();
     }
   }
@@ -260,6 +377,7 @@ class MochyAudioEngine {
 
     safeSetHandler('play', async () => {
       try {
+        this.userPaused = false;
         await this.audio.play();
         this._updateMediaSessionState('playing');
       } catch (e) {
@@ -269,6 +387,7 @@ class MochyAudioEngine {
 
     safeSetHandler('pause', () => {
       try {
+        this.userPaused = true;
         this.audio.pause();
         this._updateMediaSessionState('paused');
       } catch (e) {}

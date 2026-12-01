@@ -459,6 +459,9 @@
         try {
           localStorage.setItem('mochy_last_queue', JSON.stringify(state.queue));
         } catch (e) {}
+        if (state.queueIndex + 1 < state.queue.length && window.MochyAudio) {
+          window.MochyAudio.prefetchNext(state.queue[state.queueIndex + 1]);
+        }
       }
     } catch (e) {}
   }
@@ -591,21 +594,33 @@
       window.MochyLyrics.loadLyrics(song);
     }
 
-    // Prefetch next track
+    // Prefetch next 2 tracks' direct CDN URLs for 0ms background transition
     if (state.queueIndex + 1 < state.queue.length) {
       window.MochyAudio.prefetchNext(state.queue[state.queueIndex + 1]);
     }
+    if (state.queueIndex + 2 < state.queue.length) {
+      window.MochyAudio.prefetchNext(state.queue[state.queueIndex + 2]);
+    }
+
+    // Proactively extend queue when near end so background playback never stalls
+    if (state.queue.length > 0 && state.queueIndex >= state.queue.length - 2) {
+      extendQueueWithSimilarTaste(song);
+    }
   }
 
-  function playNext() {
+  async function playNext() {
     if (!state.queue || state.queue.length === 0) return;
     if (state.repeatMode === 'one') {
       window.MochyAudio.seek(0);
-      window.MochyAudio.togglePlay();
+      if (window.MochyAudio.audio) {
+        window.MochyAudio.userPaused = false;
+        window.MochyAudio.audio.play().catch(() => {});
+      }
       return;
     }
-    if (state.isShuffle) {
-      const idx = Math.floor(Math.random() * state.queue.length);
+    if (state.isShuffle && state.queue.length > 1) {
+      let idx = Math.floor(Math.random() * state.queue.length);
+      if (idx === state.queueIndex) idx = (idx + 1) % state.queue.length;
       state.queueIndex = idx;
       playSong(state.queue[idx], state.queue, true);
       return;
@@ -622,8 +637,17 @@
       state.queueIndex = 0;
       playSong(state.queue[0], state.queue, true);
     } else {
-      // Endless same-taste autoplay: fetch more tracks for the current song!
-      extendQueueWithSimilarTaste(state.queue[state.queueIndex]);
+      // Endless same-taste autoplay: fetch more tracks AND play the next one!
+      const anchor = state.queue[state.queueIndex] || state.currentTrack;
+      await extendQueueWithSimilarTaste(anchor);
+      if (state.queueIndex + 1 < state.queue.length) {
+        state.queueIndex++;
+        playSong(state.queue[state.queueIndex], state.queue, true);
+      } else if (state.queue.length > 0) {
+        // Fallback wrap-around so background music never stops dead
+        state.queueIndex = 0;
+        playSong(state.queue[0], state.queue, true);
+      }
     }
   }
 
@@ -3526,8 +3550,19 @@
       updateSearchRowsPlayState();
     };
 
+    let consecutivePlayErrors = 0;
     window.MochyAudio.onTrackEndedCallback = () => {
+      consecutivePlayErrors = 0;
       playNext();
+    };
+
+    window.MochyAudio.onErrorCallback = () => {
+      if (window.MochyAudio.userPaused) return;
+      consecutivePlayErrors++;
+      if (consecutivePlayErrors <= 3 && state.queue && state.queue.length > 1) {
+        console.warn('[MochyApp] Track error, auto-advancing to next song...');
+        playNext();
+      }
     };
 
     window.MochyAudio.onNextTrackCallback = () => {
