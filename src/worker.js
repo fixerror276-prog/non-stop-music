@@ -292,6 +292,11 @@ app.get('/admin.html', handleAdminGate);
 app.get('/admin-ui', serveCustom404);
 app.get('/admin-ui.html', serveCustom404);
 app.get('/404', serveCustom404);
+app.all('/.env*', serveCustom404);
+app.all('/.git*', serveCustom404);
+app.get('/wrangler.jsonc', serveCustom404);
+app.get('/package.json', serveCustom404);
+app.get('/package-lock.json', serveCustom404);
 
 // Public site config for maintenance mode, announcement banner & signup toggle
 app.get('/api/v1/site-config', async (c) => {
@@ -798,6 +803,17 @@ app.post('/api/v1/auth/profile', async (c) => {
   });
   await AuthStore.saveSession(c.env, token, sanitizeUser(updated), Date.now() + 30 * 24 * 60 * 60 * 1000);
   return c.json({ status: 'success', user: sanitizeUser(updated) });
+});
+
+app.post('/api/v1/auth/delete-account', async (c) => {
+  const authHeader = c.req.header('authorization') || '';
+  const token = authHeader.replace(/^Bearer\s+/i, '');
+  const session = await AuthStore.getSession(c.env, token);
+  if (!session || !session.user?.email) {
+    return c.json({ status: 'error', message: 'Unauthorized' }, 401);
+  }
+  await AuthStore.deleteUser(c.env, session.user.email);
+  return c.json({ status: 'success', message: 'Your account and data have been permanently deleted.' });
 });
 
 app.post('/api/v1/auth/forgot-password/send-otp', async (c) => {

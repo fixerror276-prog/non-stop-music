@@ -4145,18 +4145,23 @@
           if (mLink) mLink.href = `mailto:${cfg.supportEmail}?subject=Non%20Stop%20Music%20Support%20%26%20Feedback`;
           if (mTxt) mTxt.textContent = cfg.supportEmail;
         }
-        // Dynamic Google Analytics (GA4) when configured from Admin Panel
-        if (cfg.googleAnalyticsId && /^G-[A-Z0-9]+$/i.test(cfg.googleAnalyticsId) && !window.__nsmGaLoaded) {
+        // Dynamic Google Analytics (GA4) — waits for cookie consent (Check 12.2)
+        window.__nsmGaId = cfg.googleAnalyticsId || '';
+        const loadGaIfConsented = () => {
+          const gaId = window.__nsmGaId;
+          if (!gaId || !/^G-[A-Z0-9]+$/i.test(gaId) || window.__nsmGaLoaded) return;
+          if (localStorage.getItem('nsm_cookie_consent') !== 'accepted') return;
           window.__nsmGaLoaded = true;
           const s = document.createElement('script');
           s.async = true;
-          s.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(cfg.googleAnalyticsId)}`;
+          s.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaId)}`;
           document.head.appendChild(s);
           window.dataLayer = window.dataLayer || [];
           window.gtag = function () { window.dataLayer.push(arguments); };
           window.gtag('js', new Date());
-          window.gtag('config', cfg.googleAnalyticsId);
-        }
+          window.gtag('config', gaId);
+        };
+        loadGaIfConsented();
       }).catch(() => {});
       // Sleek Cookie & Storage Consent Banner (shown once until accepted)
       if (!localStorage.getItem('nsm_cookie_consent')) {
@@ -4168,8 +4173,40 @@
         document.getElementById('nsm-cookie-accept')?.addEventListener('click', () => {
           try { localStorage.setItem('nsm_cookie_consent', 'accepted'); } catch (e) {}
           cb.remove();
+          if (typeof window.__nsmGaId === 'string' && /^G-[A-Z0-9]+$/i.test(window.__nsmGaId) && !window.__nsmGaLoaded) {
+            window.__nsmGaLoaded = true;
+            const s = document.createElement('script');
+            s.async = true;
+            s.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(window.__nsmGaId)}`;
+            document.head.appendChild(s);
+            window.dataLayer = window.dataLayer || [];
+            window.gtag = function () { window.dataLayer.push(arguments); };
+            window.gtag('js', new Date());
+            window.gtag('config', window.__nsmGaId);
+          }
         });
       }
+      // Wire self-service account deletion (Check 12.3)
+      document.getElementById('btn-delete-account')?.addEventListener('click', async () => {
+        const token = localStorage.getItem('auramusic_token') || localStorage.getItem('aura_auth_token') || '';
+        if (!token) {
+          if (window.showToast) window.showToast('Please sign in first to delete your account.');
+          return;
+        }
+        if (!confirm('Permanently delete your Non Stop Music account and data? This cannot be undone.')) return;
+        try {
+          const r = await fetch('/api/v1/auth/delete-account', {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
+          if (r.ok) {
+            ['mochy_user', 'aura_auth_user', 'auramusic_user', 'auramusic_current_user', 'freefy_user', 'auramusic_token', 'aura_auth_token'].forEach(k => localStorage.removeItem(k));
+            updateTopBarAvatar();
+            renderProfileScreen();
+            if (window.showToast) window.showToast('Account permanently deleted.');
+          }
+        } catch (e) {}
+      });
     } catch (e) {}
   });
 })();
