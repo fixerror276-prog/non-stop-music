@@ -161,7 +161,12 @@ app.get('/api/v1/health', async (c) => {
     neonDb: db,
     brevoConfigured: Boolean(c.env?.BREVO_API_KEY),
     smtpFromEmail: c.env?.SMTP_FROM_EMAIL || 'ytpr621@12791857.brevosend.com',
-    googleClientIdConfigured: true
+    googleClientIdConfigured: true,
+    adminConfigured: {
+      accessKey: Boolean(c.env?.ADMIN_ACCESS_KEY),
+      email: Boolean(c.env?.ADMIN_EMAIL),
+      password: Boolean(c.env?.ADMIN_PASSWORD)
+    }
   });
 });
 
