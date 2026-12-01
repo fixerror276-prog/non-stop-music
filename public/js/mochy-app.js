@@ -3045,9 +3045,13 @@
     });
   }
 
-  // Sync avatar on load
+  // Sync avatar & profile screen immediately on load and on any login/signup/logout event
   try {
     updateTopBarAvatar();
+    window.addEventListener('auramusic:auth-change', () => {
+      updateTopBarAvatar();
+      renderProfileScreen();
+    });
   } catch (e) {}
 
   // Setup Event Listeners
