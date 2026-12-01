@@ -717,6 +717,13 @@ body.is-standalone-pwa .stadium-bottom-bar {
   transition: all 0.18s ease;
   white-space: nowrap;
 }
+@media (max-width: 600px) {
+  .profile-subtab-btn {
+    padding: 7px 11px;
+    font-size: 0.75rem;
+    gap: 5px;
+  }
+}
 
 .profile-subtab-btn:hover {
   background: #282828;
