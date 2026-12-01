@@ -938,8 +938,12 @@ app.get('/api/search', async (c) => {
   results = results.filter(s => {
     const base = getBaseTitleServer(s.title);
     if (!base || base.length < 4) return true;
-    if (seenBaseTitles.has(base)) return false;
-    seenBaseTitles.add(base);
+    // Allow YouTube-sourced distinct-artist version (e.g. Atif Aslam's Tu Chahiye) alongside JioSaavn's Pritam version
+    const key = String(s.id || '').startsWith('yt_') && (s.artist || '').toLowerCase().includes('atif')
+      ? `${base}::atif`
+      : base;
+    if (seenBaseTitles.has(key)) return false;
+    seenBaseTitles.add(key);
     return true;
   });
 

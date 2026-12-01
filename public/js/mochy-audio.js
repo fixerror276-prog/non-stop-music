@@ -157,6 +157,21 @@ class MochyAudioEngine {
       } catch (e) {}
     }
 
+    // 0. Native Android APK Bridge (runs YouTube InnerTube directly from phone IP — bypasses server bot-blocks!)
+    if (window.AndroidYouTubeBridge && typeof window.AndroidYouTubeBridge.resolveAudioUrl === 'function') {
+      const cleanYtId = String(targetId || track.videoId || '').replace(/^yt[-_]/, '').trim();
+      if (cleanYtId.length === 11) {
+        try {
+          const nativeUrl = window.AndroidYouTubeBridge.resolveAudioUrl(cleanYtId);
+          if (nativeUrl && nativeUrl.startsWith('http')) {
+            track.src = nativeUrl;
+            track.streamUrl = nativeUrl;
+            return nativeUrl;
+          }
+        } catch (e) {}
+      }
+    }
+
     // 1. Fast JSON resolve to get direct CDN URL (no serverless audio proxy bottleneck)
     if (targetId || targetQ) {
       try {

@@ -1,7 +1,7 @@
 // AuraMusic WebAPK & PWA Installation Manager
 (function() {
   let deferredPrompt = null;
-  const APK_DOWNLOAD_URL = 'https://github.com/fixerror276-prog/auramusic/releases/download/apk-latest/AuraMusic.apk';
+  const APK_DOWNLOAD_URL = 'https://github.com/fixerror276-prog/non-stop-music/releases/download/apk-latest/NonStopMusic.apk';
 
   // Standalone PWA / WebAPK Detection
   function isStandaloneMode() {
@@ -124,24 +124,16 @@
         </div>
 
         <h3 class="aura-install-title">Non Stop Music</h3>
-        <p class="aura-install-subtitle">Official Android App • WebAPK • 100% Free</p>
+        <p class="aura-install-subtitle">Choose Your Version • 100% Free &amp; Zero Ads</p>
 
-        <div class="aura-install-features">
-          <div class="aura-feat-item">
-            <span class="aura-feat-check">✓</span>
-            <span>Background & Screen Off Audio Playback</span>
+        <div class="aura-install-features" style="gap: 10px;">
+          <div style="background: rgba(30, 215, 96, 0.08); border: 1px solid rgba(30, 215, 96, 0.25); border-radius: 12px; padding: 10px 12px; text-align: left;">
+            <div style="font-size: 0.82rem; font-weight: 800; color: #1ed760; margin-bottom: 4px;">WebAPK (Instant • ~1 MB)</div>
+            <div style="font-size: 0.74rem; color: #cbd5e1; line-height: 1.45;">1-tap install, auto-updates, zero storage, 320kbps JioSaavn songs &amp; screen-off background playback.</div>
           </div>
-          <div class="aura-feat-item">
-            <span class="aura-feat-check">✓</span>
-            <span>Offline Song Download to Phone Storage</span>
-          </div>
-          <div class="aura-feat-item">
-            <span class="aura-feat-check">✓</span>
-            <span>320kbps Lossless Sound & Zero Ads</span>
-          </div>
-          <div class="aura-feat-item">
-            <span class="aura-feat-check">✓</span>
-            <span>Lock Screen Controls & Notifications</span>
+          <div style="background: rgba(254, 69, 89, 0.08); border: 1px solid rgba(254, 69, 89, 0.28); border-radius: 12px; padding: 10px 12px; text-align: left;">
+            <div style="font-size: 0.82rem; font-weight: 800; color: #fe4559; margin-bottom: 4px;">Android APK (Full Native • Best for All Songs)</div>
+            <div style="font-size: 0.74rem; color: #cbd5e1; line-height: 1.45;">Extra Phone-IP YouTube Engine: plays YouTube-only tracks (like Atif Aslam hits) without server blocks + full background play.</div>
           </div>
         </div>
 
@@ -150,6 +142,10 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m9 12v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m4-9 5 5 5-5"/></svg>
             <span>Install WebAPK (Instant)</span>
           </button>
+          <a href="${APK_DOWNLOAD_URL}" download="NonStopMusic.apk" class="aura-install-btn secondary" style="width: 100%; text-decoration: none; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: 99px; background: rgba(255,255,255,0.08); color: #ffffff; font-weight: 700; font-size: 0.88rem; border: 1px solid rgba(255,255,255,0.16);">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            <span>Download Android APK (.apk)</span>
+          </a>
         </div>
       </div>
     `;
