@@ -80,6 +80,24 @@ async function getSql(env) {
           updated_at TIMESTAMPTZ DEFAULT NOW()
         )
       `;
+      await sql`
+        CREATE TABLE IF NOT EXISTS nsm_admin_logs (
+          id TEXT PRIMARY KEY,
+          admin_email TEXT NOT NULL,
+          action TEXT NOT NULL,
+          target TEXT,
+          ip TEXT,
+          details TEXT,
+          created_at TIMESTAMPTZ DEFAULT NOW()
+        )
+      `;
+      // Enable Row-Level Security (RLS) across all tables
+      await sql`ALTER TABLE nsm_users ENABLE ROW LEVEL SECURITY`;
+      await sql`ALTER TABLE nsm_otps ENABLE ROW LEVEL SECURITY`;
+      await sql`ALTER TABLE nsm_sessions ENABLE ROW LEVEL SECURITY`;
+      await sql`ALTER TABLE nsm_guests ENABLE ROW LEVEL SECURITY`;
+      await sql`ALTER TABLE nsm_site_config ENABLE ROW LEVEL SECURITY`;
+      await sql`ALTER TABLE nsm_admin_logs ENABLE ROW LEVEL SECURITY`;
       schemaInitialized = true;
     } catch (e) {
       console.warn('[NeonDB] Schema init warning:', e.message);
@@ -332,15 +350,25 @@ export const AuthStore = {
   async getAdminDashboard(env) {
     const sql = await getSql(env);
     if (sql) {
-      const [usersRows, guestsRows, sessRows, siteConfig] = await Promise.all([
+      const [usersRows, guestsRows, sessRows, siteConfig, logRows] = await Promise.all([
         sql`SELECT id, email, name, avatar, auth_provider, password_hash, COALESCE(is_banned, FALSE) AS is_banned, created_at, updated_at FROM nsm_users ORDER BY created_at DESC LIMIT 200`,
         sql`SELECT ip, country, user_agent, visit_count, first_seen_at, last_seen_at FROM nsm_guests ORDER BY last_seen_at DESC LIMIT 200`,
         sql`SELECT COUNT(*)::int AS total FROM nsm_sessions WHERE expires_at > ${Date.now()}`,
-        this.getSiteConfig(env)
+        this.getSiteConfig(env),
+        sql`SELECT id, admin_email, action, target, ip, details, created_at FROM nsm_admin_logs ORDER BY created_at DESC LIMIT 50`
       ]);
       return {
         dbConnected: true,
         siteConfig,
+        adminLogs: logRows.map(l => ({
+          id: l.id,
+          adminEmail: l.admin_email,
+          action: l.action,
+          target: l.target || '-',
+          ip: l.ip || '-',
+          details: l.details || '',
+          createdAt: l.created_at
+        })),
         counts: {
           users: usersRows.length,
           guests: guestsRows.length,
@@ -490,5 +518,18 @@ export const AuthStore = {
     }
     memGuests.clear();
     return true;
+  },
+
+  async logAdminAction(env, { adminEmail, action, target = '', ip = '', details = '' }) {
+    const sql = await getSql(env);
+    const id = 'log_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    if (sql) {
+      try {
+        await sql`
+          INSERT INTO nsm_admin_logs (id, admin_email, action, target, ip, details, created_at)
+          VALUES (${id}, ${String(adminEmail || '').slice(0, 120)}, ${String(action || '').slice(0, 60)}, ${String(target || '').slice(0, 160)}, ${String(ip || '').slice(0, 64)}, ${String(details || '').slice(0, 300)}, NOW())
+        `;
+      } catch (e) {}
+    }
   }
 };

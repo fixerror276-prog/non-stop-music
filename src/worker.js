@@ -5,7 +5,59 @@ import { AuthStore } from './db-neon.js';
 
 const app = new Hono();
 
-app.use('*', cors());
+// 1. Strict CORS (only allow nonstopmusic.in & local dev origins)
+const ALLOWED_ORIGINS = new Set([
+  'https://nonstopmusic.in',
+  'https://www.nonstopmusic.in',
+  'https://play.non-stop-music.workers.dev'
+]);
+app.use('*', cors({
+  origin: (origin) => {
+    if (!origin) return 'https://nonstopmusic.in';
+    if (ALLOWED_ORIGINS.has(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+      return origin;
+    }
+    return '';
+  },
+  allowMethods: ['GET', 'POST', 'OPTIONS'],
+  allowHeaders: ['Content-Type', 'Authorization']
+}));
+
+// 2. Security Headers (HSTS Force HTTPS, Clickjacking, MIME Sniffing, Referrer, Permissions)
+app.use('*', async (c, next) => {
+  await next();
+  c.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
+  c.header('X-Content-Type-Options', 'nosniff');
+  c.header('X-Frame-Options', 'DENY');
+  c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+});
+
+// 3. Per-IP Rate Limiter for Auth & Admin endpoints (blocks brute-force / spam bots)
+const ipRateBuckets = new Map();
+app.use('/api/v1/*', async (c, next) => {
+  const path = c.req.path;
+  if (path.startsWith('/api/v1/auth/') || path.startsWith('/api/v1/admin/')) {
+    const ip = c.req.header('cf-connecting-ip') || c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || 'anon';
+    const now = Date.now();
+    const bucket = ipRateBuckets.get(ip) || { count: 0, resetAt: now + 60000 };
+    if (now > bucket.resetAt) {
+      bucket.count = 0;
+      bucket.resetAt = now + 60000;
+    }
+    bucket.count++;
+    ipRateBuckets.set(ip, bucket);
+    if (ipRateBuckets.size > 2000) ipRateBuckets.clear();
+    if (bucket.count > 30) {
+      return c.json({ status: 'error', message: 'Too many requests. Please slow down and try again in a minute.' }, 429);
+    }
+  }
+  await next();
+});
+
+function sanitizeText(val, maxLen = 120) {
+  return String(val || '').replace(/[<>]/g, '').trim().slice(0, maxLen);
+}
 
 // --- WebCrypto Helpers ---
 function randomHex(byteLength = 16) {
@@ -319,6 +371,8 @@ app.post('/api/v1/admin/verify-otp', async (c) => {
   const token = 'adm_' + randomHex(32);
   const adminUser = { id: 'admin_' + cleanEmail, email: cleanEmail, name: 'Admin', role: 'admin' };
   await AuthStore.saveSession(c.env, token, adminUser, Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const ip = c.req.header('cf-connecting-ip') || '';
+  await AuthStore.logAdminAction(c.env, { adminEmail: cleanEmail, action: 'admin_login', target: cleanEmail, ip, details: '2FA OTP verified' });
   return c.json({ status: 'success', token, admin: adminUser });
 });
 
@@ -343,6 +397,7 @@ app.post('/api/v1/admin/site-config', async (c) => {
   if (!session) return c.json({ status: 'error', message: 'Unauthorized' }, 401);
   const patch = await c.req.json().catch(() => ({}));
   const config = await AuthStore.saveSiteConfig(c.env, patch);
+  await AuthStore.logAdminAction(c.env, { adminEmail: session.user.email, action: 'site_config_updated', target: 'global', ip: c.req.header('cf-connecting-ip') || '', details: `maint=${config.maintenanceMode}, signups=${config.signupsEnabled}` });
   return c.json({ status: 'success', siteConfig: config });
 });
 
@@ -353,6 +408,7 @@ app.post('/api/v1/admin/user/ban', async (c) => {
   if (!email) return c.json({ status: 'error', message: 'Email required' }, 400);
   if (isAllowedAdminEmail(c.env, email)) return c.json({ status: 'error', message: 'Cannot ban admin account' }, 400);
   await AuthStore.setUserBanned(c.env, email, Boolean(banned));
+  await AuthStore.logAdminAction(c.env, { adminEmail: session.user.email, action: banned ? 'user_banned' : 'user_unbanned', target: email, ip: c.req.header('cf-connecting-ip') || '' });
   return c.json({ status: 'success' });
 });
 
@@ -363,6 +419,7 @@ app.post('/api/v1/admin/user/delete', async (c) => {
   if (!email) return c.json({ status: 'error', message: 'Email required' }, 400);
   if (isAllowedAdminEmail(c.env, email)) return c.json({ status: 'error', message: 'Cannot delete admin account' }, 400);
   await AuthStore.deleteUser(c.env, email);
+  await AuthStore.logAdminAction(c.env, { adminEmail: session.user.email, action: 'user_deleted', target: email, ip: c.req.header('cf-connecting-ip') || '' });
   return c.json({ status: 'success' });
 });
 
@@ -370,6 +427,7 @@ app.post('/api/v1/admin/sessions/revoke-all', async (c) => {
   const session = await requireAdminSession(c);
   if (!session) return c.json({ status: 'error', message: 'Unauthorized' }, 401);
   await AuthStore.revokeAllSessions(c.env);
+  await AuthStore.logAdminAction(c.env, { adminEmail: session.user.email, action: 'sessions_revoked', target: 'all_users', ip: c.req.header('cf-connecting-ip') || '' });
   return c.json({ status: 'success' });
 });
 
@@ -377,6 +435,7 @@ app.post('/api/v1/admin/guests/clear', async (c) => {
   const session = await requireAdminSession(c);
   if (!session) return c.json({ status: 'error', message: 'Unauthorized' }, 401);
   await AuthStore.clearGuests(c.env);
+  await AuthStore.logAdminAction(c.env, { adminEmail: session.user.email, action: 'guests_cleared', target: 'nsm_guests', ip: c.req.header('cf-connecting-ip') || '' });
   return c.json({ status: 'success' });
 });
 
@@ -477,8 +536,7 @@ app.post('/api/v1/auth/otp/request', async (c) => {
     message: `Verification code sent to ${maskIdentifier(cleanId)}`,
     maskedTarget: maskIdentifier(cleanId),
     resendCooldown: 60,
-    expiresIn: 300,
-    debugOtp: rawCode
+    expiresIn: 60
   });
 });
 
@@ -547,7 +605,7 @@ app.post('/api/v1/auth/otp/resend', async (c) => {
     c.executionCtx?.waitUntil?.(sendBrevoEmail(c.env, { to: cleanId, otpCode: rawCode }));
   }
 
-  return c.json({ success: true, message: `A new code was dispatched to ${maskIdentifier(cleanId)}`, resendCooldown: 60, expiresIn: 300, debugOtp: rawCode });
+  return c.json({ success: true, message: `A new code was dispatched to ${maskIdentifier(cleanId)}`, resendCooldown: 60, expiresIn: 60 });
 });
 
 app.get('/api/v1/auth/session', async (c) => {
@@ -567,23 +625,15 @@ app.post('/api/v1/auth/logout', async (c) => {
 });
 
 app.post('/api/v1/auth/google/verify', async (c) => {
-  const { credential, accessToken, email: providedEmail, name: providedName, picture: providedPic } = await c.req.json().catch(() => ({}));
+  const { credential, accessToken } = await c.req.json().catch(() => ({}));
+  if (!credential && !accessToken) {
+    return c.json({ error: 'Verified Google token is required.' }, 400);
+  }
   try {
-    let profile;
-    if (credential || accessToken) {
-      try {
-        profile = await verifyGoogleToken(c.env, credential, accessToken);
-      } catch (err) {
-        if (providedEmail) {
-          profile = { email: providedEmail.toLowerCase(), name: providedName || providedEmail.split('@')[0], picture: providedPic || '/avatars/p1.jpg' };
-        } else {
-          throw err;
-        }
-      }
-    } else if (providedEmail) {
-      profile = { email: providedEmail.toLowerCase(), name: providedName || providedEmail.split('@')[0], picture: providedPic || '/avatars/p1.jpg' };
-    } else {
-      return c.json({ error: 'Google credential or email is required.' }, 400);
+    const profile = await verifyGoogleToken(c.env, credential, accessToken);
+    const existing = await AuthStore.findUserByEmail(c.env, profile.email);
+    if (existing?.isBanned) {
+      return c.json({ error: 'This account has been suspended by admin.' }, 403);
     }
 
     const user = await AuthStore.upsertUser(c.env, {
@@ -730,11 +780,20 @@ app.post('/api/v1/auth/profile', async (c) => {
     return c.json({ status: 'error', message: 'Unauthorized' }, 401);
   }
   const { name, avatar } = await c.req.json().catch(() => ({}));
+  const cleanName = sanitizeText(name || session.user.name || '', 60);
+  const rawAvatar = String(avatar || session.user.avatar || '/avatars/p1.jpg').trim();
+  const isSafeAvatar =
+    /^\/avatars\/[a-zA-Z0-9._-]+$/.test(rawAvatar) ||
+    /^https:\/\/[^\s"'<>]+$/.test(rawAvatar) ||
+    (/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(rawAvatar) && rawAvatar.length < 250000);
+  if (!isSafeAvatar) {
+    return c.json({ status: 'error', message: 'Invalid avatar format or unsupported file type (PNG/JPEG/WebP only).' }, 400);
+  }
   const updated = await AuthStore.upsertUser(c.env, {
     id: session.user.id,
     email: session.user.email,
-    name: (name || session.user.name || '').trim(),
-    avatar: (avatar || session.user.avatar || '/avatars/p1.jpg').trim(),
+    name: cleanName,
+    avatar: rawAvatar,
     authProvider: session.user.authProvider || 'email'
   });
   await AuthStore.saveSession(c.env, token, sanitizeUser(updated), Date.now() + 30 * 24 * 60 * 60 * 1000);
