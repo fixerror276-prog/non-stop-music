@@ -32,6 +32,8 @@ class MochyAudioEngine {
     this._endedFiredForSeq = -1;
     this._keepAliveNode = null;
     this._bgWatchdog = null;
+    this._interruptedBySystem = false;
+    this._resyncingCall = false;
 
     this.onTimeUpdateCallback = null;
     this.onTrackEndedCallback = null;
@@ -119,6 +121,28 @@ class MochyAudioEngine {
       if (deck !== this.audio) return;
       this.isTransitioning = false;
       this.userPaused = false;
+      if (this._interruptedBySystem && !this._resyncingCall) {
+        this._interruptedBySystem = false;
+        this._resyncingCall = true;
+        this._startKeepAlive();
+        try {
+          if (this.audioCtx && this.audioCtx.state === 'suspended') {
+            this.audioCtx.resume().catch(() => {});
+          }
+          const cur = this.audio.currentTime || 0;
+          this.isTransitioning = true;
+          this.audio.pause();
+          if (cur > 0.15) this.audio.currentTime = cur;
+          setTimeout(() => {
+            this.isTransitioning = false;
+            this.audio.play().catch(() => {});
+            setTimeout(() => { this._resyncingCall = false; }, 400);
+          }, 80);
+        } catch (e) {
+          this.isTransitioning = false;
+          this._resyncingCall = false;
+        }
+      }
       if (this._stallTimer) {
         clearTimeout(this._stallTimer);
         this._stallTimer = null;
@@ -139,6 +163,17 @@ class MochyAudioEngine {
     deck.addEventListener('pause', () => {
       if (deck !== this.audio) return;
       if (this.isTransitioning) return;
+      if (!this.userPaused && !this.audio.ended) {
+        // OS / Phone Call AudioFocus interruption
+        this._interruptedBySystem = true;
+        try {
+          if (this._keepAliveNode) {
+            this._keepAliveNode.stop();
+            this._keepAliveNode.disconnect();
+            this._keepAliveNode = null;
+          }
+        } catch (e) {}
+      }
       this._updateMediaSessionState('paused');
       this._updatePositionState();
       if (this.onStateChangeCallback) this.onStateChangeCallback(false);

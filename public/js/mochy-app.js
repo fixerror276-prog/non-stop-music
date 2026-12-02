@@ -577,6 +577,17 @@
         }
       }
 
+      if (newItems.length === 0) {
+        const pool = [...(state.history || []), ...DEFAULT_FALLBACK_SONGS];
+        for (const r of pool) {
+          const tKey = getBaseTitleKey(r.title) || (r.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          if (!existingIds.has(String(r.id)) && !existingTitles.has(tKey)) {
+            existingIds.add(String(r.id));
+            existingTitles.add(tKey);
+            newItems.push(r);
+          }
+        }
+      }
       if (newItems.length > 0 && state.currentTrack) {
         state.queue.push(...newItems);
         try {
@@ -767,8 +778,8 @@
       state.queueIndex++;
       playSong(state.queue[state.queueIndex], state.queue, true, false, true);
 
-      // If near the end of queue, fetch more same-taste/mood songs
-      if (state.queueIndex >= state.queue.length - 3) {
+      // If near the end of queue, fetch more same-taste/mood songs (5 ahead for Doze safety)
+      if (state.queueIndex >= state.queue.length - 5) {
         extendQueueWithSimilarTaste(state.queue[state.queueIndex]);
       }
     } else if (state.repeatMode === 'all') {
