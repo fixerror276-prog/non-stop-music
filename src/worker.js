@@ -2036,21 +2036,21 @@ app.post('/api/recommendations', async (c) => {
 
   const MOOD_QUERY_POOLS = {
     chill: [
-      'Arijit Singh Atif Aslam Chill Acoustic Songs',
-      'Bollywood Lo-Fi Chill Unplugged Hits',
-      'Mohit Chauhan KK Jubin Nautiyal Soft Hits',
-      'Hindi Late Night Chill Songs'
+      'Anuv Jain Prateek Kuhad Zaeden Indie Hindi Hits',
+      'Jubin Nautiyal Vishal Mishra Soft Hindi Songs',
+      'Atif Aslam Mohit Chauhan Soft Melodies',
+      'Hindi Road Trip Chill Songs'
     ],
     sad: [
-      'Arijit Singh Sad Heartbreak Songs',
-      'Bollywood Sad Emotional Hits',
       'B Praak Jaani Darshan Raval Sad Songs',
-      'Atif Aslam Sad Love Songs'
+      'Jubin Nautiyal Bewafa Sad Hindi Songs',
+      'Atif Aslam Heartbreak Sad Songs',
+      'Arijit Singh Sad Emotional Hits'
     ],
     romantic: [
-      'Arijit Singh Atif Aslam Mohit Chauhan Romantic Love Songs',
+      'Shreya Ghoshal Armaan Malik Romantic Love Songs',
+      'Atif Aslam Mohit Chauhan Romantic Hits',
       'Bollywood Romantic Hits Pritam Mithoon',
-      'Shreya Ghoshal Armaan Malik Love Songs',
       'Vishal Mishra Jubin Nautiyal Romantic'
     ],
     punjabi: [
@@ -2059,11 +2059,17 @@ app.post('/api/recommendations', async (c) => {
       'Sidhu Moose Wala Gippy Grewal Punjabi',
       'B Praak Harrdy Sandhu Punjabi Hits'
     ],
+    haryanvi: [
+      'Masoom Sharma Dhanda Nyoliwala Haryanvi Hits',
+      'Haryanvi Top Trending Songs Sapna Choudhary Renuka Panwar',
+      'Gulzaar Chhaniwala Khasaa Aala Chahar Haryanvi Songs',
+      'New Haryanvi Hits 2025 2026'
+    ],
     party: [
-      'Bollywood Party Dance Hits Badshah Honey Singh',
-      'Punjabi Party Bhangra DJ Hits',
-      'Neha Kakkar Mika Singh Dance Hits',
-      'Bollywood Club Party Anthems'
+      'Kala Chashma Kar Gayi Chull Bollywood Dance Hits',
+      'Mika Singh Neha Kakkar Bollywood Party Songs',
+      'Diljit Dosanjh Guru Randhawa Punjabi Dance Hits',
+      'Bollywood Club Dance Hits'
     ],
     english: [
       'English Top Pop Hits',
@@ -2077,13 +2083,18 @@ app.post('/api/recommendations', async (c) => {
     ]
   };
 
+  const isHaryanviSeed = rawLang === 'haryanvi' || reqMood === 'haryanvi' ||
+    /\b(haryanvi|dhanda nyoliwala|masoom sharma|sapna choudhary|renuka panwar|gulzaar chhaniwala|khasaa aala chahar|sumit goswami|pranjal dahiya)\b/i.test(seedCtx);
+
   const poolKey = MOOD_QUERY_POOLS[reqMood]
     ? reqMood
-    : (detectedLang === 'punjabi'
-      ? 'punjabi'
-      : (detectedLang === 'english'
-        ? 'english'
-        : (isRomanticOrSoftSeed ? 'romantic' : 'hindi')));
+    : (isHaryanviSeed
+      ? 'haryanvi'
+      : (detectedLang === 'punjabi'
+        ? 'punjabi'
+        : (detectedLang === 'english'
+          ? 'english'
+          : (isRomanticOrSoftSeed ? 'romantic' : 'hindi'))));
   const pool = MOOD_QUERY_POOLS[poolKey] || MOOD_QUERY_POOLS.hindi;
   const poolIdx = Math.floor((page - 1) / 2) % pool.length;
   const jioPage = ((page - 1) % 2) + 1;
