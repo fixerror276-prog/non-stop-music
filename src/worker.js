@@ -33,23 +33,39 @@ app.use('*', async (c, next) => {
   c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 });
 
-// 3. Per-IP Rate Limiter for Auth & Admin endpoints (blocks brute-force / spam bots)
+// 3. Per-IP & Login Brute-Force Rate Limiter for Auth & Admin endpoints
 const ipRateBuckets = new Map();
+const loginIpBuckets = new Map();
+const loginFailBuckets = new Map();
+
+function checkSlidingBucket(map, key, limit, windowMs) {
+  const now = Date.now();
+  const bucket = map.get(key) || { count: 0, resetAt: now + windowMs };
+  if (now > bucket.resetAt) {
+    bucket.count = 0;
+    bucket.resetAt = now + windowMs;
+  }
+  bucket.count++;
+  map.set(key, bucket);
+  if (map.size > 2000) map.clear();
+  return { allowed: bucket.count <= limit, retryAfterSec: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)) };
+}
+
 app.use('/api/v1/*', async (c, next) => {
   const path = c.req.path;
   if (path.startsWith('/api/v1/auth/') || path.startsWith('/api/v1/admin/')) {
     const ip = c.req.header('cf-connecting-ip') || c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || 'anon';
-    const now = Date.now();
-    const bucket = ipRateBuckets.get(ip) || { count: 0, resetAt: now + 60000 };
-    if (now > bucket.resetAt) {
-      bucket.count = 0;
-      bucket.resetAt = now + 60000;
+    const general = checkSlidingBucket(ipRateBuckets, ip, 30, 60000);
+    if (!general.allowed) {
+      c.header('Retry-After', String(general.retryAfterSec));
+      return c.json({ status: 'error', message: 'Too many requests. Please try again later.' }, 429);
     }
-    bucket.count++;
-    ipRateBuckets.set(ip, bucket);
-    if (ipRateBuckets.size > 2000) ipRateBuckets.clear();
-    if (bucket.count > 30) {
-      return c.json({ status: 'error', message: 'Too many requests. Please slow down and try again in a minute.' }, 429);
+    if (path === '/api/v1/auth/login') {
+      const loginIp = checkSlidingBucket(loginIpBuckets, ip, 10, 60000);
+      if (!loginIp.allowed) {
+        c.header('Retry-After', String(loginIp.retryAfterSec));
+        return c.json({ status: 'error', message: 'Too many login attempts. Please try again later.' }, 429);
+      }
     }
   }
   await next();
@@ -340,21 +356,55 @@ app.get('/api/media/yt/:vid', async (c) => {
   return proxyCachedImage(c, `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`);
 });
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PASSWORD_POLICY_RE = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{6,128}$/;
+
+function timingSafeStrEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function pbkdf2Hex(password, saltHex, iterations = 100000) {
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(password),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt: new TextEncoder().encode(saltHex), iterations, hash: 'SHA-256' },
+    keyMaterial,
+    256
+  );
+  return Array.from(new Uint8Array(bits), b => b.toString(16).padStart(2, '0')).join('');
+}
+
 async function hashPassword(password) {
   const salt = randomHex(16);
-  const hash = await sha256Hex(password + salt);
-  return `${salt}:${hash}`;
+  const iterations = 100000;
+  const hash = await pbkdf2Hex(password, salt, iterations);
+  return `pbkdf2$${iterations}$${salt}$${hash}`;
 }
 
 async function verifyPassword(password, stored) {
-  if (!stored) return false;
+  if (!stored || typeof password !== 'string') return false;
+  if (stored.startsWith('pbkdf2$')) {
+    const [, iterStr, salt, hash] = stored.split('$');
+    const iterations = parseInt(iterStr, 10);
+    if (!salt || !hash || !Number.isFinite(iterations) || iterations < 10000) return false;
+    const testHash = await pbkdf2Hex(password, salt, iterations);
+    return timingSafeStrEqual(testHash, hash);
+  }
   if (stored.includes(':')) {
     const [salt, hash] = stored.split(':');
     const testHash = await sha256Hex(password + salt);
-    return testHash === hash;
+    return timingSafeStrEqual(testHash, hash);
   }
   const legacyHash = await sha256Hex(password);
-  return stored === legacyHash || stored === password;
+  return timingSafeStrEqual(stored, legacyHash) || timingSafeStrEqual(stored, password);
 }
 
 function maskIdentifier(val) {
@@ -921,19 +971,26 @@ app.post('/api/v1/auth/google/verify', async (c) => {
 app.post('/api/v1/auth/register/send-otp', async (c) => {
   const siteCfg = await AuthStore.getSiteConfig(c.env);
   if (siteCfg && siteCfg.signupsEnabled === false) {
-    return c.json({ status: 'error', message: 'New registrations are currently paused by admin.' }, 403);
+    return c.json({ status: 'error', message: 'New registrations are currently paused.' }, 403);
   }
   const { name, email, password, password_confirmation } = await c.req.json().catch(() => ({}));
-  if (!name || !name.trim()) return c.json({ status: 'error', message: 'Full name is required.' }, 400);
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return c.json({ status: 'error', message: 'A valid email address is required.' }, 400);
-  if (!password || !/^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{6,}$/.test(password)) {
-    return c.json({ status: 'error', message: 'Password must be 6+ chars with at least 1 letter, 1 number & 1 symbol (e.g. Music@123).' }, 400);
+  if (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 80) {
+    return c.json({ status: 'error', message: 'Full name must be between 2 and 80 characters.' }, 400);
   }
-  if (password_confirmation && password !== password_confirmation) return c.json({ status: 'error', message: 'Passwords do not match.' }, 400);
+  if (typeof email !== 'string' || email.trim().length > 254 || !EMAIL_RE.test(email.trim())) {
+    return c.json({ status: 'error', message: 'Please enter a valid email address.' }, 400);
+  }
+  if (typeof password !== 'string' || !PASSWORD_POLICY_RE.test(password)) {
+    return c.json({ status: 'error', message: 'Password must be 6-128 chars with at least 1 letter, 1 number & 1 symbol.' }, 400);
+  }
+  if (password_confirmation !== undefined && password !== password_confirmation) {
+    return c.json({ status: 'error', message: 'Passwords do not match.' }, 400);
+  }
 
   const cleanEmail = email.trim().toLowerCase();
+  const cleanName = sanitizeText(name, 80);
   const existing = await AuthStore.findUserByEmail(c.env, cleanEmail);
-  if (existing) return c.json({ status: 'error', message: 'Account already exists. Please sign in instead.' }, 422);
+  if (existing) return c.json({ status: 'error', message: 'Unable to register with these details. Please sign in or reset password.' }, 400);
 
   const pending = await AuthStore.getOtp(c.env, 'reg:' + cleanEmail);
   if (pending && Date.now() < pending.resendAllowedAt) {
@@ -948,7 +1005,7 @@ app.post('/api/v1/auth/register/send-otp', async (c) => {
 
   await AuthStore.saveOtp(c.env, {
     identifier: 'reg:' + cleanEmail,
-    name: name.trim(),
+    name: cleanName,
     passwordHash: pHash,
     hash,
     salt,
@@ -961,23 +1018,25 @@ app.post('/api/v1/auth/register/send-otp', async (c) => {
 
   const mailRes = await sendBrevoEmail(c.env, { to: cleanEmail, otpCode: rawCode, isPasswordReset: false });
   if (!mailRes.ok) {
-    return c.json({ status: 'error', message: `Email delivery failed: ${mailRes.error}` }, 502);
+    return c.json({ status: 'error', message: 'Unable to send verification code right now. Please try again.' }, 502);
   }
   return c.json({ status: 'success', message: 'Verification code sent to your email (valid for 60s).', email: cleanEmail, expiresIn: 60 });
 });
 
 app.post('/api/v1/auth/register/verify-otp', async (c) => {
   const { email, code } = await c.req.json().catch(() => ({}));
-  if (!email || !code) return c.json({ status: 'error', message: 'Email and 6-digit code are required.' }, 400);
+  if (typeof email !== 'string' || typeof code !== 'string' || !EMAIL_RE.test(email.trim()) || !/^\d{6}$/.test(code.trim())) {
+    return c.json({ status: 'error', message: 'Invalid or expired verification code.' }, 400);
+  }
   const cleanEmail = email.trim().toLowerCase();
   const pending = await AuthStore.getOtp(c.env, 'reg:' + cleanEmail);
-  if (!pending || Date.now() > pending.expiresAt) return c.json({ status: 'error', message: 'No pending registration found or code expired.' }, 400);
-  if (pending.attempts >= 5) return c.json({ status: 'error', message: 'Too many invalid attempts.' }, 429);
+  if (!pending || Date.now() > pending.expiresAt) return c.json({ status: 'error', message: 'Invalid or expired verification code.' }, 400);
+  if (pending.attempts >= 5) return c.json({ status: 'error', message: 'Too many invalid attempts. Please request a new code.' }, 429);
 
-  const testHash = await sha256Hex(String(code).trim() + pending.salt);
-  if (testHash !== pending.hash) {
+  const testHash = await sha256Hex(code.trim() + pending.salt);
+  if (!timingSafeStrEqual(testHash, pending.hash)) {
     await AuthStore.incrementOtpAttempts(c.env, 'reg:' + cleanEmail);
-    return c.json({ status: 'error', message: 'Invalid verification code.' }, 400);
+    return c.json({ status: 'error', message: 'Invalid or expired verification code.' }, 400);
   }
 
   await AuthStore.deleteOtp(c.env, 'reg:' + cleanEmail);
@@ -995,14 +1054,36 @@ app.post('/api/v1/auth/register/verify-otp', async (c) => {
 
 app.post('/api/v1/auth/login', async (c) => {
   const { email, password } = await c.req.json().catch(() => ({}));
-  if (!email || !password) return c.json({ status: 'error', message: 'Email and password are required.' }, 400);
-  const user = await AuthStore.findUserByEmail(c.env, email.trim().toLowerCase());
-  if (user?.isBanned) {
-    return c.json({ status: 'error', message: 'This account has been suspended by admin.' }, 403);
+  if (typeof email !== 'string' || typeof password !== 'string' || email.trim().length > 254 || password.length < 1 || password.length > 128 || !EMAIL_RE.test(email.trim())) {
+    return c.json({ status: 'error', message: 'Invalid email or password.' }, 400);
   }
-  if (!user || !(await verifyPassword(password, user.passwordHash))) {
+
+  const cleanEmail = email.trim().toLowerCase();
+  const ip = c.req.header('cf-connecting-ip') || c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || 'anon';
+  const failKey = `${ip}:${cleanEmail}`;
+  const existingFail = loginFailBuckets.get(failKey);
+  if (existingFail && Date.now() <= existingFail.resetAt && existingFail.count >= 5) {
+    const retryAfterSec = Math.max(1, Math.ceil((existingFail.resetAt - Date.now()) / 1000));
+    c.header('Retry-After', String(retryAfterSec));
+    return c.json({ status: 'error', message: 'Too many login attempts. Please try again later.' }, 429);
+  }
+
+  const user = await AuthStore.findUserByEmail(c.env, cleanEmail);
+  const validPass = user ? await verifyPassword(password, user.passwordHash) : false;
+  if (!user || !validPass || user.isBanned) {
+    const failCheck = checkSlidingBucket(loginFailBuckets, failKey, 5, 15 * 60 * 1000);
+    if (!failCheck.allowed) {
+      c.header('Retry-After', String(failCheck.retryAfterSec));
+      return c.json({ status: 'error', message: 'Too many login attempts. Please try again later.' }, 429);
+    }
     return c.json({ status: 'error', message: 'Invalid email or password.' }, 401);
   }
+
+  loginFailBuckets.delete(failKey);
+  if (user.passwordHash && !user.passwordHash.startsWith('pbkdf2$')) {
+    try { await AuthStore.updatePassword(c.env, cleanEmail, await hashPassword(password)); } catch {}
+  }
+
   const token = randomHex(32);
   await AuthStore.saveSession(c.env, token, sanitizeUser(user), Date.now() + 30 * 24 * 60 * 60 * 1000);
   return c.json({ status: 'success', token, user: sanitizeUser(user) });
@@ -1080,9 +1161,13 @@ app.post('/api/v1/auth/delete-account', async (c) => {
 
 app.post('/api/v1/auth/forgot-password/send-otp', async (c) => {
   const { email } = await c.req.json().catch(() => ({}));
-  const cleanEmail = (email || '').trim().toLowerCase();
+  if (typeof email !== 'string' || email.trim().length > 254 || !EMAIL_RE.test(email.trim())) {
+    return c.json({ status: 'error', message: 'Please enter a valid email address.' }, 400);
+  }
+  const cleanEmail = email.trim().toLowerCase();
+  const genericMsg = 'If an account exists for this email, a reset code has been sent.';
   const user = await AuthStore.findUserByEmail(c.env, cleanEmail);
-  if (!user) return c.json({ status: 'error', message: 'No account found with this email.' }, 404);
+  if (!user) return c.json({ status: 'success', message: genericMsg, expiresIn: 60 });
 
   const existing = await AuthStore.getOtp(c.env, 'reset:' + cleanEmail);
   if (existing && Date.now() < existing.resendAllowedAt) {
@@ -1106,46 +1191,48 @@ app.post('/api/v1/auth/forgot-password/send-otp', async (c) => {
 
   const mailRes = await sendBrevoEmail(c.env, { to: cleanEmail, otpCode: rawCode, isPasswordReset: true });
   if (!mailRes.ok) {
-    return c.json({ status: 'error', message: `Email delivery failed: ${mailRes.error}` }, 502);
+    return c.json({ status: 'error', message: 'Unable to send reset code right now. Please try again.' }, 502);
   }
-  return c.json({ status: 'success', message: 'Password reset code sent (valid for 60s).', expiresIn: 60 });
+  return c.json({ status: 'success', message: genericMsg, expiresIn: 60 });
 });
 
 app.post('/api/v1/auth/forgot-password/verify-otp', async (c) => {
   const { email, code } = await c.req.json().catch(() => ({}));
-  const cleanEmail = (email || '').trim().toLowerCase();
-  if (!cleanEmail || !code) return c.json({ status: 'error', message: 'Email and 6-digit code are required.' }, 400);
+  if (typeof email !== 'string' || typeof code !== 'string' || !EMAIL_RE.test(email.trim()) || !/^\d{6}$/.test(code.trim())) {
+    return c.json({ status: 'error', message: 'Invalid or expired reset code.' }, 400);
+  }
+  const cleanEmail = email.trim().toLowerCase();
   const pending = await AuthStore.getOtp(c.env, 'reset:' + cleanEmail);
   if (!pending || Date.now() > pending.expiresAt) {
-    return c.json({ status: 'error', message: 'Code expired (60s limit). Please request a new OTP.' }, 400);
+    return c.json({ status: 'error', message: 'Invalid or expired reset code.' }, 400);
   }
-  if (pending.attempts >= 5) return c.json({ status: 'error', message: 'Too many invalid attempts.' }, 429);
-  const testHash = await sha256Hex(String(code).trim() + pending.salt);
-  if (testHash !== pending.hash) {
+  if (pending.attempts >= 5) return c.json({ status: 'error', message: 'Too many invalid attempts. Please request a new code.' }, 429);
+  const testHash = await sha256Hex(code.trim() + pending.salt);
+  if (!timingSafeStrEqual(testHash, pending.hash)) {
     await AuthStore.incrementOtpAttempts(c.env, 'reset:' + cleanEmail);
-    return c.json({ status: 'error', message: 'Incorrect reset code.' }, 400);
+    return c.json({ status: 'error', message: 'Invalid or expired reset code.' }, 400);
   }
-  // Give 5 mins to finish typing the new password once OTP is verified within 60s
   await AuthStore.saveOtp(c.env, { ...pending, expiresAt: Date.now() + 5 * 60 * 1000 });
   return c.json({ status: 'success', message: 'OTP verified. Create your new password.' });
 });
 
 app.post('/api/v1/auth/forgot-password/reset', async (c) => {
   const { email, code, newPassword, password } = await c.req.json().catch(() => ({}));
-  const cleanEmail = (email || '').trim().toLowerCase();
   const finalPass = newPassword || password || '';
-  if (!cleanEmail || !code) {
-    return c.json({ status: 'error', message: 'Valid email and OTP code are required.' }, 400);
+  if (typeof email !== 'string' || typeof code !== 'string' || !EMAIL_RE.test(email.trim()) || !/^\d{6}$/.test(code.trim())) {
+    return c.json({ status: 'error', message: 'Invalid or expired reset code.' }, 400);
   }
-  if (!/^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{6,}$/.test(finalPass)) {
-    return c.json({ status: 'error', message: 'Password must be 6+ chars with at least 1 letter, 1 number & 1 symbol (e.g. Music@123).' }, 400);
+  if (typeof finalPass !== 'string' || !PASSWORD_POLICY_RE.test(finalPass)) {
+    return c.json({ status: 'error', message: 'Password must be 6-128 chars with at least 1 letter, 1 number & 1 symbol.' }, 400);
   }
+  const cleanEmail = email.trim().toLowerCase();
   const pending = await AuthStore.getOtp(c.env, 'reset:' + cleanEmail);
   if (!pending || Date.now() > pending.expiresAt) return c.json({ status: 'error', message: 'Invalid or expired reset code.' }, 400);
-  const testHash = await sha256Hex(String(code).trim() + pending.salt);
-  if (testHash !== pending.hash) {
+  if (pending.attempts >= 5) return c.json({ status: 'error', message: 'Too many invalid attempts. Please request a new code.' }, 429);
+  const testHash = await sha256Hex(code.trim() + pending.salt);
+  if (!timingSafeStrEqual(testHash, pending.hash)) {
     await AuthStore.incrementOtpAttempts(c.env, 'reset:' + cleanEmail);
-    return c.json({ status: 'error', message: 'Incorrect reset code.' }, 400);
+    return c.json({ status: 'error', message: 'Invalid or expired reset code.' }, 400);
   }
 
   await AuthStore.deleteOtp(c.env, 'reset:' + cleanEmail);
