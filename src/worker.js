@@ -166,13 +166,26 @@ async function signMediaToken(env, rawUrl, kind = 'img', ttlSec = 14400) {
 async function verifyMediaToken(env, token, expectedKind) {
   if (!token || typeof token !== 'string') return null;
   const parts = token.split('.');
+  const secret = getMediaSecret(env);
+  if (parts.length === 2 && expectedKind === 'img') {
+    const [payload, sig] = parts;
+    if (!payload || !sig) return null;
+    try {
+      const expectedSig = await hmacSignBase64Url(secret, payload);
+      if (!timingSafeStrEqual(sig, expectedSig)) return null;
+      const data = JSON.parse(new TextDecoder().decode(fromBase64UrlToBytes(payload)));
+      if (!data || data.k !== 'img' || !isAllowedMediaHost(data.u)) return null;
+      return data.u;
+    } catch {
+      return null;
+    }
+  }
   if (parts.length !== 3) return null;
   const [nonce, cipher, sig] = parts;
   if (!nonce || !cipher || !sig) return null;
   try {
-    const secret = getMediaSecret(env);
     const expectedSig = await hmacSignBase64Url(secret, `${nonce}.${cipher}`);
-    if (sig !== expectedSig) return null;
+    if (!timingSafeStrEqual(sig, expectedSig)) return null;
     const plainBytes = await xorMediaKeystream(secret, nonce, fromBase64UrlToBytes(cipher));
     const data = JSON.parse(new TextDecoder().decode(plainBytes));
     if (!data || data.k !== expectedKind) return null;
@@ -193,7 +206,7 @@ async function toProxyAudioUrl(env, rawUrl) {
 async function toProxyImageUrl(env, rawUrl) {
   if (!rawUrl || !String(rawUrl).startsWith('http')) return rawUrl || '';
   if (!isAllowedMediaHost(rawUrl)) return '';
-  return `/api/media/img?t=${encodeURIComponent(await signMediaToken(env, rawUrl, 'img', 86400))}`;
+  return `/api/media/img?t=${encodeURIComponent(await signMediaToken(env, rawUrl, 'img', 365 * 24 * 3600))}`;
 }
 
 function isTrustedAppRequest(c) {

@@ -53,6 +53,13 @@
         } catch (e) {}
         return origFetch(input, init);
       };
+      document.addEventListener('error', function (ev) {
+        const el = ev && ev.target;
+        if (el && el.tagName === 'IMG' && !el.dataset.nsmFallback) {
+          el.dataset.nsmFallback = '1';
+          el.src = '/app-icons/icon-13.jpg';
+        }
+      }, true);
     })();
   </script>
   
