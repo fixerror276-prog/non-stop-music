@@ -78,6 +78,187 @@ async function sha256Hex(input) {
   return Array.from(new Uint8Array(hashBuf), b => b.toString(16).padStart(2, '0')).join('');
 }
 
+// --- Signed Media Proxy & API Origin Protection ---
+const ALLOWED_MEDIA_HOST_RE = /^([a-z0-9-]+\.)*(saavncdn\.com|ytimg\.com|googlevideo\.com|jiosaavn\.com)$|^images\.unsplash\.com$/i;
+
+function isAllowedMediaHost(rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
+    return ALLOWED_MEDIA_HOST_RE.test(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
+function toBase64Url(bytesOrStr) {
+  const bytes = typeof bytesOrStr === 'string' ? new TextEncoder().encode(bytesOrStr) : new Uint8Array(bytesOrStr);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64UrlToString(b64u) {
+  const b64 = b64u.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64u.length + 3) % 4);
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+function getMediaSecret(env) {
+  return env?.JWT_SECRET || env?.ADMIN_ACCESS_KEY || env?.NEON_DATABASE_URL || 'nsm-media-proxy-v1';
+}
+
+async function hmacSignBase64Url(secret, payload) {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sigBuf = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload));
+  return toBase64Url(sigBuf).slice(0, 24);
+}
+
+async function signMediaToken(env, rawUrl, kind = 'img', ttlSec = 14400) {
+  const exp = Math.floor(Date.now() / 1000) + ttlSec;
+  const payload = toBase64Url(JSON.stringify({ u: rawUrl, k: kind, e: exp }));
+  const sig = await hmacSignBase64Url(getMediaSecret(env), payload);
+  return `${payload}.${sig}`;
+}
+
+async function verifyMediaToken(env, token, expectedKind) {
+  if (!token || typeof token !== 'string') return null;
+  const dotIdx = token.indexOf('.');
+  if (dotIdx <= 0) return null;
+  const payload = token.slice(0, dotIdx);
+  const sig = token.slice(dotIdx + 1);
+  if (!payload || !sig) return null;
+  try {
+    const expectedSig = await hmacSignBase64Url(getMediaSecret(env), payload);
+    if (sig !== expectedSig) return null;
+    const data = JSON.parse(fromBase64UrlToString(payload));
+    if (!data || data.k !== expectedKind) return null;
+    if (!data.e || data.e < Math.floor(Date.now() / 1000)) return null;
+    if (!isAllowedMediaHost(data.u)) return null;
+    return data.u;
+  } catch {
+    return null;
+  }
+}
+
+async function toProxyAudioUrl(env, rawUrl) {
+  if (!rawUrl || !String(rawUrl).startsWith('http')) return rawUrl || '';
+  if (!isAllowedMediaHost(rawUrl)) return '';
+  return `/api/media/stream?t=${encodeURIComponent(await signMediaToken(env, rawUrl, 'audio', 14400))}`;
+}
+
+async function toProxyImageUrl(env, rawUrl) {
+  if (!rawUrl || !String(rawUrl).startsWith('http')) return rawUrl || '';
+  if (!isAllowedMediaHost(rawUrl)) return '';
+  return `/api/media/img?t=${encodeURIComponent(await signMediaToken(env, rawUrl, 'img', 86400))}`;
+}
+
+function isTrustedAppRequest(c) {
+  const origin = c.req.header('origin') || '';
+  const referer = c.req.header('referer') || '';
+  const checkUrl = (val) => {
+    if (!val) return false;
+    try {
+      const u = new URL(val);
+      return ALLOWED_ORIGINS.includes(u.origin) ||
+        u.hostname === 'nonstopmusic.in' ||
+        u.hostname.endsWith('.nonstopmusic.in') ||
+        u.hostname === 'localhost' ||
+        u.hostname === '127.0.0.1';
+    } catch {
+      return false;
+    }
+  };
+  return checkUrl(origin) || checkUrl(referer);
+}
+
+const protectedCatalogPaths = [
+  '/api/search',
+  '/api/recommendations',
+  '/api/v1/search',
+  '/api/v1/stream/*',
+  '/api/song/*',
+  '/api/yt/*'
+];
+for (const p of protectedCatalogPaths) {
+  app.use(p, async (c, next) => {
+    if (!isTrustedAppRequest(c)) {
+      return c.json({ error: 'Forbidden: direct API access restricted' }, 403);
+    }
+    await next();
+  });
+}
+
+app.get('/api/media/stream', async (c) => {
+  const token = (c.req.query('t') || '').trim();
+  const targetUrl = await verifyMediaToken(c.env, token, 'audio');
+  if (!targetUrl) return c.json({ error: 'Invalid or expired media token' }, 403);
+
+  const rangeHeader = c.req.header('range');
+  const fetchHeaders = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', Accept: '*/*' };
+  if (rangeHeader) fetchHeaders['Range'] = rangeHeader;
+
+  try {
+    const upstream = await fetch(targetUrl, { headers: fetchHeaders, signal: AbortSignal.timeout(12000) });
+    if (!upstream.ok && upstream.status !== 206) return c.text('Upstream media error', 502);
+
+    const headers = new Headers();
+    headers.set('Content-Type', upstream.headers.get('content-type') || 'audio/mp4');
+    headers.set('Accept-Ranges', 'bytes');
+    headers.set('Cache-Control', 'private, max-age=3600');
+    headers.set('X-Robots-Tag', 'noindex');
+    const cl = upstream.headers.get('content-length');
+    if (cl) headers.set('Content-Length', cl);
+    const cr = upstream.headers.get('content-range');
+    if (cr) headers.set('Content-Range', cr);
+
+    return new Response(upstream.body, { status: upstream.status, headers });
+  } catch {
+    return c.text('Media stream timeout', 504);
+  }
+});
+
+app.get('/api/media/img', async (c) => {
+  const token = (c.req.query('t') || '').trim();
+  const targetUrl = await verifyMediaToken(c.env, token, 'img');
+  if (!targetUrl) return c.text('Forbidden', 403);
+
+  const cache = typeof caches !== 'undefined' ? caches.default : null;
+  const cacheKey = new Request(c.req.url, { method: 'GET' });
+  if (cache) {
+    const cached = await cache.match(cacheKey);
+    if (cached) return cached;
+  }
+
+  try {
+    const upstream = await fetch(targetUrl, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', Accept: 'image/*,*/*' },
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!upstream.ok) return c.text('Image unavailable', 404);
+
+    const headers = new Headers();
+    headers.set('Content-Type', upstream.headers.get('content-type') || 'image/jpeg');
+    headers.set('Cache-Control', 'public, max-age=86400');
+    headers.set('X-Robots-Tag', 'noindex');
+    const res = new Response(upstream.body, { status: 200, headers });
+    if (cache) {
+      try { c.executionCtx.waitUntil(cache.put(cacheKey, res.clone())); } catch {}
+    }
+    return res;
+  } catch {
+    return c.text('Image timeout', 504);
+  }
+});
+
 async function hashPassword(password) {
   const salt = randomHex(16);
   const hash = await sha256Hex(password + salt);
@@ -943,7 +1124,7 @@ app.get('/api/v1/stream/resolve', async (c) => {
       if (fullUrl) {
         return c.json({
           success: true,
-          url: fullUrl,
+          url: await toProxyAudioUrl(c.env, fullUrl),
           duration: parseInt(first.duration, 10) || 210,
           song: first.song ? first.song.replace(/&quot;/g, '"').replace(/&amp;/g, '&') : '',
           artist: first.primary_artists,
@@ -961,7 +1142,7 @@ app.get('/api/v1/stream/resolve', async (c) => {
     const first = (auraJson.results || [])[0];
     if (first && first.encrypted_media_url) {
       const fullUrl = decryptSaavnMedia(first.encrypted_media_url);
-      if (fullUrl) return c.json({ success: true, url: fullUrl, duration: parseInt(first.duration, 10) || 210, bitrate: '320kbps' });
+      if (fullUrl) return c.json({ success: true, url: await toProxyAudioUrl(c.env, fullUrl), duration: parseInt(first.duration, 10) || 210, bitrate: '320kbps' });
     }
   } catch (e) {}
 
@@ -985,13 +1166,16 @@ app.get('/api/v1/search', async (c) => {
     });
     const json = await apiRes.json();
     if (json.results && Array.isArray(json.results)) {
-      externalTracks = json.results.map(item => {
+      externalTracks = await Promise.all(json.results.map(async item => {
         const fullAudioUrl = decryptSaavnMedia(item.encrypted_media_url);
-        const img = (item.image || '').replace('150x150', '500x500').replace('50x50', '500x500').replace('.webp', '.jpg');
+        const rawImg = (item.image || '').replace('150x150', '500x500').replace('50x50', '500x500').replace('.webp', '.jpg');
+        const img = await toProxyImageUrl(c.env, rawImg);
         const songTitle = (item.song || item.title || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;/g, "'");
         const artist = item.primary_artists || item.singers || 'Artist';
         const albumName = item.album ? item.album.replace(/&quot;/g, '"').replace(/&amp;/g, '&') : songTitle;
-        const directStream = fullAudioUrl || `/api/yt/stream?id=${encodeURIComponent(item.id || '')}&q=${encodeURIComponent(songTitle + ' ' + artist)}`;
+        const directStream = fullAudioUrl
+          ? await toProxyAudioUrl(c.env, fullAudioUrl)
+          : `/api/yt/stream?id=${encodeURIComponent(item.id || '')}&q=${encodeURIComponent(songTitle + ' ' + artist)}`;
         return {
           id: item.id,
           name: songTitle,
@@ -1008,7 +1192,7 @@ app.get('/api/v1/search', async (c) => {
           bitrate: '320kbps',
           language: item.language
         };
-      });
+      }));
     }
   } catch (e) {}
 
@@ -1021,11 +1205,14 @@ app.get('/api/v1/search', async (c) => {
       if (auraRes.ok) {
         const auraTracks = await auraRes.json();
         if (Array.isArray(auraTracks)) {
-          externalTracks = auraTracks.map(item => {
+          externalTracks = await Promise.all(auraTracks.map(async item => {
             const title = item.name || item.title || '';
             const artist = item.artist || 'Artist';
-            const img = item.image || item.rawImage || item.thumbnail || '';
-            const directStream = item.streamUrl && item.streamUrl.startsWith('http') ? item.streamUrl : `/api/yt/stream?id=${encodeURIComponent(item.id || item.videoId || '')}&q=${encodeURIComponent(title + ' ' + artist)}`;
+            const rawImg = item.image || item.rawImage || item.thumbnail || '';
+            const img = await toProxyImageUrl(c.env, rawImg);
+            const directStream = item.streamUrl && item.streamUrl.startsWith('http')
+              ? await toProxyAudioUrl(c.env, item.streamUrl)
+              : `/api/yt/stream?id=${encodeURIComponent(item.id || item.videoId || '')}&q=${encodeURIComponent(title + ' ' + artist)}`;
             return {
               id: item.id || item.videoId || randomHex(4),
               name: title,
@@ -1041,7 +1228,7 @@ app.get('/api/v1/search', async (c) => {
               streamUrl: directStream,
               bitrate: '320kbps'
             };
-          });
+          }));
         }
       }
     } catch (e) {}
@@ -1196,7 +1383,7 @@ app.get('/api/search', async (c) => {
   const q = (c.req.query('q') || '').trim();
   if (!q) return c.json({ results: [], songs: [] });
 
-  const cacheKey = 'v4:' + q.toLowerCase();
+  const cacheKey = 'v5:' + q.toLowerCase();
   const cached = searchServerCache.get(cacheKey);
   if (cached && Date.now() - cached.timestamp < SEARCH_CACHE_TTL) {
     return c.json({ results: cached.results, songs: cached.results });
@@ -1239,19 +1426,23 @@ app.get('/api/search', async (c) => {
             }).then(r => (r.ok ? r.json() : null)).catch(() => null)
           );
           const detailJsons = await Promise.all(detailPromises);
-          detailJsons.forEach((dJson, idx) => {
-            if (!dJson) return;
+          for (let idx = 0; idx < detailJsons.length; idx++) {
+            const dJson = detailJsons[idx];
+            if (!dJson) continue;
             const pid = topPids[idx];
             const item = dJson[pid] || Object.values(dJson)[0];
-            if (!item || (!item.song && !item.title)) return;
+            if (!item || (!item.song && !item.title)) continue;
             const fullAudioUrl = decryptSaavnMedia(item.encrypted_media_url);
-            const img = (item.image || '').replace('150x150', '500x500').replace('50x50', '500x500').replace('.webp', '.jpg');
+            const rawImg = (item.image || '').replace('150x150', '500x500').replace('50x50', '500x500').replace('.webp', '.jpg');
+            const img = await toProxyImageUrl(c.env, rawImg);
             const songTitle = (item.song || item.title || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;/g, "'");
             const artist = item.primary_artists || item.singers || 'Artist';
             const albumName = item.album ? item.album.replace(/&quot;/g, '"').replace(/&amp;/g, '&') : songTitle;
-            const directStream = fullAudioUrl || `/api/yt/stream?id=${encodeURIComponent(item.id || '')}&q=${encodeURIComponent(songTitle + ' ' + artist)}`;
+            const directStream = fullAudioUrl
+              ? await toProxyAudioUrl(c.env, fullAudioUrl)
+              : `/api/yt/stream?id=${encodeURIComponent(item.id || '')}&q=${encodeURIComponent(songTitle + ' ' + artist)}`;
             addSong({ id: item.id, title: songTitle, name: songTitle, artist, album: albumName, language: (item.language || '').toLowerCase(), duration: parseInt(item.duration, 10) || 210, thumbnail: img, image: img, streamUrl: directStream, src: directStream, isTopAutocomplete: true });
-          });
+          }
         }
       } catch (e) {}
     }
@@ -1260,15 +1451,18 @@ app.get('/api/search', async (c) => {
       try {
         const json = await saavnRes.value.json();
         if (json.results && Array.isArray(json.results)) {
-          json.results.forEach(item => {
+          for (const item of json.results) {
             const fullAudioUrl = decryptSaavnMedia(item.encrypted_media_url);
-            const img = (item.image || '').replace('150x150', '500x500').replace('50x50', '500x500').replace('.webp', '.jpg');
+            const rawImg = (item.image || '').replace('150x150', '500x500').replace('50x50', '500x500').replace('.webp', '.jpg');
+            const img = await toProxyImageUrl(c.env, rawImg);
             const songTitle = (item.song || item.title || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;/g, "'");
             const artist = item.primary_artists || item.singers || 'Artist';
             const albumName = item.album ? item.album.replace(/&quot;/g, '"').replace(/&amp;/g, '&') : songTitle;
-            const directStream = fullAudioUrl || `/api/yt/stream?id=${encodeURIComponent(item.id || '')}&q=${encodeURIComponent(songTitle + ' ' + artist)}`;
+            const directStream = fullAudioUrl
+              ? await toProxyAudioUrl(c.env, fullAudioUrl)
+              : `/api/yt/stream?id=${encodeURIComponent(item.id || '')}&q=${encodeURIComponent(songTitle + ' ' + artist)}`;
             addSong({ id: item.id, title: songTitle, name: songTitle, artist, album: albumName, language: (item.language || '').toLowerCase(), duration: parseInt(item.duration, 10) || 210, thumbnail: img, image: img, streamUrl: directStream, src: directStream });
-          });
+          }
         }
       } catch (e) {}
     }
@@ -1280,8 +1474,11 @@ app.get('/api/search', async (c) => {
           for (const item of auraTracks) {
             const title = item.name || item.title || '';
             const artist = item.artist || 'Artist';
-            const img = item.image || item.rawImage || item.thumbnail || '';
-            const directStream = item.streamUrl && item.streamUrl.startsWith('http') ? item.streamUrl : `/api/yt/stream?id=${encodeURIComponent(item.id || item.videoId || '')}&q=${encodeURIComponent(title + ' ' + artist)}`;
+            const rawImg = item.image || item.rawImage || item.thumbnail || '';
+            const img = await toProxyImageUrl(c.env, rawImg);
+            const directStream = item.streamUrl && item.streamUrl.startsWith('http')
+              ? await toProxyAudioUrl(c.env, item.streamUrl)
+              : `/api/yt/stream?id=${encodeURIComponent(item.id || item.videoId || '')}&q=${encodeURIComponent(title + ' ' + artist)}`;
             addSong({ id: item.id || item.videoId || randomHex(4), title, name: title, artist, album: item.album || title, duration: typeof item.duration === 'number' ? item.duration : (parseInt(item.duration, 10) || 210), thumbnail: img, image: img, streamUrl: directStream, src: directStream });
           }
         }
@@ -1339,7 +1536,7 @@ app.get('/api/song/:id/stream', async (c) => {
     const song = json[id] || Object.values(json)[0];
     if (song && song.encrypted_media_url) {
       const streamUrl = decryptSaavnMedia(song.encrypted_media_url);
-      if (streamUrl) return c.json({ status: 'success', streamUrl });
+      if (streamUrl) return c.json({ status: 'success', streamUrl: await toProxyAudioUrl(c.env, streamUrl) });
     }
   } catch (e) {}
   return c.json({ status: 'error', message: 'Stream not found' });
@@ -1457,7 +1654,7 @@ app.get('/api/yt/resolve', async (c) => {
   const q = (c.req.query('q') || '').trim();
   if (!id && !q) return c.json({ error: 'id or q required' }, 400);
   const url = await resolveStreamUrlInternal(id, q);
-  if (url) return c.json({ url });
+  if (url) return c.json({ url: await toProxyAudioUrl(c.env, url) });
   return c.json({ error: 'Stream not found' }, 404);
 });
 
@@ -1479,8 +1676,8 @@ app.get('/api/yt/stream', async (c) => {
   const headers = new Headers();
   headers.set('Content-Type', upstream.headers.get('content-type') || 'audio/mpeg');
   headers.set('Accept-Ranges', 'bytes');
-  headers.set('Cache-Control', 'public, max-age=3600');
-  headers.set('Access-Control-Allow-Origin', '*');
+  headers.set('Cache-Control', 'private, max-age=3600');
+  headers.set('X-Robots-Tag', 'noindex');
   const cl = upstream.headers.get('content-length');
   if (cl) headers.set('Content-Length', cl);
   const cr = upstream.headers.get('content-range');
@@ -1590,12 +1787,15 @@ app.get('/api/recommendations', async (c) => {
   const allowSouthIndian = SOUTH_INDIAN_LANGS.has(rawLang);
   const primaryArtist = (artist.split(/[,&]/)[0] || '').trim();
 
-  const mapSaavnItem = (item) => {
-    const img = (item.image || '').replace('150x150', '500x500').replace('50x50', '500x500').replace('.webp', '.jpg');
+  const mapSaavnItem = async (item) => {
+    const rawImg = (item.image || '').replace('150x150', '500x500').replace('50x50', '500x500').replace('.webp', '.jpg');
+    const img = await toProxyImageUrl(c.env, rawImg);
     const songTitle = (item.song || item.title || '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;/g, "'");
     const a = item.primary_artists || item.singers || 'Artist';
-    let directStream = item.encrypted_media_url ? decryptSaavnMedia(item.encrypted_media_url) : '';
-    if (!directStream) directStream = `/api/yt/stream?id=${encodeURIComponent(item.id || '')}&q=${encodeURIComponent(songTitle + ' ' + a)}`;
+    const rawStream = item.encrypted_media_url ? decryptSaavnMedia(item.encrypted_media_url) : '';
+    const directStream = rawStream
+      ? await toProxyAudioUrl(c.env, rawStream)
+      : `/api/yt/stream?id=${encodeURIComponent(item.id || '')}&q=${encodeURIComponent(songTitle + ' ' + a)}`;
     return {
       id: item.id,
       title: songTitle,
@@ -1700,11 +1900,11 @@ app.get('/api/recommendations', async (c) => {
     const [artRes, mixRes] = await Promise.allSettled(fetches);
     if (artRes.status === 'fulfilled' && artRes.value && artRes.value.ok) {
       const j = await artRes.value.json();
-      if (Array.isArray(j?.results)) artistTracks = j.results.map(mapSaavnItem);
+      if (Array.isArray(j?.results)) artistTracks = await Promise.all(j.results.map(mapSaavnItem));
     }
     if (mixRes.status === 'fulfilled' && mixRes.value && mixRes.value.ok) {
       const j = await mixRes.value.json();
-      if (Array.isArray(j?.results)) langMixTracks = j.results.map(mapSaavnItem);
+      if (Array.isArray(j?.results)) langMixTracks = await Promise.all(j.results.map(mapSaavnItem));
     }
   } catch (e) {}
 
@@ -1723,13 +1923,16 @@ app.get('/api/recommendations', async (c) => {
       if (auraRes.ok) {
         const auraTracks = await auraRes.json();
         if (Array.isArray(auraTracks)) {
-          artistTracks = auraTracks.map(item => {
+          artistTracks = await Promise.all(auraTracks.map(async item => {
             const tTitle = item.name || item.title || '';
             const tArtist = item.artist || 'Artist';
-            const img = item.image || item.rawImage || item.thumbnail || '';
-            const stream = item.streamUrl || `/api/yt/stream?id=${encodeURIComponent(item.id || item.videoId || '')}&q=${encodeURIComponent(tTitle + ' ' + tArtist)}`;
+            const rawImg = item.image || item.rawImage || item.thumbnail || '';
+            const img = await toProxyImageUrl(c.env, rawImg);
+            const stream = item.streamUrl && item.streamUrl.startsWith('http')
+              ? await toProxyAudioUrl(c.env, item.streamUrl)
+              : `/api/yt/stream?id=${encodeURIComponent(item.id || item.videoId || '')}&q=${encodeURIComponent(tTitle + ' ' + tArtist)}`;
             return { id: item.id || item.videoId || randomHex(4), title: tTitle, name: tTitle, artist: tArtist, artists: [{ name: tArtist }], album: item.album || tTitle, language: detectedLang, duration: typeof item.duration === 'number' ? item.duration : (parseInt(item.duration, 10) || 210), thumbnail: img, image: img, streamUrl: stream, src: stream };
-          });
+          }));
         }
       }
     } catch (e) {}
