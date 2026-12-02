@@ -364,33 +364,20 @@ class MochyAudioEngine {
     }
 
     try {
-      const canUsePreloaded = this.preloadedTrack &&
-        String(this.preloadedTrack.id) === String(track.id) &&
-        this.preloader.src &&
-        this.preloader.readyState >= 2;
-
-      if (canUsePreloaded) {
-        const oldDeck = this.audio;
-        this.audio = this.preloader;
-        this.preloader = oldDeck;
-        this.preloadedTrack = null;
-        this.audio.volume = 1.0;
-        this.audio.muted = false;
-        this.audio.currentTime = 0;
-        const p = this.audio.play();
-        if (p !== undefined) await p;
-        try { oldDeck.pause(); oldDeck.volume = 0; } catch (e) {}
-      } else {
-        this.audio.volume = 1.0;
-        this.audio.muted = false;
-        // Do NOT call this.audio.pause() before swapping src — keeps Android AudioFocus & background session alive!
-        this.audio.src = streamUrl;
-        const p = this.audio.play();
-        if (p !== undefined) {
-          await p;
-        }
+      // Always keep playback on the single primary this.audio element so Android MediaSession lockscreen banner never detaches!
+      this.preloadedTrack = null;
+      this.audio.volume = 1.0;
+      this.audio.muted = false;
+      // Do NOT call this.audio.pause() before swapping src — keeps Android AudioFocus & background session alive!
+      this.audio.src = streamUrl;
+      const p = this.audio.play();
+      if (p !== undefined) {
+        await p;
       }
       this.isTransitioning = false;
+      this._initMediaSession();
+      this._updateMediaSessionMetadata(track);
+      this._updateMediaSessionState('playing');
       this._updatePositionState();
       if (this.playSequenceId !== currentSeq) {
         return;

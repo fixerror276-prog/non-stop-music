@@ -310,18 +310,19 @@
             var btn = document.getElementById('nsm-battery-close');
             if (!box) return;
             if (btn) btn.onclick = function () { box.style.display = 'none'; try { localStorage.setItem('nsm_battery_notice_dismissed', '1'); } catch (e) {} };
-            var isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
             if (navigator.getBattery) {
               navigator.getBattery().then(function (b) {
                 var check = function () {
-                  if (!b.charging && (b.level <= 0.25 || isMobile)) box.style.display = 'flex';
+                  if (!b.charging && b.level <= 0.20) {
+                    box.style.display = 'flex';
+                  } else {
+                    box.style.display = 'none';
+                  }
                 };
                 check();
                 b.addEventListener('levelchange', check);
                 b.addEventListener('chargingchange', check);
-              }).catch(function () { if (isMobile) box.style.display = 'flex'; });
-            } else if (isMobile) {
-              box.style.display = 'flex';
+              }).catch(function () {});
             }
           } catch (e) {}
         })();
