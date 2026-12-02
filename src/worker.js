@@ -2178,19 +2178,8 @@ app.post('/api/recommendations', async (c) => {
       }
     }
   } else {
-    // Mix mode: 1-2 tracks from same artist first, then switch to other artists in same language!
-    let sameArtistAdded = 0;
+    // Smart Mix mode: keep the same mood/language vibe, switch to fresh artists immediately (avoid repeating same singer)
     const primaryLow = primaryArtist.toLowerCase();
-    for (const s of artistTracks) {
-      if (sameArtistAdded >= 2) break;
-      if (!isAllowedTrack(s)) continue;
-      if (!primaryLow || (s.artist || '').toLowerCase().includes(primaryLow)) {
-        seenTitleKeys.add(getBaseTitleServer(s.title));
-        cleanResults.push(s);
-        sameArtistAdded++;
-      }
-    }
-    // Now add same-language mix tracks from other artists
     for (const s of langMixTracks) {
       if (!isAllowedTrack(s)) continue;
       if (primaryLow && (s.artist || '').toLowerCase().includes(primaryLow)) continue;
@@ -2198,12 +2187,14 @@ app.post('/api/recommendations', async (c) => {
       cleanResults.push(s);
       if (cleanResults.length >= 20) break;
     }
-    // Fill remaining if needed from artistTracks
-    for (const s of artistTracks) {
-      if (cleanResults.length >= 20) break;
-      if (!isAllowedTrack(s)) continue;
-      seenTitleKeys.add(getBaseTitleServer(s.title));
-      cleanResults.push(s);
+    // Only fill from artistTracks if langMixTracks yielded fewer than 10 tracks
+    if (cleanResults.length < 10) {
+      for (const s of artistTracks) {
+        if (cleanResults.length >= 20) break;
+        if (!isAllowedTrack(s)) continue;
+        seenTitleKeys.add(getBaseTitleServer(s.title));
+        cleanResults.push(s);
+      }
     }
   }
 

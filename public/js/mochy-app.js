@@ -3757,9 +3757,10 @@
     if (btnQMix) {
       btnQMix.addEventListener('click', () => {
         state.searchQueueMode = 'mix';
+        state.isShuffle = false;
         try { localStorage.setItem('mochy_search_queue_mode', 'mix'); } catch (e) {}
         syncQueueModeUI();
-        if (window.showToast) window.showToast('Smart Search: 1-2 songs then same-language hits');
+        if (window.showToast) window.showToast('Smart Search: Same vibe & mood, fresh singers next');
         if (state.currentTrack) loadSimilarTasteQueue(state.currentTrack);
       });
     }
