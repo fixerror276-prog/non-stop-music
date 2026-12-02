@@ -27,10 +27,26 @@
     "@context": "https://schema.org",
     "@graph": [
       {
+        "@type": "Organization",
+        "name": "Non Stop Music",
+        "alternateName": ["nonstopmusic.in", "NonStopMusic"],
+        "url": "https://nonstopmusic.in/",
+        "logo": "https://nonstopmusic.in/app-icons/icon-13.jpg",
+        "sameAs": [
+          "https://instagram.com/pankaj_hr03"
+        ]
+      },
+      {
         "@type": "WebSite",
         "name": "Non Stop Music",
+        "alternateName": "nonstopmusic.in",
         "url": "https://nonstopmusic.in/",
-        "description": "Stream unlimited Bollywood, Punjabi, Haryanvi, Romantic, Lo-Fi & Party music in 320kbps HD with synced lyrics and smart taste radio."
+        "description": "Stream unlimited Bollywood, Punjabi, Haryanvi, Romantic, Lo-Fi & Party music in 320kbps HD with synced lyrics and smart taste radio.",
+        "potentialAction": {
+          "@type": "SearchAction",
+          "target": "https://nonstopmusic.in/?q={search_term_string}",
+          "query-input": "required name=search_term_string"
+        }
       },
       {
         "@type": "WebApplication",
@@ -492,6 +508,19 @@
         <div class="infinite-spinner"></div>
         <span style="font-size:0.78rem; color:#9ca3af; font-weight:600;">Loading fresh recommendations...</span>
       </div>
+
+      <!-- Brand & SEO Info Footer -->
+      <footer class="nsm-seo-footer" style="margin:24px 14px 110px; padding:18px 16px; border-radius:16px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07); color:#9ca3af; font-size:0.8rem; line-height:1.6;">
+        <h2 style="font-size:0.95rem; font-weight:800; color:#ffffff; margin-bottom:8px;">Non Stop Music (nonstopmusic.in) — Free 320kbps Ad-Free Music Streaming</h2>
+        <p style="margin-bottom:10px;">
+          Stream unlimited Bollywood Romantic hits, Punjabi trending anthems, Haryanvi top tracks, Sad heartbreak melodies, Party club bangers, and Chill Lo-Fi vibes in crisp 320kbps HD audio with zero ads. Non Stop Music features Smart Taste Radio, real-time synced lyrics, dual-deck gapless playback, lockscreen media controls, custom playlists, and instant WebAPK installation on Android, iOS, and desktop.
+        </p>
+        <div style="display:flex; flex-wrap:wrap; gap:14px; font-weight:600;">
+          <a href="/faq.html" style="color:#e2e8f0; text-decoration:none;">FAQ &amp; Help</a>
+          <a href="/privacy.html" style="color:#e2e8f0; text-decoration:none;">Privacy Policy</a>
+          <a href="/terms.html" style="color:#e2e8f0; text-decoration:none;">Terms of Service</a>
+        </div>
+      </footer>
     </main>
 
     <!-- ==========================================================================
