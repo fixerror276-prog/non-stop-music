@@ -1552,7 +1552,9 @@ function calculateSongRelevanceScore(song, query) {
 function getBaseTitleServer(title) {
   return (title || '')
     .toLowerCase()
-    .replace(/\s*[\(\[]\s*(sped\s*up|slowed[\s&+]*reverb|slowed|reverb|lofi|lo-fi|remix|hip\s*hop\s*mix|club\s*mix|dance\s*mix|mashup|extended|acoustic|unplugged|live\s*version|8d|bass\s*boosted|karaoke|cover|instrumental|ost|from\s+[^)]*|feat\.?\s+[^)]*)[^\)\]]*/gi, '')
+    .replace(/\s*[\(\[]\s*(sped\s*up|slowed[\s&+]*reverb|slowed|reverb|reverse|lofi|lo-fi|remix|reprise|hip\s*hop\s*mix|club\s*mix|dance\s*mix|mashup|extended|acoustic|unplugged|live\s*version|8d|bass\s*boosted|karaoke|cover|instrumental|ost|from\s+[^)]*|feat\.?\s+[^)]*)[^\)\]]*/gi, '')
+    .replace(/\s*[-–—|]\s*(sped\s*up|slowed|reverb|reverse|lofi|lo-fi|remix|reprise|acoustic|unplugged|mashup|8d|bass\s*boosted|lofi\s*flip|flip|edit|version).*/gi, '')
+    .replace(/\b(sped\s*up|slowed\s*[+&]?\s*reverb|slowed|reverb|reverse|lofi\s*flip|lo-fi|lofi|bass\s*boosted|8d\s*audio|reprise|unplugged|acoustic|mashup|remix)\b/gi, '')
     .replace(/\s+from\s+["']?[^"']+["']?/gi, '')
     .replace(/\s+(feat\.?|ft\.?)\s+.*/gi, '')
     .replace(/[\(\[\]\)]/g, '')
@@ -2150,9 +2152,12 @@ app.post('/api/recommendations', async (c) => {
   const seedKey = getBaseTitleServer(title);
   if (seedKey) seenTitleKeys.add(seedKey);
 
+  const seedIsAltVersion = /\b(slowed|reverb|reverse|sped up|lofi|lo-fi|remix|mashup|8d|bass boosted)\b/i.test(title);
+
   const isAllowedTrack = (s) => {
     const key = getBaseTitleServer(s.title);
     if (!key || seenTitleKeys.has(key)) return false;
+    if (seedKey && seedKey.length >= 5 && (key.startsWith(seedKey) || seedKey.startsWith(key))) return false;
     const sLang = (s.language || '').toLowerCase();
     const fullMeta = `${s.title || ''} ${s.artist || ''} ${s.album || ''}`.toLowerCase();
     // Strictly block Tamil/Telugu/Malayalam/Kannada from auto recommendations unless seed song itself is South Indian
@@ -2162,10 +2167,12 @@ app.post('/api/recommendations', async (c) => {
     if (mode !== 'artist' && detectedLang === 'punjabi' && sLang && sLang !== 'punjabi' && sLang !== 'hindi') return false;
     // Block covers, small-creator recreates, karaoke, ringtone, 8D, instrumental, status tracks
     if (fullMeta.match(/\b(cover|recreate|recreated|karaoke|ringtone|8d audio|8d|instrumental|bgm|whatsapp status|tribute|female cover|male cover)\b/)) return false;
+    // Globally block slowed/reverb/reverse/lofi/sped-up/remix edits in autoplay unless user explicitly played one
+    if (!seedIsAltVersion && fullMeta.match(/\b(slowed|reverb|reverse|sped up|lofi|lo-fi|lofi flip|bass boosted|mashup|club mix|dance mix|dj |remix)\b/)) return false;
     // Block devotional/mythological tracks unless user is listening to devotional music
     if (!isDevotionalContext && fullMeta.match(/chalisa|bhajan|aarti|amritwani|gayatri|stotram|katha|jaap|mantra|shlok|ramayana|jai jai ram|mangal rang|bhakti|devotional|hanuman/)) return false;
-    // When listening to romantic/soft songs, block loud party/DJ/remix/item tracks
-    if (isRomanticOrSoftSeed && fullMeta.match(/afro house|daddy cool|afghan jalebi|club mix|dance mix|remix|mashup|dj |bass boosted|sped up|slowed|lofi|lo-fi|bhojpuri|item|badshah|honey singh|tony kakkar|mika singh/)) return false;
+    // When listening to romantic/soft songs, block loud party/DJ/item tracks
+    if (isRomanticOrSoftSeed && fullMeta.match(/afro house|daddy cool|afghan jalebi|bhojpuri|item|badshah|honey singh|tony kakkar|mika singh/)) return false;
     return true;
   };
 

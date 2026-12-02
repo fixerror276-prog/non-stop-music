@@ -496,11 +496,14 @@
       if (recs.length > 0) {
         // Filter out current song, South Indian tracks (unless seed is South Indian), & deduplicate by base title
         const currentTitleKey = getBaseTitleKey(currentSong.title) || (currentSong.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const seedIsAlt = /\b(slowed|reverb|reverse|sped up|lofi|lo-fi|remix|mashup|8d|bass boosted)\b/i.test(currentSong.title || '');
         const seen = new Set([String(currentSong.id), currentTitleKey]);
         const cleanRecs = [];
         for (const r of recs) {
           if (!allowSouth && SOUTH_INDIAN_LANGS_CLIENT.has((r.language || '').toLowerCase())) continue;
           const tKey = getBaseTitleKey(r.title) || (r.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          if (!seedIsAlt && /\b(slowed|reverb|reverse|sped up|lofi|lo-fi|remix|mashup|8d|bass boosted|cover|karaoke)\b/i.test(`${r.title || ''} ${r.album || ''}`)) continue;
+          if (currentTitleKey && currentTitleKey.length >= 5 && tKey && (tKey.startsWith(currentTitleKey) || currentTitleKey.startsWith(tKey))) continue;
           if (!seen.has(String(r.id)) && !seen.has(tKey)) {
             seen.add(String(r.id));
             seen.add(tKey);
@@ -1019,7 +1022,9 @@
   function getBaseTitleKey(title) {
     return (title || '')
       .toLowerCase()
-      .replace(/\s*[\(\[]\s*(sped\s*up|slowed|reverb|slowed\s*[\+&]\s*reverb|lofi|lo-fi|chillhop|remix|hip\s*hop\s*mix|club\s*mix|dance\s*mix|afro\s*house|dj\s*\w+|karaoke|cover|tribute|instrumental|8d\s*audio|bass\s*boosted|mashup|extended|acoustic|unplugged|live|ost|from\b.*|feat\b.*)[^\)\]]*/gi, '')
+      .replace(/\s*[\(\[]\s*(sped\s*up|slowed|reverb|reverse|slowed\s*[\+&]\s*reverb|lofi|lo-fi|chillhop|remix|reprise|hip\s*hop\s*mix|club\s*mix|dance\s*mix|afro\s*house|dj\s*\w+|karaoke|cover|tribute|instrumental|8d\s*audio|bass\s*boosted|mashup|extended|acoustic|unplugged|live|ost|from\b.*|feat\b.*)[^\)\]]*/gi, '')
+      .replace(/\s*[-–—|]\s*(sped\s*up|slowed|reverb|reverse|lofi|lo-fi|remix|reprise|acoustic|unplugged|mashup|8d|bass\s*boosted|lofi\s*flip|flip|edit|version).*/gi, '')
+      .replace(/\b(sped\s*up|slowed\s*[+&]?\s*reverb|slowed|reverb|reverse|lofi\s*flip|lo-fi|lofi|bass\s*boosted|8d\s*audio|reprise|unplugged|acoustic|mashup|remix)\b/gi, '')
       .replace(/[\(\[\]\)]/g, '')
       .replace(/[^a-z0-9]/g, '');
   }
