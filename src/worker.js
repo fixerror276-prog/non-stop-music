@@ -1011,7 +1011,7 @@ app.post('/api/v1/auth/register/send-otp', async (c) => {
   const cleanEmail = email.trim().toLowerCase();
   const cleanName = sanitizeText(name, 80);
   const existing = await AuthStore.findUserByEmail(c.env, cleanEmail);
-  if (existing) return c.json({ status: 'error', message: 'Unable to register with these details. Please sign in or reset password.' }, 400);
+  if (existing) return c.json({ status: 'error', message: 'Unable to register with these details. Please sign in or reset password.' }, 422);
 
   const pending = await AuthStore.getOtp(c.env, 'reg:' + cleanEmail);
   if (pending && Date.now() < pending.resendAllowedAt) {

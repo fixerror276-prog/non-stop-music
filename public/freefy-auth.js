@@ -899,14 +899,14 @@
         pendingPassword = password;
         pendingOtpMode = 'register';
         openAuthModal('otp');
-      } else if (res.status === 422 || /already exists/i.test(data.message || '')) {
+      } else if (res.status === 422 || res.status === 409 || /already exists|sign in or reset/i.test(data.message || '')) {
         pendingEmail = email;
         openAuthModal('signin');
         const se = document.getElementById('signin-email');
         const sp = document.getElementById('signin-password');
         if (se) se.value = email;
         if (sp) sp.focus();
-        showAlert('Account already exists! Enter your password to sign in, or click Forgot password.', 'error');
+        showAlert('Account already registered! Enter your password to sign in, or use Forgot password.', 'error');
       } else {
         showAlert(data.message || 'Could not send verification code.', 'error');
       }
