@@ -188,7 +188,7 @@
 
     // Fast initial restoration of last played track to prevent UI flash
     try {
-      const lp = JSON.parse(localStorage.getItem('mochy_last_played'));
+      const lp = JSON.parse(localStorage.getItem('mochy_last_played')) || (JSON.parse(localStorage.getItem('mochy_history') || '[]')[0]);
       if (lp) {
         document.addEventListener('DOMContentLoaded', () => {
           const c = document.getElementById('mini-player-cover');

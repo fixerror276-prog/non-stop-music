@@ -1361,6 +1361,31 @@
   // Load Home Content
   async function loadHome() {
     try {
+      // 0. Immediately restore last played track into mini player, full modal & MochyAudio before network calls
+      const initSong = lastPlayedSong || (state.history && state.history[0]) || (state.queue.length > 0 ? state.queue[state.queueIndex || 0] : null);
+      if (initSong) {
+        state.currentTrack = initSong;
+        if (window.MochyAudio && !window.MochyAudio.currentTrack) {
+          window.MochyAudio.currentTrack = initSong;
+          if (typeof window.MochyAudio._updateMediaSessionMetadata === 'function') {
+            window.MochyAudio._updateMediaSessionMetadata(initSong);
+          }
+        }
+        if (el.miniPlayerBar) {
+          if (el.miniPlayerCover) {
+            el.miniPlayerCover.src = initSong.thumbnail;
+            el.miniPlayerCover.style.display = 'block';
+          }
+          if (el.miniPlayerTitle) el.miniPlayerTitle.textContent = initSong.title;
+          if (el.miniPlayerArtist) el.miniPlayerArtist.textContent = initSong.artist;
+          if (el.playerFullTitle) el.playerFullTitle.textContent = initSong.title;
+          if (el.playerFullArtist) el.playerFullArtist.textContent = initSong.artist;
+          if (el.playerModalImg) el.playerModalImg.src = initSong.thumbnail;
+          if (el.playerBlurBackdrop) el.playerBlurBackdrop.style.backgroundImage = `url(${initSong.thumbnail})`;
+          updateLikeStatus(initSong.id);
+        }
+      }
+
       // 1. Recently Played (from local history or default songs, deduplicated)
       let recent = deduplicateUniqueArtwork(state.history.length > 0 ? state.history : DEFAULT_RECENTLY_PLAYED);
       if (el.rowRecentlyPlayed) {
@@ -1389,22 +1414,6 @@
 
       // 5. Hero Carousel Setup by Mood (Auto time-of-day or custom selection)
       refreshHeroByMood('auto');
-
-      // Preload initial track metadata into mini player & full modal
-      const initSong = lastPlayedSong || (state.queue.length > 0 ? state.queue[state.queueIndex || 0] : null);
-      if (initSong && el.miniPlayerBar) {
-        if (el.miniPlayerCover) {
-          el.miniPlayerCover.src = initSong.thumbnail;
-          el.miniPlayerCover.style.display = 'block';
-        }
-        if (el.miniPlayerTitle) el.miniPlayerTitle.textContent = initSong.title;
-        if (el.miniPlayerArtist) el.miniPlayerArtist.textContent = initSong.artist;
-        if (el.playerFullTitle) el.playerFullTitle.textContent = initSong.title;
-        if (el.playerFullArtist) el.playerFullArtist.textContent = initSong.artist;
-        if (el.playerModalImg) el.playerModalImg.src = initSong.thumbnail;
-        if (el.playerBlurBackdrop) el.playerBlurBackdrop.style.backgroundImage = `url(${initSong.thumbnail})`;
-        updateLikeStatus(initSong.id);
-      }
 
       // 6. Setup Infinite Scroll & Preload First Dynamic Sections
       setupInfiniteScroll();

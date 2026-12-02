@@ -73,8 +73,10 @@ class MochyAudioEngine {
             const p = this.audio.play();
             if (p && typeof p.catch === 'function') p.catch(() => {});
           } catch (e) {}
+        } else {
+          this._updatePositionState();
         }
-      }, 3000);
+      }, 2000);
     }
   }
 
@@ -105,6 +107,12 @@ class MochyAudioEngine {
         this.onTimeUpdateCallback(this.audio.currentTime, this.audio.duration || 0);
       }
     });
+
+    const syncPositionMeta = () => { this._updatePositionState(); };
+    this.audio.addEventListener('loadedmetadata', syncPositionMeta);
+    this.audio.addEventListener('durationchange', syncPositionMeta);
+    this.audio.addEventListener('canplay', syncPositionMeta);
+    this.audio.addEventListener('seeked', syncPositionMeta);
 
     this.audio.addEventListener('playing', () => {
       this.isTransitioning = false;
@@ -372,14 +380,14 @@ class MochyAudioEngine {
   }
 
   async togglePlay() {
-    if (!this.audio.src || !this.currentTrack) {
-      const defaultTrack = {
+    if (!this.audio.src) {
+      const target = this.currentTrack || {
         id: 'tera_rastaa',
         title: 'Tera Rastaa Chhodoon Na',
         artist: 'Vishal-Shekhar, Amitabh Bhattacharya',
         thumbnail: '/api/media/c/m001'
       };
-      await this.playTrack(defaultTrack);
+      await this.playTrack(target);
       return;
     }
     if (this.audio.paused) {
