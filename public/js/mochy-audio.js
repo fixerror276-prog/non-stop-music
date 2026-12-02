@@ -20,6 +20,8 @@ class MochyAudioEngine {
     this.preloadedTrack = null;
     this.preloader = new Audio();
     this.preloader.preload = 'auto';
+    this.preloader.playsInline = true;
+    this.preloader.setAttribute('playsinline', '');
     this.preloader.volume = 0;
 
     this.playSequenceId = 0;
@@ -73,8 +75,6 @@ class MochyAudioEngine {
             const p = this.audio.play();
             if (p && typeof p.catch === 'function') p.catch(() => {});
           } catch (e) {}
-        } else {
-          this._updatePositionState();
         }
       }, 2000);
     }
@@ -94,27 +94,29 @@ class MochyAudioEngine {
     } catch (e) {}
   }
 
-  _setupListeners() {
-    this._initMediaSession();
-
-    this.audio.addEventListener('timeupdate', () => {
+  _bindDeckEvents(deck) {
+    deck.addEventListener('timeupdate', () => {
+      if (deck !== this.audio) return;
       if (this._stallTimer) {
         clearTimeout(this._stallTimer);
         this._stallTimer = null;
       }
-      this._updatePositionState();
       if (this.onTimeUpdateCallback) {
         this.onTimeUpdateCallback(this.audio.currentTime, this.audio.duration || 0);
       }
     });
 
-    const syncPositionMeta = () => { this._updatePositionState(); };
-    this.audio.addEventListener('loadedmetadata', syncPositionMeta);
-    this.audio.addEventListener('durationchange', syncPositionMeta);
-    this.audio.addEventListener('canplay', syncPositionMeta);
-    this.audio.addEventListener('seeked', syncPositionMeta);
+    const syncPositionMeta = () => {
+      if (deck !== this.audio) return;
+      this._updatePositionState();
+    };
+    deck.addEventListener('loadedmetadata', syncPositionMeta);
+    deck.addEventListener('durationchange', syncPositionMeta);
+    deck.addEventListener('canplay', syncPositionMeta);
+    deck.addEventListener('seeked', syncPositionMeta);
 
-    this.audio.addEventListener('playing', () => {
+    deck.addEventListener('playing', () => {
+      if (deck !== this.audio) return;
       this.isTransitioning = false;
       this.userPaused = false;
       if (this._stallTimer) {
@@ -126,23 +128,24 @@ class MochyAudioEngine {
       if (this.onStateChangeCallback) this.onStateChangeCallback(true);
     });
 
-    this.audio.addEventListener('play', () => {
+    deck.addEventListener('play', () => {
+      if (deck !== this.audio) return;
       this.userPaused = false;
       this._updateMediaSessionState('playing');
       this._updatePositionState();
       if (this.onStateChangeCallback) this.onStateChangeCallback(true);
     });
 
-    this.audio.addEventListener('pause', () => {
-      // Ignore synthetic pauses during track transitions
+    deck.addEventListener('pause', () => {
+      if (deck !== this.audio) return;
       if (this.isTransitioning) return;
       this._updateMediaSessionState('paused');
       this._updatePositionState();
       if (this.onStateChangeCallback) this.onStateChangeCallback(false);
     });
 
-    // Recover automatically from brief stalls/app-switch/app-lock CPU drops
     const handleStallOrWaiting = () => {
+      if (deck !== this.audio) return;
       if (this.userPaused || !this.currentTrack || this.audio.ended) return;
       if (this._stallTimer) clearTimeout(this._stallTimer);
       this._stallTimer = setTimeout(() => {
@@ -155,10 +158,11 @@ class MochyAudioEngine {
         }
       }, 2500);
     };
-    this.audio.addEventListener('waiting', handleStallOrWaiting);
-    this.audio.addEventListener('stalled', handleStallOrWaiting);
+    deck.addEventListener('waiting', handleStallOrWaiting);
+    deck.addEventListener('stalled', handleStallOrWaiting);
 
-    this.audio.addEventListener('ended', () => {
+    deck.addEventListener('ended', () => {
+      if (deck !== this.audio) return;
       if (this._stallTimer) {
         clearTimeout(this._stallTimer);
         this._stallTimer = null;
@@ -169,7 +173,8 @@ class MochyAudioEngine {
       if (this.onTrackEndedCallback) this.onTrackEndedCallback();
     });
 
-    this.audio.addEventListener('error', (e) => {
+    deck.addEventListener('error', (e) => {
+      if (deck !== this.audio) return;
       console.error('[MochyAudio] Playback error:', e);
       if (this._stallTimer) {
         clearTimeout(this._stallTimer);
@@ -177,6 +182,12 @@ class MochyAudioEngine {
       }
       if (this.onErrorCallback) this.onErrorCallback(e);
     });
+  }
+
+  _setupListeners() {
+    this._initMediaSession();
+    this._bindDeckEvents(this.audio);
+    this._bindDeckEvents(this.preloader);
 
     // When returning from app-lock or another app, recover if playback got stalled or ended while suspended
     document.addEventListener('visibilitychange', () => {
@@ -318,16 +329,34 @@ class MochyAudioEngine {
     }
 
     try {
-      this.audio.volume = 1.0;
-      this.audio.muted = false;
-      // Do NOT call this.audio.pause() before swapping src — keeps Android AudioFocus & background session alive!
-      this.audio.src = streamUrl;
+      const canUsePreloaded = this.preloadedTrack &&
+        String(this.preloadedTrack.id) === String(track.id) &&
+        this.preloader.src &&
+        this.preloader.readyState >= 2;
 
-      const p = this.audio.play();
-      if (p !== undefined) {
-        await p;
+      if (canUsePreloaded) {
+        const oldDeck = this.audio;
+        this.audio = this.preloader;
+        this.preloader = oldDeck;
+        this.preloadedTrack = null;
+        this.audio.volume = 1.0;
+        this.audio.muted = false;
+        this.audio.currentTime = 0;
+        const p = this.audio.play();
+        if (p !== undefined) await p;
+        try { oldDeck.pause(); oldDeck.volume = 0; } catch (e) {}
+      } else {
+        this.audio.volume = 1.0;
+        this.audio.muted = false;
+        // Do NOT call this.audio.pause() before swapping src — keeps Android AudioFocus & background session alive!
+        this.audio.src = streamUrl;
+        const p = this.audio.play();
+        if (p !== undefined) {
+          await p;
+        }
       }
       this.isTransitioning = false;
+      this._updatePositionState();
       if (this.playSequenceId !== currentSeq) {
         return;
       }
@@ -533,7 +562,7 @@ class MochyAudioEngine {
         const cur = Math.min(Math.max(0, this.audio.currentTime || 0), dur);
         navigator.mediaSession.setPositionState({
           duration: dur,
-          playbackRate: this.audio.playbackRate || 1.0,
+          playbackRate: this.audio.paused ? 0 : (this.audio.playbackRate || 1.0),
           position: cur
         });
       }
