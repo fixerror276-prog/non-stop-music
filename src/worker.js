@@ -200,7 +200,7 @@ async function verifyMediaToken(env, token, expectedKind) {
 async function toProxyAudioUrl(env, rawUrl) {
   if (!rawUrl || !String(rawUrl).startsWith('http')) return rawUrl || '';
   if (!isAllowedMediaHost(rawUrl)) return '';
-  return `/api/media/stream?t=${encodeURIComponent(await signMediaToken(env, rawUrl, 'audio', 14400))}`;
+  return `/api/media/stream?t=${encodeURIComponent(await signMediaToken(env, rawUrl, 'audio', 43200))}`;
 }
 
 async function toProxyImageUrl(env, rawUrl) {

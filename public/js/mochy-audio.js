@@ -28,6 +28,8 @@ class MochyAudioEngine {
     this.isTransitioning = false;
     this._stallTimer = null;
     this._endedFiredForSeq = -1;
+    this._keepAliveNode = null;
+    this._bgWatchdog = null;
 
     this.onTimeUpdateCallback = null;
     this.onTrackEndedCallback = null;
@@ -37,6 +39,57 @@ class MochyAudioEngine {
     this.onPrevTrackCallback = null;
 
     this._setupListeners();
+  }
+
+  _startKeepAlive() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!this.audioCtx) this.audioCtx = new AC();
+      if (this.audioCtx.state === 'suspended') {
+        this.audioCtx.resume().catch(() => {});
+      }
+      if (!this._keepAliveNode) {
+        const buf = this.audioCtx.createBuffer(1, this.audioCtx.sampleRate, this.audioCtx.sampleRate);
+        const src = this.audioCtx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        const gain = this.audioCtx.createGain();
+        gain.gain.value = 0.0001;
+        src.connect(gain);
+        gain.connect(this.audioCtx.destination);
+        src.start(0);
+        this._keepAliveNode = src;
+      }
+    } catch (e) {}
+    if (!this._bgWatchdog) {
+      this._bgWatchdog = setInterval(() => {
+        if (this.userPaused || !this.currentTrack || this.isTransitioning) return;
+        if (this.audio.ended && this._endedFiredForSeq !== this.playSequenceId) {
+          this._endedFiredForSeq = this.playSequenceId;
+          if (this.onTrackEndedCallback) this.onTrackEndedCallback();
+        } else if (this.audio.paused && this.audio.src && !this.audio.ended) {
+          try {
+            const p = this.audio.play();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          } catch (e) {}
+        }
+      }, 3000);
+    }
+  }
+
+  _stopKeepAlive() {
+    if (this._bgWatchdog) {
+      clearInterval(this._bgWatchdog);
+      this._bgWatchdog = null;
+    }
+    try {
+      if (this._keepAliveNode) {
+        this._keepAliveNode.stop();
+        this._keepAliveNode.disconnect();
+        this._keepAliveNode = null;
+      }
+    } catch (e) {}
   }
 
   _setupListeners() {
@@ -231,15 +284,19 @@ class MochyAudioEngine {
 
     this.currentTrack = track;
     this._updateMediaSessionMetadata(track);
+    this._startKeepAlive();
 
     let streamUrl = track.src || track.streamUrl;
     if (streamUrl && streamUrl.includes('/api/v1/stream/resolve')) {
       streamUrl = null;
     }
 
-    // If not already a direct https:// CDN URL, resolve to direct CDN URL first (avoids Vercel proxy stutter!)
-    const isDirectHttp = streamUrl && streamUrl.startsWith('http') && !streamUrl.includes('/api/yt/stream');
-    if (!isDirectHttp) {
+    // Already-resolved URL (/api/media/stream?t=... or direct https CDN) plays synchronously with zero async gap!
+    const isReadyStream = streamUrl && (
+      streamUrl.startsWith('/api/media/stream') ||
+      (streamUrl.startsWith('http') && !streamUrl.includes('/api/yt/stream'))
+    );
+    if (!isReadyStream) {
       const resolved = await this.resolveStreamUrl(track, signal);
       if (this.playSequenceId !== currentSeq) return;
       if (resolved) {
@@ -296,7 +353,10 @@ class MochyAudioEngine {
   async prefetchNext(track) {
     if (!track || (!track.id && !track.title)) return;
     try {
-      const url = await this.resolveStreamUrl(track);
+      const existing = track.src || track.streamUrl || '';
+      const url = existing.startsWith('/api/media/stream')
+        ? existing
+        : await this.resolveStreamUrl(track);
       if (url) {
         track.src = url;
         track.streamUrl = url;
@@ -324,10 +384,11 @@ class MochyAudioEngine {
     }
     if (this.audio.paused) {
       this.userPaused = false;
-      if (this.audioCtx && this.audioCtx.state === 'suspended') this.audioCtx.resume();
+      this._startKeepAlive();
       this.audio.play();
     } else {
       this.userPaused = true;
+      this._stopKeepAlive();
       this.audio.pause();
     }
   }
@@ -393,6 +454,7 @@ class MochyAudioEngine {
     safeSetHandler('play', async () => {
       try {
         this.userPaused = false;
+        this._startKeepAlive();
         await this.audio.play();
         this._updateMediaSessionState('playing');
       } catch (e) {
@@ -403,6 +465,7 @@ class MochyAudioEngine {
     safeSetHandler('pause', () => {
       try {
         this.userPaused = true;
+        this._stopKeepAlive();
         this.audio.pause();
         this._updateMediaSessionState('paused');
       } catch (e) {}
@@ -445,6 +508,8 @@ class MochyAudioEngine {
 
     safeSetHandler('stop', () => {
       try {
+        this.userPaused = true;
+        this._stopKeepAlive();
         this.audio.pause();
         this.seek(0);
         this._updateMediaSessionState('none');
