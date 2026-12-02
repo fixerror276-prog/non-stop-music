@@ -23,6 +23,38 @@
   <meta name="twitter:description" content="Stream unlimited Bollywood, Punjabi & Lo-Fi songs ad-free in 320kbps lossless HD." />
   <meta name="twitter:image" content="https://nonstopmusic.in/app-icons/icon-13.jpg" />
   <script>if (location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') location.replace('https://' + location.host + location.pathname + location.search);</script>
+  <script>
+    (function () {
+      const PROXY_POST_PATHS = new Set([
+        '/api/search',
+        '/api/recommendations',
+        '/api/suggestions',
+        '/api/v1/search',
+        '/api/v1/stream/resolve',
+        '/api/yt/resolve'
+      ]);
+      const PROXY_KEY = 'nsm_proxy_k9x_2026';
+      const origFetch = window.fetch.bind(window);
+      window.fetch = function (input, init) {
+        try {
+          const rawUrl = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+          const u = new URL(rawUrl, location.origin);
+          if (u.origin === location.origin && PROXY_POST_PATHS.has(u.pathname)) {
+            const payload = {};
+            u.searchParams.forEach((v, k) => { payload[k] = v; });
+            const nextInit = Object.assign({}, init || {}, { method: 'POST' });
+            const headers = new Headers(nextInit.headers || {});
+            headers.set('Content-Type', 'application/json');
+            headers.set('X-NSM-Key', PROXY_KEY);
+            nextInit.headers = headers;
+            if (!nextInit.body) nextInit.body = JSON.stringify(payload);
+            return origFetch(u.pathname, nextInit);
+          }
+        } catch (e) {}
+        return origFetch(input, init);
+      };
+    })();
+  </script>
   
   <link rel="icon" type="image/png" id="app-favicon" href="/app-icons/icon-13.jpg" />
   <link rel="manifest" id="app-manifest-link" href="/api/manifest.json" />

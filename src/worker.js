@@ -20,7 +20,7 @@ app.use('*', cors({
     return '';
   },
   allowMethods: ['GET', 'POST', 'OPTIONS'],
-  allowHeaders: ['Content-Type', 'Authorization']
+  allowHeaders: ['Content-Type', 'Authorization', 'X-NSM-Key']
 }));
 
 // 2. Security Headers (HSTS Force HTTPS, Clickjacking, MIME Sniffing, Referrer, Permissions)
@@ -215,9 +215,23 @@ function isTrustedAppRequest(c) {
   return checkUrl(origin) || checkUrl(referer);
 }
 
+function getProxyApiKey(env) {
+  return env?.PROXY_API_KEY || 'nsm_proxy_k9x_2026';
+}
+
+const POST_ONLY_PROXY_PATHS = new Set([
+  '/api/search',
+  '/api/recommendations',
+  '/api/v1/search',
+  '/api/v1/stream/resolve',
+  '/api/yt/resolve',
+  '/api/suggestions'
+]);
+
 const protectedCatalogPaths = [
   '/api/search',
   '/api/recommendations',
+  '/api/suggestions',
   '/api/v1/search',
   '/api/v1/stream/*',
   '/api/song/*',
@@ -227,6 +241,15 @@ for (const p of protectedCatalogPaths) {
   app.use(p, async (c, next) => {
     if (!isTrustedAppRequest(c)) {
       return c.json({ error: 'Forbidden: direct API access restricted' }, 403);
+    }
+    if (POST_ONLY_PROXY_PATHS.has(c.req.path)) {
+      if (c.req.method !== 'POST') {
+        return c.json({ error: 'Method Not Allowed: use POST' }, 405);
+      }
+      const reqKey = (c.req.header('x-nsm-key') || '').trim();
+      if (!timingSafeStrEqual(reqKey, getProxyApiKey(c.env))) {
+        return c.json({ error: 'Forbidden: invalid proxy API key' }, 403);
+      }
     }
     await next();
   });
@@ -1272,8 +1295,9 @@ let userPlaylists = [
 ];
 let likedTrackIds = new Set();
 
-app.get('/api/v1/stream/resolve', async (c) => {
-  const q = (c.req.query('q') || '').trim();
+app.post('/api/v1/stream/resolve', async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const q = String(body.q || '').trim();
   if (!q) return c.json({ error: 'Query required' }, 400);
 
   try {
@@ -1319,8 +1343,9 @@ app.get('/api/v1/channel/discover', (c) => {
   return c.json({ status: 'success', settings: {}, channels: [] });
 });
 
-app.get('/api/v1/search', async (c) => {
-  const query = (c.req.query('q') || '').trim();
+app.post('/api/v1/search', async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const query = String(body.q || '').trim();
   if (!query) return c.json({ tracks: [], artists: [], albums: [], playlists: [] });
 
   let externalTracks = [];
@@ -1545,8 +1570,9 @@ function detectLanguageHint(lang, artist, title) {
   return 'hindi';
 }
 
-app.get('/api/search', async (c) => {
-  const q = (c.req.query('q') || '').trim();
+app.post('/api/search', async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const q = String(body.q || '').trim();
   if (!q) return c.json({ results: [], songs: [] });
 
   const cacheKey = 'v5:' + q.toLowerCase();
@@ -1815,9 +1841,10 @@ async function resolveStreamUrlInternal(id, q) {
   return null;
 }
 
-app.get('/api/yt/resolve', async (c) => {
-  const id = (c.req.query('id') || '').trim();
-  const q = (c.req.query('q') || '').trim();
+app.post('/api/yt/resolve', async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const id = String(body.id || '').trim();
+  const q = String(body.q || '').trim();
   if (!id && !q) return c.json({ error: 'id or q required' }, 400);
   const url = await resolveStreamUrlInternal(id, q);
   if (url) return c.json({ url: await toProxyAudioUrl(c.env, url) });
@@ -1871,8 +1898,9 @@ const POPULAR_SEARCH_PRESETS = [
   'dil galti kar baitha hai', 'meri aashiqui', 'khairiyat', 'tujhe dekha to ye jana sanam'
 ];
 
-app.get('/api/suggestions', async (c) => {
-  const q = (c.req.query('q') || '').trim();
+app.post('/api/suggestions', async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const q = String(body.q || '').trim();
   if (!q) return c.json({ suggestions: [] });
 
   const cacheKey = 'sugg_v4:' + q.toLowerCase();
@@ -1939,14 +1967,15 @@ app.get('/api/suggestions', async (c) => {
   return c.json({ suggestions: finalSuggs });
 });
 
-app.get('/api/recommendations', async (c) => {
-  const songId = (c.req.query('id') || c.req.query('pid') || c.req.query('videoId') || '').trim();
-  const artist = (c.req.query('artist') || '').trim();
-  const title = (c.req.query('title') || '').trim();
-  const rawLang = (c.req.query('lang') || '').trim().toLowerCase();
-  const mode = (c.req.query('mode') || 'mix').trim().toLowerCase(); // 'mix' (1-2 same artist then same-lang mix) or 'artist' (all same artist)
-  const page = Math.max(1, parseInt(c.req.query('page') || '1', 10) || 1);
-  const reqMood = (c.req.query('mood') || '').trim().toLowerCase();
+app.post('/api/recommendations', async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const songId = String(body.id || body.pid || body.videoId || '').trim();
+  const artist = String(body.artist || '').trim();
+  const title = String(body.title || '').trim();
+  const rawLang = String(body.lang || '').trim().toLowerCase();
+  const mode = String(body.mode || 'mix').trim().toLowerCase(); // 'mix' (1-2 same artist then same-lang mix) or 'artist' (all same artist)
+  const page = Math.max(1, parseInt(String(body.page || '1'), 10) || 1);
+  const reqMood = String(body.mood || '').trim().toLowerCase();
   const cleanVideoId = songId.replace(/^yt[-_]/, '');
 
   const detectedLang = detectLanguageHint(rawLang, artist, title);
