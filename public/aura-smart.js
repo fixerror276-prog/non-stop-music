@@ -1802,7 +1802,7 @@
                 <span class="w-6 h-6 rounded-lg bg-amber-500/20 text-amber-400 font-mono text-xs flex items-center justify-center font-bold">
                   #${idx + 1}
                 </span>
-                <img src="${t.image || `https://i.ytimg.com/vi/${t.videoId}/default.jpg`}" class="w-12 h-12 rounded-xl object-cover border border-white/10 shrink-0" alt="poster">
+                <img src="${t.image || `/api/media/yt/${encodeURIComponent(t.videoId || '')}`}" class="w-12 h-12 rounded-xl object-cover border border-white/10 shrink-0" alt="poster">
                 <div class="min-w-0">
                   <h5 class="text-xs font-bold text-slate-100 truncate">${escapeHtml(t.name)}</h5>
                   <p class="text-[11px] text-slate-400 truncate">${escapeHtml(t.artist)} • <span class="font-mono text-amber-400/80">ID: ${escapeHtml(t.videoId)}</span></p>

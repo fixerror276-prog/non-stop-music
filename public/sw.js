@@ -50,8 +50,6 @@ self.addEventListener('fetch', (event) => {
   if (
     url.pathname.includes('manifest') ||
     url.pathname.startsWith('/api/') ||
-    url.hostname.includes('saavncdn') ||
-    url.hostname.includes('googlevideo') ||
     url.hostname.includes('googleapis')
   ) {
     return;

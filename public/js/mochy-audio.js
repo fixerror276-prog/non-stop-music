@@ -134,7 +134,7 @@ class MochyAudioEngine {
   }
 
   /**
-   * Fast stream resolver: returns direct CDN URL (https://aac.saavncdn.com/...)
+   * Fast stream resolver: returns direct CDN URL (/api/media/c/m046)
    * Avoids slow serverless proxy so mobile background & app-switch playback never stutters.
    */
   async resolveStreamUrl(track, signal = null) {
@@ -317,7 +317,7 @@ class MochyAudioEngine {
         id: 'tera_rastaa',
         title: 'Tera Rastaa Chhodoon Na',
         artist: 'Vishal-Shekhar, Amitabh Bhattacharya',
-        thumbnail: 'https://c.saavncdn.com/030/Valentine-Mashup-2026-Hindi-2026-20260213171140-500x500.jpg'
+        thumbnail: '/api/media/c/m001'
       };
       await this.playTrack(defaultTrack);
       return;

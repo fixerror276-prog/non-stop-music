@@ -14,7 +14,7 @@
       artist: 'Pritam & Atif Aslam',
       album: 'Bajrangi Bhaijaan',
       duration: '04:33',
-      thumbnail: 'https://c.saavncdn.com/128/Bajrangi-Bhaijaan-Hindi-2015-20260724191009-500x500.jpg'
+      thumbnail: '/api/media/c/m025'
     },
     {
       id: 'valentine_mashup_2026',
@@ -22,7 +22,7 @@
       artist: 'Pritam',
       album: 'Valentine Mashup 2026',
       duration: '03:45',
-      thumbnail: 'https://c.saavncdn.com/030/Valentine-Mashup-2026-Hindi-2026-20260213171140-500x500.jpg'
+      thumbnail: '/api/media/c/m001'
     },
     {
       id: 'chaleya_jawan',
@@ -30,7 +30,7 @@
       artist: 'Arijit Singh, Shilpa Rao',
       album: 'Jawan',
       duration: '03:20',
-      thumbnail: 'https://c.saavncdn.com/047/Jawan-Hindi-2023-20230921190854-500x500.jpg'
+      thumbnail: '/api/media/c/m003'
     },
     {
       id: 'arjan_vailly',
@@ -38,7 +38,7 @@
       artist: 'Bhupinder Babbal, Manan Bhardwaj',
       album: 'ANIMAL',
       duration: '03:02',
-      thumbnail: 'https://c.saavncdn.com/092/ANIMAL-Hindi-2023-20260724191152-500x500.jpg'
+      thumbnail: '/api/media/c/m005'
     },
     {
       id: 'tauba_tauba',
@@ -46,7 +46,7 @@
       artist: 'Karan Aujla',
       album: 'Bad Newz',
       duration: '03:27',
-      thumbnail: 'https://c.saavncdn.com/992/Bad-Newz-Hindi-2024-20250730113701-500x500.jpg'
+      thumbnail: '/api/media/c/m007'
     },
     {
       id: 'tum_ho_rockstar',
@@ -54,7 +54,7 @@
       artist: 'Mohit Chauhan, Suzanne D\'Mello',
       album: 'Rockstar',
       duration: '05:18',
-      thumbnail: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg'
+      thumbnail: '/api/media/c/m009'
     }
   ];
 
@@ -334,7 +334,7 @@
     if (!thumb && Array.isArray(s.thumbnails) && s.thumbnails.length > 0) {
       thumb = s.thumbnails[s.thumbnails.length - 1]?.url || s.thumbnails[0]?.url;
     }
-    if (!thumb && id) thumb = `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+    if (!thumb && id) thumb = `/api/media/yt/${id}`;
 
     let artistName = s.artist || s.primary_artists || s.singers || s.subtitle;
     if (!artistName && Array.isArray(s.artists) && s.artists.length > 0) {
@@ -975,42 +975,42 @@
       title: 'Tu Jo Mila',
       artist: 'Pritam, KK',
       album: 'Bajrangi Bhaijaan',
-      thumbnail: 'https://c.saavncdn.com/128/Bajrangi-Bhaijaan-Hindi-2015-20260724191009-500x500.jpg'
+      thumbnail: '/api/media/c/m025'
     },
     {
       id: 'mB4sJKrB',
       title: 'Tum Ho',
       artist: 'Mohit Chauhan, A.R. Rahman',
       album: 'Rockstar',
-      thumbnail: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg'
+      thumbnail: '/api/media/c/m009'
     },
     {
       id: 'kesariya_brahmastra',
       title: 'Kesariya',
       artist: 'Pritam, Arijit Singh',
       album: 'Brahmastra',
-      thumbnail: 'https://c.saavncdn.com/871/Brahmastra-Original-Motion-Picture-Soundtrack-Hindi-2022-20221006155213-500x500.jpg'
+      thumbnail: '/api/media/c/m028'
     },
     {
       id: 'tauba_tauba',
       title: 'Tauba Tauba',
       artist: 'Karan Aujla',
       album: 'Bad Newz',
-      thumbnail: 'https://c.saavncdn.com/992/Bad-Newz-Hindi-2024-20250730113701-500x500.jpg'
+      thumbnail: '/api/media/c/m007'
     },
     {
       id: 'bholi_si_surat',
       title: 'Bholi Si Surat',
       artist: 'Lata Mangeshkar, Udit Narayan',
       album: 'Dil To Pagal Hai',
-      thumbnail: 'https://c.saavncdn.com/410/Dil-To-Pagal-Hai-Hindi-1997-20190329145756-500x500.jpg'
+      thumbnail: '/api/media/c/m029'
     },
     {
       id: 'heeriye',
       title: 'Heeriye',
       artist: 'Jasleen Royal, Arijit Singh',
       album: 'Heeriye',
-      thumbnail: 'https://c.saavncdn.com/022/Heeriye-feat-Arijit-Singh-Hindi-2023-20230928050405-500x500.jpg'
+      thumbnail: '/api/media/c/m030'
     }
   ];
 
@@ -1061,7 +1061,7 @@
         lang: 'Hindi',
         songsCount: '30 songs',
         query: 'Tu Jo Mila Bajrangi Bhaijaan KK',
-        thumbnail: 'https://c.saavncdn.com/128/Bajrangi-Bhaijaan-Hindi-2015-20260724191009-500x500.jpg'
+        thumbnail: '/api/media/c/m025'
       },
       {
         title: 'Arijit Singh Soul Duets',
@@ -1069,7 +1069,7 @@
         lang: 'Hindi',
         songsCount: '35 songs',
         query: 'Arijit Singh Romantic Hits',
-        thumbnail: 'https://c.saavncdn.com/047/Jawan-Hindi-2023-20230921190854-500x500.jpg'
+        thumbnail: '/api/media/c/m003'
       },
       {
         title: 'Bollywood Romance 2026',
@@ -1077,7 +1077,7 @@
         lang: 'Hindi',
         songsCount: '28 songs',
         query: 'Pritam Mohit Chauhan Romantic Hits',
-        thumbnail: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg'
+        thumbnail: '/api/media/c/m009'
       },
       {
         title: 'Valentine Mashup 2026',
@@ -1085,7 +1085,7 @@
         lang: 'Hindi',
         songsCount: '30 songs',
         query: 'Valentine Mashup 2026',
-        thumbnail: 'https://c.saavncdn.com/030/Valentine-Mashup-2026-Hindi-2026-20260213171140-500x500.jpg'
+        thumbnail: '/api/media/c/m001'
       },
       {
         title: 'Tum Ho & Rockstar Nostalgia',
@@ -1093,7 +1093,7 @@
         lang: 'Hindi',
         songsCount: '28 songs',
         query: 'Rockstar Tum Ho Mohit Chauhan',
-        thumbnail: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg'
+        thumbnail: '/api/media/c/m009'
       },
       {
         title: 'Shreya Ghoshal Melodies',
@@ -1101,7 +1101,7 @@
         lang: 'Hindi',
         songsCount: '30 songs',
         query: 'Shreya Ghoshal Romantic Hits',
-        thumbnail: 'https://c.saavncdn.com/198/Shreya-Ghoshal-Romantic-Hits-Hindi-2026-20260623182752-500x500.jpg'
+        thumbnail: '/api/media/c/m031'
       },
       {
         title: 'Kesariya & Pure Melodies',
@@ -1109,7 +1109,7 @@
         lang: 'Hindi',
         songsCount: '25 songs',
         query: 'Kesariya Brahmastra Arijit Singh',
-        thumbnail: 'https://c.saavncdn.com/022/Heeriye-feat-Arijit-Singh-Hindi-2023-20230928050405-500x500.jpg'
+        thumbnail: '/api/media/c/m030'
       }
     ],
     party: [
@@ -1119,7 +1119,7 @@
         lang: 'Hindi/Punjabi',
         songsCount: '30 songs',
         query: 'Tauba Tauba Karan Aujla Bad Newz',
-        thumbnail: 'https://c.saavncdn.com/992/Bad-Newz-Hindi-2024-20250730113701-500x500.jpg'
+        thumbnail: '/api/media/c/m007'
       },
       {
         title: 'Diljit Dosanjh Global Wave',
@@ -1127,7 +1127,7 @@
         lang: 'Punjabi',
         songsCount: '25 songs',
         query: 'Diljit Dosanjh Best Dance Party Hits',
-        thumbnail: 'https://c.saavncdn.com/707/Ghost-Punjabi-2023-20230928063004-500x500.jpg'
+        thumbnail: '/api/media/c/m032'
       },
       {
         title: 'Animal & Kabir Singh Energy',
@@ -1135,7 +1135,7 @@
         lang: 'Hindi',
         songsCount: '25 songs',
         query: 'Animal Movie Songs',
-        thumbnail: 'https://c.saavncdn.com/092/ANIMAL-Hindi-2023-20260724191152-500x500.jpg'
+        thumbnail: '/api/media/c/m005'
       },
       {
         title: 'Bollywood Club Mania 2026',
@@ -1143,7 +1143,7 @@
         lang: 'Hindi',
         songsCount: '35 songs',
         query: 'Bollywood Club Party Hits 2026',
-        thumbnail: 'https://c.saavncdn.com/346/Dilfek-Hindi-2026-20261005193449-500x500.jpg'
+        thumbnail: '/api/media/c/m011'
       }
     ],
     lofi: [
@@ -1153,7 +1153,7 @@
         lang: 'Hindi',
         songsCount: '35 songs',
         query: 'Lo-Fi Chill Hindi Slowed Reverb',
-        thumbnail: 'https://c.saavncdn.com/262/Kebe-Aasi-Tu-Lo-Fi--Oriya-2021-20211213104926-500x500.jpg'
+        thumbnail: '/api/media/c/m016'
       },
       {
         title: 'Prateek Kuhad & Indie Chill',
@@ -1161,7 +1161,7 @@
         lang: 'Indie',
         songsCount: '25 songs',
         query: 'Prateek Kuhad cold mess Kasoor',
-        thumbnail: 'https://c.saavncdn.com/artists/Prateek_Kuhad_500x500.jpg'
+        thumbnail: '/api/media/c/m014'
       },
       {
         title: 'Midnight Rain Hindi Lo-Fi',
@@ -1169,7 +1169,7 @@
         lang: 'Hindi',
         songsCount: '30 songs',
         query: 'Midnight Hindi Lo-Fi Slowed',
-        thumbnail: 'https://c.saavncdn.com/504/Arz-Kiya-Hai-Coke-Studio-Bharat-Hindi-2025-20250818054005-500x500.jpg'
+        thumbnail: '/api/media/c/m033'
       }
     ],
     evergreen: [
@@ -1179,7 +1179,7 @@
         lang: 'Hindi',
         songsCount: '40 songs',
         query: 'Kumar Sanu Alka Yagnik 90s Romantic Hits',
-        thumbnail: 'https://c.saavncdn.com/artists/Kumar_Sanu_500x500.jpg'
+        thumbnail: '/api/media/c/m020'
       },
       {
         title: 'Bholi Si Surat & 90s Romance',
@@ -1187,7 +1187,7 @@
         lang: 'Hindi',
         songsCount: '35 songs',
         query: 'Bholi Si Surat Dil To Pagal Hai Udit Narayan Lata Mangeshkar',
-        thumbnail: 'https://c.saavncdn.com/410/Dil-To-Pagal-Hai-Hindi-1997-20190329145756-500x500.jpg'
+        thumbnail: '/api/media/c/m029'
       },
       {
         title: 'Udit Narayan & Alka Duets',
@@ -1195,7 +1195,7 @@
         lang: 'Hindi',
         songsCount: '30 songs',
         query: 'Udit Narayan Alka Yagnik Best Romantic Songs',
-        thumbnail: 'https://c.saavncdn.com/artists/Udit_Narayan_500x500.jpg'
+        thumbnail: '/api/media/c/m034'
       }
     ]
   };
@@ -1241,7 +1241,7 @@
           lang: 'Hindi',
           songsCount: '30 songs',
           query: `${mainArtist} Romantic Hits`,
-          thumbnail: song.thumbnail || 'https://c.saavncdn.com/047/Jawan-Hindi-2023-20230921190854-500x500.jpg',
+          thumbnail: song.thumbnail || '/api/media/c/m003',
           initialSong: song
         };
         activeTastePlaylists = [dynamicArtistCard, ...activeTastePlaylists.filter(p => p.title !== dynamicArtistCard.title)];
@@ -1262,7 +1262,7 @@
       <div class="aura-taste-art-wrap">
         <span class="aura-taste-badge-left">Playlist</span>
         <span class="aura-taste-badge-right">${pl.lang || 'Hindi'}</span>
-        <img class="aura-taste-art-img" src="${pl.thumbnail}" alt="${pl.title}" loading="lazy" onerror="this.src='https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg'" />
+        <img class="aura-taste-art-img" src="${pl.thumbnail}" alt="${pl.title}" loading="lazy" onerror="this.src='/api/media/c/m009'" />
         <div class="aura-taste-art-caption">${pl.caption || pl.title}</div>
       </div>
       <div class="aura-taste-card-title">${pl.title}</div>
@@ -1426,32 +1426,32 @@
         title: 'Kesariya • Arijit Singh & Pritam (Lossless HD)',
         subtitle: 'Because you love romantic melodies',
         artistName: 'Arijit Singh',
-        artistAvatar: 'https://c.saavncdn.com/artists/Arijit_Singh_500x500.jpg',
-        img: 'https://c.saavncdn.com/871/Brahmastra-Original-Motion-Picture-Soundtrack-Hindi-2022-20221006155213-500x500.jpg'
+        artistAvatar: '/api/media/c/m004',
+        img: '/api/media/c/m028'
       },
       {
         query: 'Chaleya Jawan Arijit Singh',
         title: 'Chaleya • Arijit Singh Romance Hits',
         subtitle: 'Soulful Voice of India',
         artistName: 'Arijit Singh',
-        artistAvatar: 'https://c.saavncdn.com/artists/Arijit_Singh_500x500.jpg',
-        img: 'https://c.saavncdn.com/047/Jawan-Hindi-2023-20230921190854-500x500.jpg'
+        artistAvatar: '/api/media/c/m004',
+        img: '/api/media/c/m003'
       },
       {
         query: 'Tu Jo Mila Bajrangi Bhaijaan KK',
         title: 'Tu Jo Mila • Pritam & KK (Lossless HD)',
         subtitle: 'Pure Romance Blockbuster',
         artistName: 'KK & Pritam',
-        artistAvatar: 'https://c.saavncdn.com/128/Bajrangi-Bhaijaan-Hindi-2015-20260724191009-500x500.jpg',
-        img: 'https://c.saavncdn.com/128/Bajrangi-Bhaijaan-Hindi-2015-20260724191009-500x500.jpg'
+        artistAvatar: '/api/media/c/m025',
+        img: '/api/media/c/m025'
       },
       {
         query: 'Shreya Ghoshal Romantic Hits',
         title: 'Shreya Ghoshal • Soul Stirring Melodies',
         subtitle: 'Golden Voice Romance Special',
         artistName: 'Shreya Ghoshal',
-        artistAvatar: 'https://c.saavncdn.com/198/Shreya-Ghoshal-Romantic-Hits-Hindi-2026-20260623182752-500x500.jpg',
-        img: 'https://c.saavncdn.com/198/Shreya-Ghoshal-Romantic-Hits-Hindi-2026-20260623182752-500x500.jpg'
+        artistAvatar: '/api/media/c/m031',
+        img: '/api/media/c/m031'
       }
     ],
     party: [
@@ -1460,32 +1460,32 @@
         title: 'Tauba Tauba & Bad Newz • High Octane Club Fire',
         subtitle: 'India Top Trending Party',
         artistName: 'Karan Aujla',
-        artistAvatar: 'https://c.saavncdn.com/992/Bad-Newz-Hindi-2024-20250730113701-500x500.jpg',
-        img: 'https://c.saavncdn.com/992/Bad-Newz-Hindi-2024-20250730113701-500x500.jpg'
+        artistAvatar: '/api/media/c/m007',
+        img: '/api/media/c/m007'
       },
       {
         query: 'Diljit Dosanjh Lover',
         title: 'Diljit Dosanjh • Punjabi Global Wave',
         subtitle: 'Non-stop Dance Floor Madness',
         artistName: 'Diljit Dosanjh',
-        artistAvatar: 'https://c.saavncdn.com/209/MoonChild-Era-Punjabi-2021-20240715073449-500x500.jpg',
-        img: 'https://c.saavncdn.com/209/MoonChild-Era-Punjabi-2021-20240715073449-500x500.jpg'
+        artistAvatar: '/api/media/c/m035',
+        img: '/api/media/c/m035'
       },
       {
         query: 'Arjan Vailly Animal Bhupinder Babbal',
         title: 'Animal • Raw & Unstoppable Fire',
         subtitle: 'High-Energy Soundtracks',
         artistName: 'Bhupinder Babbal',
-        artistAvatar: 'https://c.saavncdn.com/092/ANIMAL-Hindi-2023-20260724191152-500x500.jpg',
-        img: 'https://c.saavncdn.com/092/ANIMAL-Hindi-2023-20260724191152-500x500.jpg'
+        artistAvatar: '/api/media/c/m005',
+        img: '/api/media/c/m005'
       },
       {
         query: 'Saturday Saturday Humpty Sharma Ki Dulhania',
         title: 'Saturday Saturday • Bollywood Club Mania',
         subtitle: 'Weekend Party Anthems',
         artistName: 'Badshah & Indeep Bakshi',
-        artistAvatar: 'https://c.saavncdn.com/540/Humpty-Sharma-Ki-Dulhania-Hindi-2014-20190618095042-500x500.jpg',
-        img: 'https://c.saavncdn.com/540/Humpty-Sharma-Ki-Dulhania-Hindi-2014-20190618095042-500x500.jpg'
+        artistAvatar: '/api/media/c/m036',
+        img: '/api/media/c/m036'
       }
     ],
     night: [
@@ -1494,32 +1494,32 @@
         title: 'Tum Ho • Late Night Soul & Nostalgia',
         subtitle: 'Because you listen late at night',
         artistName: 'A.R. Rahman & Mohit Chauhan',
-        artistAvatar: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg',
-        img: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg'
+        artistAvatar: '/api/media/c/m009',
+        img: '/api/media/c/m009'
       },
       {
         query: 'Pehle Bhi Main Animal Vishal Mishra',
         title: 'Pehle Bhi Main • Midnight Melancholy',
         subtitle: 'Deep Soul & Relaxing Beats',
         artistName: 'Vishal Mishra',
-        artistAvatar: 'https://c.saavncdn.com/092/ANIMAL-Hindi-2023-20260724191152-500x500.jpg',
-        img: 'https://c.saavncdn.com/092/ANIMAL-Hindi-2023-20260724191152-500x500.jpg'
+        artistAvatar: '/api/media/c/m005',
+        img: '/api/media/c/m005'
       },
       {
         query: 'Husn Anuv Jain',
         title: 'Husn • Anuv Jain Stargazing Indie',
         subtitle: 'Acoustic Guitar Whispers',
         artistName: 'Anuv Jain',
-        artistAvatar: 'https://c.saavncdn.com/436/Husn-Hindi-2023-20231129054140-500x500.jpg',
-        img: 'https://c.saavncdn.com/436/Husn-Hindi-2023-20231129054140-500x500.jpg'
+        artistAvatar: '/api/media/c/m037',
+        img: '/api/media/c/m037'
       },
       {
         query: 'Channa Mereya Arijit Singh Ae Dil Hai Mushkil',
         title: 'Channa Mereya • Deep Sad Classics',
         subtitle: 'Emotional Healing Favourites',
         artistName: 'Arijit Singh & Pritam',
-        artistAvatar: 'https://c.saavncdn.com/257/Ae-Dil-Hai-Mushkil-Hindi-2016-500x500.jpg',
-        img: 'https://c.saavncdn.com/257/Ae-Dil-Hai-Mushkil-Hindi-2016-500x500.jpg'
+        artistAvatar: '/api/media/c/m038',
+        img: '/api/media/c/m038'
       }
     ],
     morning: [
@@ -1528,32 +1528,32 @@
         title: 'Heeriye • Soulful Acoustic Warmth',
         subtitle: 'Start your morning with peace',
         artistName: 'Arijit Singh & Jasleen Royal',
-        artistAvatar: 'https://c.saavncdn.com/022/Heeriye-feat-Arijit-Singh-Hindi-2023-20230928050405-500x500.jpg',
-        img: 'https://c.saavncdn.com/022/Heeriye-feat-Arijit-Singh-Hindi-2023-20230928050405-500x500.jpg'
+        artistAvatar: '/api/media/c/m030',
+        img: '/api/media/c/m030'
       },
       {
         query: 'Aankhon Mein Tum Ho Kumar Sanu',
         title: 'Aankhon Mein Tum Ho • 90s Golden Hits',
         subtitle: 'Evergreen Morning Radio',
         artistName: 'Kumar Sanu & Alka Yagnik',
-        artistAvatar: 'https://c.saavncdn.com/485/Ankhon-Mein-Tum-Ho-Hindi-1997-500x500.jpg',
-        img: 'https://c.saavncdn.com/485/Ankhon-Mein-Tum-Ho-Hindi-1997-500x500.jpg'
+        artistAvatar: '/api/media/c/m039',
+        img: '/api/media/c/m039'
       },
       {
         query: 'cold mess Prateek Kuhad',
         title: 'cold/mess • Prateek Kuhad Indie Vibe',
         subtitle: 'Positive Morning Focus',
         artistName: 'Prateek Kuhad',
-        artistAvatar: 'https://c.saavncdn.com/artists/Prateek_Kuhad_500x500.jpg',
-        img: 'https://c.saavncdn.com/artists/Prateek_Kuhad_500x500.jpg'
+        artistAvatar: '/api/media/c/m014',
+        img: '/api/media/c/m014'
       },
       {
         query: 'Kun Faya Kun AR Rahman Rockstar',
         title: 'Kun Faya Kun • Calm Morning Chants',
         subtitle: 'Peaceful Energy for the Day',
         artistName: 'A.R. Rahman & Javed Ali',
-        artistAvatar: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg',
-        img: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg'
+        artistAvatar: '/api/media/c/m009',
+        img: '/api/media/c/m009'
       }
     ]
   };
@@ -1565,96 +1565,96 @@
       title: '295 • Sidhu Moose Wala',
       subtitle: 'Daily Top Artist Spotlight',
       artistName: 'Sidhu Moose Wala',
-      artistAvatar: 'https://c.saavncdn.com/609/Moosetape-Punjabi-2021-20260626155141-500x500.jpg',
-      img: 'https://c.saavncdn.com/609/Moosetape-Punjabi-2021-20260626155141-500x500.jpg'
+      artistAvatar: '/api/media/c/m040',
+      img: '/api/media/c/m040'
     },
     {
       query: 'Bol Do Na Zara Armaan Malik',
       title: 'Bol Do Na Zara • Armaan Malik',
       subtitle: 'Daily Top Artist Spotlight',
       artistName: 'Armaan Malik',
-      artistAvatar: 'https://c.saavncdn.com/633/Azhar-1-Hindi-2016-500x500.jpg',
-      img: 'https://c.saavncdn.com/633/Azhar-1-Hindi-2016-500x500.jpg'
+      artistAvatar: '/api/media/c/m041',
+      img: '/api/media/c/m041'
     },
     {
       query: 'Tauba Tauba Karan Aujla',
       title: 'Tauba Tauba • Karan Aujla',
       subtitle: 'Trending Artist of the Day',
       artistName: 'Karan Aujla',
-      artistAvatar: 'https://c.saavncdn.com/992/Bad-Newz-Hindi-2024-20250730113701-500x500.jpg',
-      img: 'https://c.saavncdn.com/992/Bad-Newz-Hindi-2024-20250730113701-500x500.jpg'
+      artistAvatar: '/api/media/c/m007',
+      img: '/api/media/c/m007'
     },
     {
       query: 'Chaleya Jawan Arijit Singh',
       title: 'Chaleya • Arijit Singh',
       subtitle: 'India Most Streamed Voice',
       artistName: 'Arijit Singh',
-      artistAvatar: 'https://c.saavncdn.com/047/Jawan-Hindi-2023-20230921190854-500x500.jpg',
-      img: 'https://c.saavncdn.com/047/Jawan-Hindi-2023-20230921190854-500x500.jpg'
+      artistAvatar: '/api/media/c/m003',
+      img: '/api/media/c/m003'
     },
     {
       query: 'Maan Meri Jaan King',
       title: 'Maan Meri Jaan • King',
       subtitle: 'Daily Top Artist Spotlight',
       artistName: 'King',
-      artistAvatar: 'https://c.saavncdn.com/734/Champagne-Talk-Hindi-2022-20221008011951-500x500.jpg',
-      img: 'https://c.saavncdn.com/734/Champagne-Talk-Hindi-2022-20221008011951-500x500.jpg'
+      artistAvatar: '/api/media/c/m042',
+      img: '/api/media/c/m042'
     },
     {
       query: 'Lover Diljit Dosanjh',
       title: 'Lover • Diljit Dosanjh',
       subtitle: 'Global Punjabi Icon',
       artistName: 'Diljit Dosanjh',
-      artistAvatar: 'https://c.saavncdn.com/209/MoonChild-Era-Punjabi-2021-20240715073449-500x500.jpg',
-      img: 'https://c.saavncdn.com/209/MoonChild-Era-Punjabi-2021-20240715073449-500x500.jpg'
+      artistAvatar: '/api/media/c/m035',
+      img: '/api/media/c/m035'
     },
     {
       query: 'Cheques Shubh',
       title: 'Cheques • Shubh',
       subtitle: 'Daily Top Artist Spotlight',
       artistName: 'Shubh',
-      artistAvatar: 'https://c.saavncdn.com/704/Still-Rollin-Punjabi-2023-20230512121542-500x500.jpg',
-      img: 'https://c.saavncdn.com/704/Still-Rollin-Punjabi-2023-20230512121542-500x500.jpg'
+      artistAvatar: '/api/media/c/m043',
+      img: '/api/media/c/m043'
     },
     {
       query: 'Shreya Ghoshal Romantic Hits',
       title: 'Maheroo Maheroo • Shreya Ghoshal',
       subtitle: 'Timeless Voice Spotlight',
       artistName: 'Shreya Ghoshal',
-      artistAvatar: 'https://c.saavncdn.com/198/Shreya-Ghoshal-Romantic-Hits-Hindi-2026-20260623182752-500x500.jpg',
-      img: 'https://c.saavncdn.com/198/Shreya-Ghoshal-Romantic-Hits-Hindi-2026-20260623182752-500x500.jpg'
+      artistAvatar: '/api/media/c/m031',
+      img: '/api/media/c/m031'
     },
     {
       query: 'California Love Cheema Y',
       title: 'California Love • Cheema Y',
       subtitle: 'Daily Top Artist Spotlight',
       artistName: 'Cheema Y',
-      artistAvatar: 'https://c.saavncdn.com/647/ANYWAY-Punjabi-2023-20260507164257-500x500.jpg',
-      img: 'https://c.saavncdn.com/647/ANYWAY-Punjabi-2023-20260507164257-500x500.jpg'
+      artistAvatar: '/api/media/c/m044',
+      img: '/api/media/c/m044'
     },
     {
       query: 'Tum Ho Mohit Chauhan Rockstar',
       title: 'Tum Ho • Mohit Chauhan & A.R. Rahman',
       subtitle: 'Daily Top Artist Spotlight',
       artistName: 'Mohit Chauhan',
-      artistAvatar: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg',
-      img: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg'
+      artistAvatar: '/api/media/c/m009',
+      img: '/api/media/c/m009'
     },
     {
       query: 'Pehle Bhi Main Animal Vishal Mishra',
       title: 'Pehle Bhi Main • Vishal Mishra',
       subtitle: 'Daily Top Artist Spotlight',
       artistName: 'Vishal Mishra',
-      artistAvatar: 'https://c.saavncdn.com/092/ANIMAL-Hindi-2023-20260724191152-500x500.jpg',
-      img: 'https://c.saavncdn.com/092/ANIMAL-Hindi-2023-20260724191152-500x500.jpg'
+      artistAvatar: '/api/media/c/m005',
+      img: '/api/media/c/m005'
     },
     {
       query: 'Heeriye Jasleen Royal Arijit Singh',
       title: 'Heeriye • Jasleen Royal & Arijit',
       subtitle: 'Daily Top Artist Spotlight',
       artistName: 'Jasleen Royal',
-      artistAvatar: 'https://c.saavncdn.com/022/Heeriye-feat-Arijit-Singh-Hindi-2023-20230928050405-500x500.jpg',
-      img: 'https://c.saavncdn.com/022/Heeriye-feat-Arijit-Singh-Hindi-2023-20230928050405-500x500.jpg'
+      artistAvatar: '/api/media/c/m030',
+      img: '/api/media/c/m030'
     }
   ];
 

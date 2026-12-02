@@ -98,16 +98,30 @@ function toBase64Url(bytesOrStr) {
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-function fromBase64UrlToString(b64u) {
+function fromBase64UrlToBytes(b64u) {
   const b64 = b64u.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64u.length + 3) % 4);
   const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new TextDecoder().decode(bytes);
+  return bytes;
 }
 
 function getMediaSecret(env) {
   return env?.JWT_SECRET || env?.ADMIN_ACCESS_KEY || env?.NEON_DATABASE_URL || 'nsm-media-proxy-v1';
+}
+
+async function xorMediaKeystream(secret, nonceB64, bytes) {
+  const out = new Uint8Array(bytes.length);
+  const enc = new TextEncoder();
+  let offset = 0;
+  let block = 0;
+  while (offset < bytes.length) {
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`${secret}:${nonceB64}:${block++}`)));
+    const len = Math.min(32, bytes.length - offset);
+    for (let i = 0; i < len; i++) out[offset + i] = bytes[offset + i] ^ digest[i];
+    offset += len;
+  }
+  return out;
 }
 
 async function hmacSignBase64Url(secret, payload) {
@@ -123,23 +137,28 @@ async function hmacSignBase64Url(secret, payload) {
 }
 
 async function signMediaToken(env, rawUrl, kind = 'img', ttlSec = 14400) {
+  const secret = getMediaSecret(env);
   const exp = Math.floor(Date.now() / 1000) + ttlSec;
-  const payload = toBase64Url(JSON.stringify({ u: rawUrl, k: kind, e: exp }));
-  const sig = await hmacSignBase64Url(getMediaSecret(env), payload);
-  return `${payload}.${sig}`;
+  const nonce = randomHex(6);
+  const plain = new TextEncoder().encode(JSON.stringify({ u: rawUrl, k: kind, e: exp }));
+  const cipher = toBase64Url(await xorMediaKeystream(secret, nonce, plain));
+  const body = `${nonce}.${cipher}`;
+  const sig = await hmacSignBase64Url(secret, body);
+  return `${body}.${sig}`;
 }
 
 async function verifyMediaToken(env, token, expectedKind) {
   if (!token || typeof token !== 'string') return null;
-  const dotIdx = token.indexOf('.');
-  if (dotIdx <= 0) return null;
-  const payload = token.slice(0, dotIdx);
-  const sig = token.slice(dotIdx + 1);
-  if (!payload || !sig) return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const [nonce, cipher, sig] = parts;
+  if (!nonce || !cipher || !sig) return null;
   try {
-    const expectedSig = await hmacSignBase64Url(getMediaSecret(env), payload);
+    const secret = getMediaSecret(env);
+    const expectedSig = await hmacSignBase64Url(secret, `${nonce}.${cipher}`);
     if (sig !== expectedSig) return null;
-    const data = JSON.parse(fromBase64UrlToString(payload));
+    const plainBytes = await xorMediaKeystream(secret, nonce, fromBase64UrlToBytes(cipher));
+    const data = JSON.parse(new TextDecoder().decode(plainBytes));
     if (!data || data.k !== expectedKind) return null;
     if (!data.e || data.e < Math.floor(Date.now() / 1000)) return null;
     if (!isAllowedMediaHost(data.u)) return null;
@@ -226,11 +245,53 @@ app.get('/api/media/stream', async (c) => {
   }
 });
 
-app.get('/api/media/img', async (c) => {
-  const token = (c.req.query('t') || '').trim();
-  const targetUrl = await verifyMediaToken(c.env, token, 'img');
-  if (!targetUrl) return c.text('Forbidden', 403);
+const STATIC_MEDIA_MAP = {
+  m001: 'https://c.saavncdn.com/030/Valentine-Mashup-2026-Hindi-2026-20260213171140-500x500.jpg',
+  m002: 'https://c.saavncdn.com/artists/Pritam_500x500.jpg',
+  m003: 'https://c.saavncdn.com/047/Jawan-Hindi-2023-20230921190854-500x500.jpg',
+  m004: 'https://c.saavncdn.com/artists/Arijit_Singh_500x500.jpg',
+  m005: 'https://c.saavncdn.com/092/ANIMAL-Hindi-2023-20260724191152-500x500.jpg',
+  m006: 'https://c.saavncdn.com/artists/B_Praak_500x500.jpg',
+  m007: 'https://c.saavncdn.com/992/Bad-Newz-Hindi-2024-20250730113701-500x500.jpg',
+  m008: 'https://c.saavncdn.com/artists/Karan_Aujla_500x500.jpg',
+  m009: 'https://c.saavncdn.com/408/Rockstar-Hindi-2011-20221212023139-500x500.jpg',
+  m010: 'https://c.saavncdn.com/artists/A_R_Rahman_500x500.jpg',
+  m011: 'https://c.saavncdn.com/346/Dilfek-Hindi-2026-20261005193449-500x500.jpg',
+  m012: 'https://c.saavncdn.com/137/Guzarish-Punjabi-2026-20260928151003-500x500.jpg',
+  m013: 'https://c.saavncdn.com/802/Popular-From-The-Idol-Vol-1-Music-from-the-HBO-Original-Series-English-2023-20230610103407-500x500.jpg',
+  m014: 'https://c.saavncdn.com/artists/Prateek_Kuhad_500x500.jpg',
+  m015: 'https://c.saavncdn.com/631/Romance-Assamese-2026-20261029132402-500x500.jpg',
+  m016: 'https://c.saavncdn.com/262/Kebe-Aasi-Tu-Lo-Fi--Oriya-2021-20211213104926-500x500.jpg',
+  m017: 'https://c.saavncdn.com/196/Tiger-Punjabi-2016-500x500.jpg',
+  m018: 'https://c.saavncdn.com/artists/Jubin_Nautiyal_500x500.jpg',
+  m019: 'https://c.saavncdn.com/artists/Divine_500x500.jpg',
+  m020: 'https://c.saavncdn.com/artists/Kumar_Sanu_500x500.jpg',
+  m021: 'https://c.saavncdn.com/artists/Jagjit_Singh_500x500.jpg',
+  m022: 'https://c.saavncdn.com/artists/Kishore_Kumar_500x500.jpg',
+  m023: 'https://c.saavncdn.com/artists/Nucleya_500x500.jpg',
+  m024: 'https://c.saavncdn.com/artists/Pandit_Jasraj_500x500.jpg',
+  m025: 'https://c.saavncdn.com/128/Bajrangi-Bhaijaan-Hindi-2015-20260724191009-500x500.jpg',
+  m026: 'https://i.ytimg.com/vi/bU5B_8aA3Y0/hqdefault.jpg',
+  m028: 'https://c.saavncdn.com/871/Brahmastra-Original-Motion-Picture-Soundtrack-Hindi-2022-20221006155213-500x500.jpg',
+  m029: 'https://c.saavncdn.com/410/Dil-To-Pagal-Hai-Hindi-1997-20190329145756-500x500.jpg',
+  m030: 'https://c.saavncdn.com/022/Heeriye-feat-Arijit-Singh-Hindi-2023-20230928050405-500x500.jpg',
+  m031: 'https://c.saavncdn.com/198/Shreya-Ghoshal-Romantic-Hits-Hindi-2026-20260623182752-500x500.jpg',
+  m032: 'https://c.saavncdn.com/707/Ghost-Punjabi-2023-20230928063004-500x500.jpg',
+  m033: 'https://c.saavncdn.com/504/Arz-Kiya-Hai-Coke-Studio-Bharat-Hindi-2025-20250818054005-500x500.jpg',
+  m034: 'https://c.saavncdn.com/artists/Udit_Narayan_500x500.jpg',
+  m035: 'https://c.saavncdn.com/209/MoonChild-Era-Punjabi-2021-20240715073449-500x500.jpg',
+  m036: 'https://c.saavncdn.com/540/Humpty-Sharma-Ki-Dulhania-Hindi-2014-20190618095042-500x500.jpg',
+  m037: 'https://c.saavncdn.com/436/Husn-Hindi-2023-20231129054140-500x500.jpg',
+  m038: 'https://c.saavncdn.com/257/Ae-Dil-Hai-Mushkil-Hindi-2016-500x500.jpg',
+  m039: 'https://c.saavncdn.com/485/Ankhon-Mein-Tum-Ho-Hindi-1997-500x500.jpg',
+  m040: 'https://c.saavncdn.com/609/Moosetape-Punjabi-2021-20260626155141-500x500.jpg',
+  m041: 'https://c.saavncdn.com/633/Azhar-1-Hindi-2016-500x500.jpg',
+  m042: 'https://c.saavncdn.com/734/Champagne-Talk-Hindi-2022-20221008011951-500x500.jpg',
+  m043: 'https://c.saavncdn.com/704/Still-Rollin-Punjabi-2023-20230512121542-500x500.jpg',
+  m044: 'https://c.saavncdn.com/647/ANYWAY-Punjabi-2023-20260507164257-500x500.jpg'
+};
 
+async function proxyCachedImage(c, targetUrl) {
   const cache = typeof caches !== 'undefined' ? caches.default : null;
   const cacheKey = new Request(c.req.url, { method: 'GET' });
   if (cache) {
@@ -257,6 +318,26 @@ app.get('/api/media/img', async (c) => {
   } catch {
     return c.text('Image timeout', 504);
   }
+}
+
+app.get('/api/media/img', async (c) => {
+  const token = (c.req.query('t') || '').trim();
+  const targetUrl = await verifyMediaToken(c.env, token, 'img');
+  if (!targetUrl) return c.text('Forbidden', 403);
+  return proxyCachedImage(c, targetUrl);
+});
+
+app.get('/api/media/c/:id', async (c) => {
+  const id = (c.req.param('id') || '').trim();
+  const targetUrl = STATIC_MEDIA_MAP[id];
+  if (!targetUrl) return c.text('Not found', 404);
+  return proxyCachedImage(c, targetUrl);
+});
+
+app.get('/api/media/yt/:vid', async (c) => {
+  const vid = (c.req.param('vid') || '').trim();
+  if (!/^[a-zA-Z0-9_-]{6,16}$/.test(vid)) return c.text('Invalid id', 400);
+  return proxyCachedImage(c, `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`);
 });
 
 async function hashPassword(password) {
