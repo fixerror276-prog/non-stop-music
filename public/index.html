@@ -53,11 +53,58 @@
         } catch (e) {}
         return origFetch(input, init);
       };
+      const healCache = new Map();
+      function healStoredCover(title, freshThumb) {
+        try {
+          const low = title.toLowerCase();
+          for (const key of ['mochy_history', 'mochy_liked_songs']) {
+            const arr = JSON.parse(localStorage.getItem(key) || '[]');
+            if (Array.isArray(arr) && arr.length) {
+              let changed = false;
+              for (const item of arr) {
+                if (item && String(item.title || item.name || '').toLowerCase() === low) {
+                  item.thumbnail = freshThumb;
+                  item.image = freshThumb;
+                  changed = true;
+                }
+              }
+              if (changed) localStorage.setItem(key, JSON.stringify(arr));
+            }
+          }
+          const lp = JSON.parse(localStorage.getItem('mochy_last_played') || 'null');
+          if (lp && String(lp.title || lp.name || '').toLowerCase() === low) {
+            lp.thumbnail = freshThumb;
+            lp.image = freshThumb;
+            localStorage.setItem('mochy_last_played', JSON.stringify(lp));
+          }
+        } catch (e) {}
+      }
       document.addEventListener('error', function (ev) {
         const el = ev && ev.target;
         if (el && el.tagName === 'IMG' && !el.dataset.nsmFallback) {
           el.dataset.nsmFallback = '1';
+          const title = (el.getAttribute('alt') || '').trim();
           el.src = '/app-icons/icon-13.jpg';
+          if (title.length >= 2 && !/^(art|cover|song cover|artist|poster)$/i.test(title)) {
+            let p = healCache.get(title);
+            if (!p) {
+              p = origFetch('/api/search', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-NSM-Key': PROXY_KEY },
+                body: JSON.stringify({ q: title })
+              }).then(r => r.ok ? r.json() : null).then(j => {
+                const thumb = j && j.results && j.results[0] && (j.results[0].thumbnail || j.results[0].image);
+                return (thumb && !thumb.includes('icon-13.jpg')) ? thumb : '';
+              }).catch(() => '');
+              healCache.set(title, p);
+            }
+            p.then(freshThumb => {
+              if (freshThumb && el.isConnected) {
+                el.src = freshThumb;
+                healStoredCover(title, freshThumb);
+              }
+            });
+          }
         }
       }, true);
     })();
