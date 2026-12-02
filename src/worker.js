@@ -79,7 +79,7 @@ async function sha256Hex(input) {
 }
 
 // --- Signed Media Proxy & API Origin Protection ---
-const ALLOWED_MEDIA_HOST_RE = /^([a-z0-9-]+\.)*(saavncdn\.com|ytimg\.com|googlevideo\.com|jiosaavn\.com)$|^images\.unsplash\.com$/i;
+const ALLOWED_MEDIA_HOST_RE = /^([a-z0-9-]+\.)*(saavncdn\.com|ytimg\.com|googlevideo\.com|jiosaavn\.com|googleusercontent\.com)$|^images\.unsplash\.com$/i;
 
 function isAllowedMediaHost(rawUrl) {
   try {
@@ -168,7 +168,7 @@ function isTrustedAppRequest(c) {
     if (!val) return false;
     try {
       const u = new URL(val);
-      return ALLOWED_ORIGINS.includes(u.origin) ||
+      return ALLOWED_ORIGINS.has(u.origin) ||
         u.hostname === 'nonstopmusic.in' ||
         u.hostname.endsWith('.nonstopmusic.in') ||
         u.hostname === 'localhost' ||
