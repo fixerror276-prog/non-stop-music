@@ -561,7 +561,7 @@ function isAllowedAdminEmail(env, email) {
 
 function isValidAdminKey(env, key) {
   const expected = (env?.ADMIN_ACCESS_KEY || '').trim();
-  return Boolean(expected) && String(key || '').trim() === expected;
+  return Boolean(expected) && timingSafeStrEqual(String(key || '').trim(), expected);
 }
 
 async function requireAdminSession(c) {
@@ -844,7 +844,7 @@ app.post('/api/v1/auth/otp/request', async (c) => {
   if (isEmail) {
     const mailRes = await sendBrevoEmail(c.env, { to: cleanId, otpCode: rawCode });
     if (!mailRes.ok) {
-      return c.json({ error: `Email delivery failed: ${mailRes.error}` }, 502);
+      return c.json({ error: 'Unable to send verification code right now. Please try again.' }, 502);
     }
   }
 
@@ -864,21 +864,19 @@ app.post('/api/v1/auth/otp/verify', async (c) => {
   if (!cleanId || !inputCode) return c.json({ error: 'Identifier and verification code are required.' }, 400);
 
   const record = await AuthStore.getOtp(c.env, cleanId);
-  if (!record) return c.json({ error: 'No active OTP verification found for this account.', code: 'OTP_NOT_FOUND' }, 400);
-  if (Date.now() > record.expiresAt) {
-    await AuthStore.deleteOtp(c.env, cleanId);
-    return c.json({ error: 'Verification code has expired.', code: 'OTP_EXPIRED' }, 400);
+  if (!record || Date.now() > record.expiresAt) {
+    if (record) await AuthStore.deleteOtp(c.env, cleanId);
+    return c.json({ error: 'Invalid or expired verification code.' }, 400);
   }
   if (record.attempts >= 5) {
     await AuthStore.deleteOtp(c.env, cleanId);
-    return c.json({ error: 'Too many incorrect attempts.', code: 'TOO_MANY_ATTEMPTS' }, 429);
+    return c.json({ error: 'Too many invalid attempts. Please request a new code.' }, 429);
   }
 
   const testHash = await sha256Hex(inputCode + record.salt);
-  if (testHash !== record.hash) {
+  if (!timingSafeStrEqual(testHash, record.hash)) {
     await AuthStore.incrementOtpAttempts(c.env, cleanId);
-    const remaining = 5 - (record.attempts + 1);
-    return c.json({ error: `Incorrect verification code. ${remaining} attempts remaining.`, code: 'INVALID_OTP', remainingAttempts: remaining }, 400);
+    return c.json({ error: 'Invalid or expired verification code.' }, 400);
   }
 
   await AuthStore.deleteOtp(c.env, cleanId);
@@ -963,8 +961,8 @@ app.post('/api/v1/auth/google/verify', async (c) => {
     const sessionToken = randomHex(32);
     await AuthStore.saveSession(c.env, sessionToken, sanitizeUser(user), Date.now() + 30 * 24 * 60 * 60 * 1000);
     return c.json({ success: true, token: sessionToken, user: sanitizeUser(user), message: 'Google authentication successful!' });
-  } catch (err) {
-    return c.json({ error: err.message || 'Google authentication failed.' }, 401);
+  } catch {
+    return c.json({ error: 'Google authentication failed.' }, 401);
   }
 });
 
@@ -1115,8 +1113,8 @@ app.post('/api/v1/auth/google-login', async (c) => {
     const token = randomHex(32);
     await AuthStore.saveSession(c.env, token, sanitizeUser(user), Date.now() + 30 * 24 * 60 * 60 * 1000);
     return c.json({ status: 'success', token, user: sanitizeUser(user) });
-  } catch (err) {
-    return c.json({ status: 'error', message: err.message || 'Google login failed' }, 401);
+  } catch {
+    return c.json({ status: 'error', message: 'Google login failed.' }, 401);
   }
 });
 
