@@ -103,6 +103,11 @@ class MochyAudioEngine {
         clearTimeout(this._stallTimer);
         this._stallTimer = null;
       }
+      const now = Date.now();
+      if (!this._lastPosSync || now - this._lastPosSync >= 3000) {
+        this._lastPosSync = now;
+        this._updatePositionState();
+      }
       if (this.onTimeUpdateCallback) {
         this.onTimeUpdateCallback(this.audio.currentTime, this.audio.duration || 0);
       }
@@ -375,9 +380,9 @@ class MochyAudioEngine {
         await p;
       }
       this.isTransitioning = false;
-      this._initMediaSession();
       this._updateMediaSessionMetadata(track);
       this._updateMediaSessionState('playing');
+      this._lastPosSync = Date.now();
       this._updatePositionState();
       if (this.playSequenceId !== currentSeq) {
         return;
@@ -579,8 +584,11 @@ class MochyAudioEngine {
   _updatePositionState() {
     if (!('mediaSession' in navigator) || typeof navigator.mediaSession.setPositionState !== 'function') return;
     try {
-      const dur = this.audio.duration;
-      if (dur && !isNaN(dur) && isFinite(dur) && dur > 0) {
+      const rawDur = this.audio.duration;
+      const dur = (rawDur && !isNaN(rawDur) && isFinite(rawDur) && rawDur > 0)
+        ? rawDur
+        : (Number(this.currentTrack?.duration) > 0 ? Number(this.currentTrack.duration) : 0);
+      if (dur > 0) {
         const cur = Math.min(Math.max(0, this.audio.currentTime || 0), dur);
         navigator.mediaSession.setPositionState({
           duration: dur,
