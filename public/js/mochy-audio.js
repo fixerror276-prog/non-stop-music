@@ -342,7 +342,13 @@ class MochyAudioEngine {
     const signal = this.streamAbortController.signal;
 
     this.currentTrack = track;
+    this._lastPosSync = 0;
     this._updateMediaSessionMetadata(track);
+    if ('mediaSession' in navigator && typeof navigator.mediaSession.setPositionState === 'function' && Number(track?.duration) > 0) {
+      try {
+        navigator.mediaSession.setPositionState({ duration: Number(track.duration), playbackRate: 1.0, position: 0 });
+      } catch (e) {}
+    }
     this._startKeepAlive();
 
     let streamUrl = track.src || track.streamUrl;
@@ -373,6 +379,7 @@ class MochyAudioEngine {
       this.preloadedTrack = null;
       this.audio.volume = 1.0;
       this.audio.muted = false;
+      try { this.audio.currentTime = 0; } catch (e) {}
       // Do NOT call this.audio.pause() before swapping src — keeps Android AudioFocus & background session alive!
       this.audio.src = streamUrl;
       const p = this.audio.play();
