@@ -3,50 +3,75 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FAQ &amp; Help • Non Stop Music</title>
-  <meta name="description" content="Frequently Asked Questions about Non Stop Music — 320kbps lossless streaming, WebAPK installation, background playback, and account security." />
-  <link rel="canonical" href="https://nonstopmusic.in/faq.html" />
+  <title>FAQ &amp; Help Guide • Non Stop Music Online Player</title>
+  <meta name="description" content="Frequently Asked Questions about Non Stop Music — free online music player, Smart Taste Radio, WebAPK installation, background lockscreen playback, and account security." />
+  <link rel="canonical" href="https://nonstopmusic.in/faq" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="FAQ &amp; Help • Non Stop Music" />
-  <meta property="og:description" content="Answers to common questions about Non Stop Music streaming, WebAPK install, and accounts." />
+  <meta property="og:locale" content="en_IN" />
+  <meta property="og:site_name" content="Non Stop Music" />
+  <meta property="og:title" content="FAQ &amp; Help Guide • Non Stop Music Online Player" />
+  <meta property="og:description" content="Answers to common questions about Non Stop Music free online streaming, Smart Taste Radio, lockscreen playback, and account protection." />
   <meta property="og:image" content="https://nonstopmusic.in/app-icons/icon-13.jpg" />
-  <meta property="og:url" content="https://nonstopmusic.in/faq.html" />
+  <meta property="og:url" content="https://nonstopmusic.in/faq" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="FAQ &amp; Help Guide • Non Stop Music" />
+  <meta name="twitter:description" content="Answers about Non Stop Music free online music streaming, background play, and WebAPK install." />
+  <meta name="twitter:image" content="https://nonstopmusic.in/app-icons/icon-13.jpg" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": [
+    "@graph": [
       {
-        "@type": "Question",
-        "name": "Is Non Stop Music completely free & ad-free?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Yes! Non Stop Music provides 100% free, ad-free 320kbps music streaming with zero audio interruptions."
-        }
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Non Stop Music", "item": "https://nonstopmusic.in/" },
+          { "@type": "ListItem", "position": 2, "name": "FAQ & Help", "item": "https://nonstopmusic.in/faq" }
+        ]
       },
       {
-        "@type": "Question",
-        "name": "How does Endless Taste Radio work?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "When you search and play a song, Non Stop Music builds an infinite same-taste queue. After 45 minutes of hands-free listening, it smoothly transitions to an adjacent mood so your vibe stays fresh without jarring jumps."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "How do I install Non Stop Music on my phone or PC?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Tap the Install / WebAPK icon in the app header (or Chrome's Install App option) to add Non Stop Music as a native-style app with lockscreen controls."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "How are my password and OTP protected?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Passwords require a mix of letters, numbers, and symbols and are stored using PBKDF2-SHA256 hashing. Email OTPs expire automatically in 60 seconds."
-        }
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Is Non Stop Music completely free & ad-free?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes! Non Stop Music provides free online music streaming with zero audio ads, instant search, and high-bitrate playback across Hindi, Bollywood, Punjabi, Haryanvi, and English tracks."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does Smart Search and Endless Taste Radio work?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "When you search and play a song in Smart Search mode, Non Stop Music builds an endless same-vibe queue with fresh artists and blocks duplicate slowed, reverb, or remix copies. Switching to All Search lets you play all search results in order."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I install Non Stop Music on my phone or PC?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Tap the Install / WebAPK icon in the app header or your browser's Add to Home Screen / Install App option to run Non Stop Music as a standalone app with lockscreen Play, Pause, and Next controls."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Why does background playback stop when Battery Saver is enabled?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Android and iOS operating systems restrict background CPU and network activity when Battery Saver is active. For uninterrupted lockscreen playback, turn Battery Saver off or set your browser's battery usage to Unrestricted."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How are my password and OTP protected?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Passwords require a mix of letters, numbers, and symbols and are stored using salted PBKDF2-SHA256 hashing. Email OTPs expire automatically in 60 seconds and are protected against brute-force attempts."
+            }
+          }
+        ]
       }
     ]
   }
@@ -56,17 +81,22 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: system-ui, -apple-system, sans-serif; background: #070709; color: #e2e8f0; line-height: 1.65; }
-    header { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; background: #121216; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    header { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; background: #121216; border-bottom: 1px solid rgba(255,255,255,0.08); flex-wrap: wrap; gap: 10px; }
     .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #fff; font-weight: 800; font-size: 1.05rem; }
     .brand img { width: 32px; height: 32px; object-fit: contain; }
     nav a { color: #cbd5e1; text-decoration: none; font-size: 0.85rem; font-weight: 600; margin-left: 14px; }
     nav a:hover { color: #fe4559; }
     main { max-width: 780px; margin: 0 auto; padding: 32px 18px 64px; }
+    .crumb { font-size: 0.78rem; color: #94a3b8; margin-bottom: 14px; }
+    .crumb a { color: #cbd5e1; text-decoration: none; }
     h1 { font-size: 1.9rem; font-weight: 900; color: #fff; margin-bottom: 6px; }
-    .sub { font-size: 0.85rem; color: #94a3b8; margin-bottom: 24px; }
+    .sub { font-size: 0.88rem; color: #94a3b8; margin-bottom: 24px; }
     details { background: #121216; border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 16px 18px; margin-bottom: 12px; }
     summary { font-weight: 800; color: #fff; font-size: 0.95rem; cursor: pointer; }
     details p { margin-top: 10px; font-size: 0.88rem; color: #cbd5e1; }
+    .explore-links { margin-top: 28px; padding: 18px; border-radius: 14px; background: #121216; border: 1px solid rgba(255,255,255,0.08); }
+    .explore-links h2 { font-size: 1rem; font-weight: 800; color: #fff; margin-bottom: 10px; }
+    .explore-links a { color: #fe4559; text-decoration: none; font-size: 0.85rem; font-weight: 600; margin-right: 14px; display: inline-block; margin-bottom: 6px; }
   </style>
 </head>
 <body>
@@ -77,30 +107,47 @@
     </a>
     <nav aria-label="Primary Navigation">
       <a href="/">Home</a>
-      <a href="/faq.html">FAQ</a>
-      <a href="/privacy.html">Privacy</a>
+      <a href="/hindi-bollywood-music">Bollywood</a>
+      <a href="/punjabi-music">Punjabi</a>
+      <a href="/romantic-sad-songs">Romantic</a>
+      <a href="/faq">FAQ</a>
     </nav>
   </header>
   <main>
+    <div class="crumb"><a href="/">Home</a> &rsaquo; FAQ &amp; Help</div>
     <h1>Frequently Asked Questions</h1>
-    <p class="sub">Everything you need to know about Non Stop Music.</p>
+    <p class="sub">Everything you need to know about Non Stop Music — our free online music player, Smart Taste Radio, lockscreen playback, and account security.</p>
 
     <details open>
       <summary>Is Non Stop Music completely free &amp; ad-free?</summary>
-      <p>Yes! Non Stop Music provides 100% free, ad-free 320kbps music streaming with zero audio interruptions.</p>
+      <p>Yes! Non Stop Music provides free online music streaming with zero audio ads, instant search, and high-bitrate playback across Hindi, Bollywood, Punjabi, Haryanvi, and English tracks.</p>
     </details>
-    <details>
-      <summary>How does Endless Taste Radio work?</summary>
-      <p>When you search and play a song, Non Stop Music builds an infinite same-taste queue. After 45 minutes of hands-free listening, it smoothly transitions to an adjacent mood so your vibe stays fresh without jarring jumps.</p>
+    <details open>
+      <summary>How does Smart Search and Endless Taste Radio work?</summary>
+      <p>When you search and play a song in Smart Search mode, Non Stop Music builds an endless same-vibe queue with fresh artists and automatically filters out duplicate slowed, reverb, or remix versions of the same track. Switching to All Search lets you play all search results in sequence.</p>
     </details>
-    <details>
+    <details open>
       <summary>How do I install Non Stop Music on my phone or PC?</summary>
-      <p>Tap the Install / WebAPK icon in the app header (or Chrome's "Install App" option) to add Non Stop Music as a native-style app with lockscreen controls.</p>
+      <p>Tap the Install / WebAPK icon in the app header or use your browser's "Install App" / "Add to Home Screen" option to run Non Stop Music as a standalone app with lockscreen Play, Pause, and Next controls.</p>
+    </details>
+    <details>
+      <summary>Why does background playback pause when Battery Saver is enabled?</summary>
+      <p>Mobile operating systems restrict background CPU and network connections when Battery Saver is turned on. For uninterrupted lockscreen playback, disable Battery Saver or set your browser's battery usage to Unrestricted in Android settings.</p>
     </details>
     <details>
       <summary>How are my password and OTP protected?</summary>
-      <p>Passwords require a mix of letters, numbers, and symbols and are stored using PBKDF2-SHA256 hashing. Email OTPs expire automatically in 60 seconds.</p>
+      <p>Passwords require a mix of letters, numbers, and symbols and are stored using salted PBKDF2-SHA256 hashing. Email OTPs expire automatically in 60 seconds and are protected by per-IP rate limiting.</p>
     </details>
+
+    <section class="explore-links">
+      <h2>Explore Non Stop Music</h2>
+      <a href="/online-music-player">Online Music Player Guide</a>
+      <a href="/hindi-bollywood-music">Hindi &amp; Bollywood Music Online</a>
+      <a href="/punjabi-music">Punjabi Music Online</a>
+      <a href="/romantic-sad-songs">Romantic &amp; Sad Songs Online</a>
+      <a href="/privacy">Privacy Policy</a>
+      <a href="/terms">Terms &amp; Conditions</a>
+    </section>
   </main>
 </body>
 </html>
