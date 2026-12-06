@@ -124,6 +124,11 @@ function decodeSaavnText(str) {
     .trim();
 }
 
+function isOriginalTrackForSeo(t) {
+  const combined = `${t.title || ''} ${t.album || ''} ${t.singers || ''}`.toLowerCase();
+  return !/\b(cover|karaoke|instrumental|tribute|slowed|reverb|lofi|lo-fi|sped\s*up|speed\s*up|nightcore|remix|mashup|8d\s*audio|3d\s*audio|bass\s*boosted|ringtone|whatsapp\s*status|reprise|unplugged|acoustic\s*version)\b/.test(combined);
+}
+
 async function fetchSaavnSearchCached(query, limit = 12) {
   const key = `search:${query.toLowerCase()}:${limit}`;
   const hit = SEO_CACHE.get(key);
@@ -149,7 +154,8 @@ async function fetchSaavnSearchCached(query, limit = 12) {
         label: decodeSaavnText(it.label || ''),
         duration: parseInt(it.duration, 10) || 210,
         image: String(it.image || '').replace('150x150', '500x500').replace('50x50', '500x500').replace('.webp', '.jpg')
-      }));
+      }))
+      .filter(isOriginalTrackForSeo);
     SEO_CACHE.set(key, { ts: Date.now(), data: items });
     if (SEO_CACHE.size > 150) SEO_CACHE.delete(SEO_CACHE.keys().next().value);
     return items;
@@ -217,6 +223,7 @@ function renderLayout({ title, description, canonical, ogType = 'website', ogIma
   <meta name="twitter:title" content="${escHtml(title)}" />
   <meta name="twitter:description" content="${escHtml(description)}" />
   <meta name="twitter:image" content="${escHtml(ogImage)}" />
+  <link rel="preconnect" href="https://c.saavncdn.com" crossorigin />
   <link rel="icon" href="/favicon.png" />
   ${ldScripts}
   <style>
@@ -253,7 +260,7 @@ function renderLayout({ title, description, canonical, ogType = 'website', ogIma
 <body>
   <div class="wrap">
     <header class="nav">
-      <a class="brand" href="/"><img src="/app-icons/icon-13.jpg" alt="Non Stop Music logo" /><span>Non Stop Music</span></a>
+      <a class="brand" href="/"><img src="/app-icons/icon-13.jpg" alt="Non Stop Music logo" width="34" height="34" /><span>Non Stop Music</span></a>
       <nav class="nav-links" aria-label="Primary">
         <a href="/">Web Player</a>
         <a href="/hindi-bollywood-music">Bollywood</a>
@@ -285,11 +292,14 @@ function renderTrackList(tracks) {
   return `<div class="grid">${tracks.map(t => {
     const href = `/song/${slugify(t.title)}-${encodeURIComponent(t.id)}`;
     const thumb = t.image || DEFAULT_IMAGE;
-    return `<a class="card" href="${href}"><img src="${escHtml(thumb)}" alt="${escHtml(t.title)} cover art" loading="lazy" /><div><div class="card-title">${escHtml(t.title)}</div><div class="card-sub">${escHtml(t.singers || t.music || 'Artist')}${t.album ? ' &bull; ' + escHtml(t.album) : ''}</div></div></a>`;
+    return `<a class="card" href="${href}"><img src="${escHtml(thumb)}" alt="${escHtml(t.title)} cover art" width="54" height="54" loading="lazy" /><div><div class="card-title">${escHtml(t.title)}</div><div class="card-sub">${escHtml(t.singers || t.music || 'Artist')}${t.album ? ' &bull; ' + escHtml(t.album) : ''}</div></div></a>`;
   }).join('')}</div>`;
 }
 
 export async function handleSeoRequest(pathname) {
+  if (pathname.length > 1 && pathname.endsWith('/')) {
+    return { status: 301, location: `${SITE_ORIGIN}${pathname.replace(/\/+$/, '')}` };
+  }
   const cleanPath = pathname === '/' ? '/' : pathname.replace(/\/+$/, '');
 
   // 1. robots.txt
@@ -398,7 +408,11 @@ ${songUrls.map(u => `  <url><loc>${escHtml(u)}</loc><changefreq>monthly</changef
       return { status: 404, contentType: 'text/html; charset=utf-8', body: html404 };
     }
 
-    const canonical = `${SITE_ORIGIN}/song/${slugify(song.title)}-${encodeURIComponent(song.id)}`;
+    const canonicalPath = `/song/${slugify(song.title)}-${encodeURIComponent(song.id)}`;
+    if (cleanPath !== canonicalPath) {
+      return { status: 301, location: `${SITE_ORIGIN}${canonicalPath}` };
+    }
+    const canonical = `${SITE_ORIGIN}${canonicalPath}`;
     const primarySinger = (song.singers || song.music || 'Artist').split(',')[0].trim();
     const matchedArtist = SEO_ARTISTS.find(a => a.name.toLowerCase() === primarySinger.toLowerCase());
     const playHref = `/?q=${encodeURIComponent(`${song.title} - ${primarySinger}`)}`;
@@ -409,7 +423,7 @@ ${songUrls.map(u => `  <url><loc>${escHtml(u)}</loc><changefreq>monthly</changef
     const secs = String(song.duration % 60).padStart(2, '0');
     const isoDur = `PT${mins}M${song.duration % 60}S`;
 
-    const desc = `Listen to ${song.title} by ${song.singers || primarySinger}${song.album ? ` from ${song.album}` : ''} online on Non Stop Music in 320kbps browser audio with synced lyrics.`;
+    const desc = `Listen to ${song.title} by ${song.singers || primarySinger}${song.album ? ` from ${song.album}` : ''}${song.year ? ` (${song.year})` : ''} online on Non Stop Music in 320kbps browser audio with synced lyrics.`;
     const jsonLd = [
       {
         '@context': 'https://schema.org',
@@ -426,6 +440,8 @@ ${songUrls.map(u => `  <url><loc>${escHtml(u)}</loc><changefreq>monthly</changef
         name: song.title,
         url: canonical,
         duration: isoDur,
+        ...(song.language ? { inLanguage: song.language } : {}),
+        ...( /^\d{4}$/.test(song.year) ? { datePublished: song.year } : {} ),
         ...(song.singers ? { byArtist: { '@type': 'MusicGroup', name: primarySinger } } : {}),
         ...(song.album ? { inAlbum: { '@type': 'MusicAlbum', name: song.album } } : {})
       }
@@ -434,7 +450,7 @@ ${songUrls.map(u => `  <url><loc>${escHtml(u)}</loc><changefreq>monthly</changef
     const bodyHtml = `
       <div class="crumbs"><a href="/">Home</a> &rsaquo; ${matchedArtist ? `<a href="/artist/${matchedArtist.slug}">${escHtml(matchedArtist.name)}</a> &rsaquo; ` : ''}${escHtml(song.title)}</div>
       <section class="hero">
-        <img src="${escHtml(song.image || DEFAULT_IMAGE)}" alt="${escHtml(song.title)} cover art" />
+        <img src="${escHtml(song.image || DEFAULT_IMAGE)}" alt="${escHtml(song.title)} cover art" width="140" height="140" fetchpriority="high" />
         <div>
           <h1>${escHtml(song.title)} &mdash; ${escHtml(song.singers || primarySinger)}</h1>
           <p class="sub">${escHtml(desc)}</p>

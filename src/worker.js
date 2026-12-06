@@ -2226,6 +2226,9 @@ app.all('*', async (c) => {
   if (c.req.method === 'GET' || c.req.method === 'HEAD') {
     const seoRes = await handleSeoRequest(url.pathname);
     if (seoRes) {
+      if (seoRes.status === 301 && seoRes.location) {
+        return Response.redirect(seoRes.location, 301);
+      }
       return new Response(seoRes.body, {
         status: seoRes.status,
         headers: {

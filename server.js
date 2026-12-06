@@ -1515,6 +1515,9 @@ app.use(async (req, res, next) => {
     const { handleSeoRequest } = await import('./src/seo.mjs');
     const seoRes = await handleSeoRequest(req.path);
     if (seoRes) {
+      if (seoRes.status === 301 && seoRes.location) {
+        return res.redirect(301, seoRes.location);
+      }
       res.status(seoRes.status);
       res.setHeader('Content-Type', seoRes.contentType);
       res.setHeader('Cache-Control', seoRes.status === 200 ? 'public, max-age=1800' : 'no-store');
