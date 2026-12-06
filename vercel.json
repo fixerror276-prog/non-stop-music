@@ -2,6 +2,23 @@
   "rewrites": [
     { "source": "/manifest.json", "destination": "/api/index.js" },
     { "source": "/manifest.webmanifest", "destination": "/api/index.js" },
+    { "source": "/sitemap.xml", "destination": "/api/index.js" },
+    { "source": "/sitemap-static.xml", "destination": "/api/index.js" },
+    { "source": "/sitemap-artists.xml", "destination": "/api/index.js" },
+    { "source": "/sitemap-songs.xml", "destination": "/api/index.js" },
+    { "source": "/robots.txt", "destination": "/api/index.js" },
+    { "source": "/song/(.*)", "destination": "/api/index.js" },
+    { "source": "/artist/(.*)", "destination": "/api/index.js" },
+    { "source": "/genre/(.*)", "destination": "/api/index.js" },
+    { "source": "/hindi-bollywood-music", "destination": "/api/index.js" },
+    { "source": "/punjabi-music", "destination": "/api/index.js" },
+    { "source": "/romantic-sad-songs", "destination": "/api/index.js" },
+    { "source": "/online-music-player", "destination": "/api/index.js" },
+    { "source": "/about", "destination": "/api/index.js" },
+    { "source": "/features", "destination": "/api/index.js" },
+    { "source": "/faq", "destination": "/api/index.js" },
+    { "source": "/privacy", "destination": "/api/index.js" },
+    { "source": "/terms", "destination": "/api/index.js" },
     { "source": "/api/(.*)", "destination": "/api/index.js" },
     { "source": "/(.*)", "destination": "/public/$1" }
   ]

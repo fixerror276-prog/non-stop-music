@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import CryptoJS from 'crypto-js';
 import { AuthStore } from './db-neon.js';
+import { handleSeoRequest } from './seo.mjs';
 
 const app = new Hono();
 
@@ -2219,10 +2220,29 @@ app.post('/api/recommendations', async (c) => {
   return c.json({ results: cleanResults, songs: cleanResults, language: detectedLang, mode });
 });
 
-// --- 4. Static Assets & SPA Fallback ---
+// --- 4. SEO SSR Pages, Sitemaps, Robots & Static Assets Fallback ---
 app.all('*', async (c) => {
+  const url = new URL(c.req.url);
+  if (c.req.method === 'GET' || c.req.method === 'HEAD') {
+    const seoRes = await handleSeoRequest(url.pathname);
+    if (seoRes) {
+      return new Response(seoRes.body, {
+        status: seoRes.status,
+        headers: {
+          'Content-Type': seoRes.contentType,
+          'Cache-Control': seoRes.status === 200 ? 'public, max-age=1800' : 'no-store'
+        }
+      });
+    }
+  }
   if (c.env?.ASSETS) {
-    return c.env.ASSETS.fetch(c.req.raw);
+    const assetRes = await c.env.ASSETS.fetch(c.req.raw);
+    if (url.pathname === '/' && url.searchParams.has('q')) {
+      const headers = new Headers(assetRes.headers);
+      headers.set('X-Robots-Tag', 'noindex, follow');
+      return new Response(assetRes.body, { status: assetRes.status, headers });
+    }
+    return assetRes;
   }
   return c.text('Not Found', 404);
 });

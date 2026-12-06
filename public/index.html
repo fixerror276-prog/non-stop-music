@@ -532,6 +532,10 @@
           try {
             var qp = new URLSearchParams(location.search).get('q');
             if (qp && qp.trim()) {
+              var rm = document.createElement('meta');
+              rm.name = 'robots';
+              rm.content = 'noindex, follow';
+              document.head.appendChild(rm);
               window.addEventListener('load', function () {
                 setTimeout(function () {
                   if (typeof window.switchScreen === 'function') window.switchScreen('search');
@@ -544,6 +548,27 @@
           } catch (e) {}
         })();
       </script>
+      <footer class="nsm-seo-footer" style="margin:28px 16px 110px;padding:18px;border-top:1px solid rgba(255,255,255,0.08);font-size:12.5px;color:#94a3b8;display:flex;flex-direction:column;gap:10px;">
+        <div style="font-weight:700;color:#e2e8f0;">Discover Music on Non Stop Music India</div>
+        <nav aria-label="Discover Categories" style="display:flex;flex-wrap:wrap;gap:12px;">
+          <a href="/hindi-bollywood-music" style="color:#7dd3fc;">Hindi Bollywood</a>
+          <a href="/punjabi-music" style="color:#7dd3fc;">Punjabi Hits</a>
+          <a href="/romantic-sad-songs" style="color:#7dd3fc;">Romantic &amp; Sad</a>
+          <a href="/genre/indian-indie" style="color:#7dd3fc;">Indian Indie</a>
+          <a href="/genre/devotional-ghazal" style="color:#7dd3fc;">Ghazals &amp; Classics</a>
+          <a href="/online-music-player" style="color:#7dd3fc;">Online Music Player</a>
+          <a href="/artist/arijit-singh" style="color:#7dd3fc;">Arijit Singh</a>
+          <a href="/artist/diljit-dosanjh" style="color:#7dd3fc;">Diljit Dosanjh</a>
+        </nav>
+        <nav aria-label="About and Policies" style="display:flex;flex-wrap:wrap;gap:12px;opacity:0.85;">
+          <a href="/about" style="color:#cbd5e1;">About</a>
+          <a href="/features" style="color:#cbd5e1;">Features</a>
+          <a href="/faq" style="color:#cbd5e1;">FAQ</a>
+          <a href="/privacy" style="color:#cbd5e1;">Privacy</a>
+          <a href="/terms" style="color:#cbd5e1;">Terms</a>
+          <a href="/sitemap.xml" style="color:#cbd5e1;">Sitemap</a>
+        </nav>
+      </footer>
     </main>
 
     <!-- ==========================================================================

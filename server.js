@@ -74,6 +74,12 @@ app.get(['/manifest.json', '/api/manifest.json', '/manifest.webmanifest'], (req,
   });
 });
 
+app.use((req, res, next) => {
+  if (req.path === '/' && req.query && req.query.q) {
+    res.setHeader('X-Robots-Tag', 'noindex, follow');
+  }
+  next();
+});
 app.use(express.static(path.join(__dirname, 'public')));
 
 // --- Non Stop Music Secure Auth & OTP Storage ---
@@ -1502,8 +1508,27 @@ app.get('/api/recommendations', async (req, res) => {
   res.json({ results: cleanResults, songs: cleanResults, count: cleanResults.length });
 });
 
+// India-first SEO SSR routes, segmented XML sitemaps, and robots.txt
+app.use(async (req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  try {
+    const { handleSeoRequest } = await import('./src/seo.mjs');
+    const seoRes = await handleSeoRequest(req.path);
+    if (seoRes) {
+      res.status(seoRes.status);
+      res.setHeader('Content-Type', seoRes.contentType);
+      res.setHeader('Cache-Control', seoRes.status === 200 ? 'public, max-age=1800' : 'no-store');
+      return res.send(seoRes.body);
+    }
+  } catch (e) {}
+  return next();
+});
+
 // Fallback to index.html for SPA routes
 app.use((req, res) => {
+  if (req.path === '/' && req.query && req.query.q) {
+    res.setHeader('X-Robots-Tag', 'noindex, follow');
+  }
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 

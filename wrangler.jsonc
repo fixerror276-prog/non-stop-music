@@ -9,7 +9,7 @@
     "directory": "./public",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*", "/admin", "/admin.html", "/admin-ui", "/admin-ui.html", "/404", "/.env*", "/.git*", "/wrangler.jsonc", "/package.json", "/package-lock.json", "/manifest.json", "/manifest.webmanifest"]
+    "run_worker_first": ["/api/*", "/admin", "/admin.html", "/admin-ui", "/admin-ui.html", "/404", "/.env*", "/.git*", "/wrangler.jsonc", "/package.json", "/package-lock.json", "/manifest.json", "/manifest.webmanifest", "/sitemap.xml", "/sitemap-static.xml", "/sitemap-artists.xml", "/sitemap-songs.xml", "/robots.txt", "/song/*", "/artist/*", "/genre/*", "/hindi-bollywood-music", "/punjabi-music", "/romantic-sad-songs", "/online-music-player", "/about", "/features", "/faq", "/privacy", "/terms"]
   },
   "observability": {
     "enabled": true,
