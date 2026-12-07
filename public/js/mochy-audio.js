@@ -209,7 +209,9 @@ class MochyAudioEngine {
       }
       if (this._endedFiredForSeq === this.playSequenceId) return;
       this._endedFiredForSeq = this.playSequenceId;
-      this._updatePositionState();
+      // Keep MediaSession & transition lock active BEFORE callback so OS never drops lockscreen controls
+      this.isTransitioning = true;
+      this._updateMediaSessionState('playing');
       if (this.onTrackEndedCallback) this.onTrackEndedCallback();
     });
 
@@ -344,11 +346,7 @@ class MochyAudioEngine {
     this.currentTrack = track;
     this._lastPosSync = 0;
     this._updateMediaSessionMetadata(track);
-    if ('mediaSession' in navigator && typeof navigator.mediaSession.setPositionState === 'function' && Number(track?.duration) > 0) {
-      try {
-        navigator.mediaSession.setPositionState({ duration: Number(track.duration), playbackRate: 1.0, position: 0 });
-      } catch (e) {}
-    }
+    this._updateMediaSessionState('playing');
     this._startKeepAlive();
 
     let streamUrl = track.src || track.streamUrl;
@@ -374,6 +372,11 @@ class MochyAudioEngine {
       track.streamUrl = streamUrl;
     }
 
+    if (this._transitionGuardTimer) clearTimeout(this._transitionGuardTimer);
+    this._transitionGuardTimer = setTimeout(() => {
+      this.isTransitioning = false;
+    }, 12000);
+
     try {
       // Always keep playback on the single primary this.audio element so Android MediaSession lockscreen banner never detaches!
       this.preloadedTrack = null;
@@ -387,6 +390,10 @@ class MochyAudioEngine {
         await p;
       }
       this.isTransitioning = false;
+      if (this._transitionGuardTimer) {
+        clearTimeout(this._transitionGuardTimer);
+        this._transitionGuardTimer = null;
+      }
       this._updateMediaSessionMetadata(track);
       this._updateMediaSessionState('playing');
       this._lastPosSync = Date.now();
