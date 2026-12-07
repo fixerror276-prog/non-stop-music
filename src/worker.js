@@ -278,8 +278,11 @@ app.get('/api/media/stream', async (c) => {
   const fetchHeaders = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', Accept: '*/*' };
   if (rangeHeader) fetchHeaders['Range'] = rangeHeader;
 
+  const ctrl = new AbortController();
+  const connectTimer = setTimeout(() => ctrl.abort(), 12000);
   try {
-    const upstream = await fetch(targetUrl, { headers: fetchHeaders, signal: AbortSignal.timeout(12000) });
+    const upstream = await fetch(targetUrl, { headers: fetchHeaders, signal: ctrl.signal });
+    clearTimeout(connectTimer);
     if (!upstream.ok && upstream.status !== 206) return c.text('Upstream media error', 502);
 
     const headers = new Headers();
@@ -294,6 +297,7 @@ app.get('/api/media/stream', async (c) => {
 
     return new Response(upstream.body, { status: upstream.status, headers });
   } catch {
+    clearTimeout(connectTimer);
     return c.text('Media stream timeout', 504);
   }
 });

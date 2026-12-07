@@ -168,20 +168,26 @@ class MochyAudioEngine {
     deck.addEventListener('pause', () => {
       if (deck !== this.audio) return;
       if (this.isTransitioning) return;
-      if (!this.userPaused && !this.audio.ended) {
-        // OS / Phone Call AudioFocus interruption
-        this._interruptedBySystem = true;
-        try {
-          if (this._keepAliveNode) {
-            this._keepAliveNode.stop();
-            this._keepAliveNode.disconnect();
-            this._keepAliveNode = null;
-          }
-        } catch (e) {}
+      if (this.userPaused) {
+        this._updateMediaSessionState('paused');
+        this._updatePositionState();
+        if (this.onStateChangeCallback) this.onStateChangeCallback(false);
+        return;
       }
-      this._updateMediaSessionState('paused');
-      this._updatePositionState();
-      if (this.onStateChangeCallback) this.onStateChangeCallback(false);
+      if (!this.audio.ended) {
+        // Unexpected pause (network stall or transient focus dip while screen locked):
+        // Keep _keepAliveNode & MediaSession 'playing' alive and attempt immediate resume!
+        this._interruptedBySystem = true;
+        this._startKeepAlive();
+        setTimeout(() => {
+          if (!this.userPaused && !this.isTransitioning && this.currentTrack && this.audio.paused && !this.audio.ended) {
+            try {
+              const p = this.audio.play();
+              if (p && typeof p.catch === 'function') p.catch(() => {});
+            } catch (e) {}
+          }
+        }, 350);
+      }
     });
 
     const handleStallOrWaiting = () => {
@@ -439,10 +445,8 @@ class MochyAudioEngine {
         track.src = url;
         track.streamUrl = url;
         this.preloadedTrack = track;
-        if (this.preloader.src !== url) {
-          this.preloader.src = url;
-          this.preloader.load();
-        }
+        // Warm first 128KB in HTTP cache without using a second <audio> element that competes for mobile AudioFocus
+        fetch(url, { headers: { Range: 'bytes=0-131071' } }).catch(() => {});
       }
     } catch (e) {
       // Silent prefetch error
