@@ -290,7 +290,7 @@ function renderLayout({ title, description, canonical, ogType = 'website', ogIma
 function renderTrackList(tracks) {
   if (!tracks.length) return '<p style="color:var(--muted)">No verified playable tracks found right now.</p>';
   return `<div class="grid">${tracks.map(t => {
-    const href = `/song/${slugify(t.title)}-${encodeURIComponent(t.id)}`;
+    const href = `/song/${slugify(t.title)}--${encodeURIComponent(t.id)}`;
     const thumb = t.image || DEFAULT_IMAGE;
     return `<a class="card" href="${href}"><img src="${escHtml(thumb)}" alt="${escHtml(t.title)} cover art" width="54" height="54" loading="lazy" /><div><div class="card-title">${escHtml(t.title)}</div><div class="card-sub">${escHtml(t.singers || t.music || 'Artist')}${t.album ? ' &bull; ' + escHtml(t.album) : ''}</div></div></a>`;
   }).join('')}</div>`;
@@ -381,7 +381,7 @@ ${SEO_ARTISTS.map(a => `  <url><loc>${SITE_ORIGIN}/artist/${a.slug}</loc><change
       for (const t of batch) {
         if (seen.has(t.id)) continue;
         seen.add(t.id);
-        songUrls.push(`${SITE_ORIGIN}/song/${slugify(t.title)}-${encodeURIComponent(t.id)}`);
+        songUrls.push(`${SITE_ORIGIN}/song/${slugify(t.title)}--${encodeURIComponent(t.id)}`);
       }
     }
     const body = `<?xml version="1.0" encoding="UTF-8"?>
@@ -391,12 +391,19 @@ ${songUrls.map(u => `  <url><loc>${escHtml(u)}</loc><changefreq>monthly</changef
     return { status: 200, contentType: 'application/xml; charset=utf-8', body };
   }
 
-  // 3. Verified Song Detail Page: /song/<slug>-<id>
+  // 3. Verified Song Detail Page: /song/<slug>--<id> (also supports legacy single-dash /song/<slug>-<id>)
   if (cleanPath.startsWith('/song/')) {
     const seg = cleanPath.slice('/song/'.length);
+    const dblDash = seg.lastIndexOf('--');
     const lastDash = seg.lastIndexOf('-');
-    const songId = lastDash !== -1 ? decodeURIComponent(seg.slice(lastDash + 1)) : decodeURIComponent(seg);
-    const song = await fetchSaavnSongByIdCached(songId);
+    let songId = dblDash !== -1
+      ? decodeURIComponent(seg.slice(dblDash + 2))
+      : (lastDash !== -1 ? decodeURIComponent(seg.slice(lastDash + 1)) : decodeURIComponent(seg));
+    let song = await fetchSaavnSongByIdCached(songId);
+    if (!song && dblDash === -1 && seg.length > 9 && seg[seg.length - 9] === '-') {
+      songId = decodeURIComponent(seg.slice(-8));
+      song = await fetchSaavnSongByIdCached(songId);
+    }
     if (!song) {
       const html404 = renderLayout({
         title: 'Song Unavailable • Non Stop Music',
@@ -408,7 +415,7 @@ ${songUrls.map(u => `  <url><loc>${escHtml(u)}</loc><changefreq>monthly</changef
       return { status: 404, contentType: 'text/html; charset=utf-8', body: html404 };
     }
 
-    const canonicalPath = `/song/${slugify(song.title)}-${encodeURIComponent(song.id)}`;
+    const canonicalPath = `/song/${slugify(song.title)}--${encodeURIComponent(song.id)}`;
     if (cleanPath !== canonicalPath) {
       return { status: 301, location: `${SITE_ORIGIN}${canonicalPath}` };
     }
