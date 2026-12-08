@@ -679,11 +679,18 @@
       }
     } else {
       // AuraMusic Radio Engine:
-      // Play immediately with a synchronous local safety queue so lockscreen never stops after 1 song,
-      // then replace/extend in background with same-taste radio!
+      // Play immediately with a synchronous READY-STREAM safety queue (never un-resolved src-less items!)
+      // so lockscreen ended->play() never awaits network and never stops after 1 song!
+      const isReadyTrack = (s) => {
+        const u = s && (s.src || s.streamUrl || '');
+        return typeof u === 'string' && (u.startsWith('/api/media/stream') || (u.startsWith('http') && !u.includes('/api/yt/stream')));
+      };
       const seedKey = getBaseTitleKey(song.title) || String(song.title || '').toLowerCase();
-      const safetyPool = [...(state.history || []), ...(DEFAULT_FALLBACK_SONGS || [])].filter(s => {
-        if (!s || String(s.id) === String(song.id)) return false;
+      const safetyPool = [
+        ...(Array.isArray(state.currentSearchResults) ? state.currentSearchResults : []),
+        ...(state.history || [])
+      ].filter(s => {
+        if (!s || String(s.id) === String(song.id) || !isReadyTrack(s)) return false;
         const k = getBaseTitleKey(s.title) || String(s.title || '').toLowerCase();
         return k !== seedKey;
       });
@@ -807,8 +814,11 @@
       // Synchronous lockscreen-safe queue replenishment: NEVER await network before calling playSong()!
       const anchor = state.queue[state.queueIndex] || state.currentTrack;
       const existingIds = new Set(state.queue.map(s => String(s.id)));
-      const localPool = [...(state.history || []), ...(DEFAULT_FALLBACK_SONGS || [])];
-      const added = localPool.filter(s => s && !existingIds.has(String(s.id))).slice(0, 6);
+      const localPool = [...(state.history || []), ...(Array.isArray(state.currentSearchResults) ? state.currentSearchResults : [])];
+      const added = localPool.filter(s => {
+        const u = s && (s.src || s.streamUrl || '');
+        return s && !existingIds.has(String(s.id)) && typeof u === 'string' && (u.startsWith('/api/media/stream') || u.startsWith('http'));
+      }).slice(0, 6);
       if (added.length > 0) {
         state.queue.push(...added);
         state.queueIndex++;

@@ -576,27 +576,10 @@ class MochyAudioEngine {
       }
     });
 
-    safeSetHandler('seekbackward', (details) => {
-      const skip = (details && details.seekOffset) || 10;
-      this.seek(Math.max(0, (this.audio.currentTime || 0) - skip));
-      this._updatePositionState();
-    });
-
-    safeSetHandler('seekforward', (details) => {
-      const skip = (details && details.seekOffset) || 10;
-      this.seek(Math.min(this.audio.duration || 0, (this.audio.currentTime || 0) + skip));
-      this._updatePositionState();
-    });
-
-    safeSetHandler('stop', () => {
-      try {
-        this.userPaused = true;
-        this._stopKeepAlive();
-        this.audio.pause();
-        this.seek(0);
-        this._updateMediaSessionState('none');
-      } catch (e) {}
-    });
+    // Clear seekbackward/seekforward/stop so Android & iOS lockscreens always show Previous & Next track skip buttons
+    safeSetHandler('seekbackward', null);
+    safeSetHandler('seekforward', null);
+    safeSetHandler('stop', null);
   }
 
   _updatePositionState() {
