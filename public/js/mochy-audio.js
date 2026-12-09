@@ -111,6 +111,29 @@ class MochyAudioEngine {
       if (this.onTimeUpdateCallback) {
         this.onTimeUpdateCallback(this.audio.currentTime, this.audio.duration || 0);
       }
+
+      // Move to the next song just BEFORE the natural end, while the element is still playing.
+      // If the element is allowed to reach "ended" with the screen locked, Android drops the
+      // lock-screen controls / background priority, so the next song only plays its buffered
+      // part and then everything stops. Swapping src while still playing keeps the session alive
+      // (same as pressing "next" on the lock screen). The normal 'ended' event stays as fallback.
+      const dur = this.audio.duration;
+      if (
+        !this.userPaused && !this.isTransitioning && this.currentTrack &&
+        !this.audio.paused && isFinite(dur) && dur > 5 &&
+        this._endedFiredForSeq !== this.playSequenceId
+      ) {
+        const remaining = dur - (this.audio.currentTime || 0);
+        if (remaining > 0 && remaining <= 0.4) {
+          const seq = this.playSequenceId;
+          this._endedFiredForSeq = seq;
+          if (this.onTrackEndedCallback) this.onTrackEndedCallback();
+          // Repeat-one restarts the same track (no new playTrack): allow its next end to fire again
+          if (this.playSequenceId === seq && (this.audio.currentTime || 0) < 1) {
+            this._endedFiredForSeq = -1;
+          }
+        }
+      }
     });
 
     const syncPositionMeta = () => {
