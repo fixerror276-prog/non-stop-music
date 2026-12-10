@@ -103,13 +103,31 @@ class MochyAudioEngine {
         clearTimeout(this._stallTimer);
         this._stallTimer = null;
       }
+      const dur = this.audio.duration;
+      const cur = this.audio.currentTime || 0;
+      // Trigger next track ~2s before 'ended' while <audio> is still actively playing
+      // so Android Chrome lockscreen never drops AudioFocus or suspends between songs.
+      if (
+        !this.userPaused &&
+        !this.isTransitioning &&
+        this.currentTrack &&
+        dur && isFinite(dur) && dur > 12 &&
+        cur >= dur - 2.0 &&
+        this._endedFiredForSeq !== this.playSequenceId
+      ) {
+        this._endedFiredForSeq = this.playSequenceId;
+        this.isTransitioning = true;
+        this._updateMediaSessionState('playing');
+        if (this.onTrackEndedCallback) this.onTrackEndedCallback();
+        return;
+      }
       const now = Date.now();
       if (!this._lastPosSync || now - this._lastPosSync >= 3000) {
         this._lastPosSync = now;
         this._updatePositionState();
       }
       if (this.onTimeUpdateCallback) {
-        this.onTimeUpdateCallback(this.audio.currentTime, this.audio.duration || 0);
+        this.onTimeUpdateCallback(cur, dur || 0);
       }
     });
 
@@ -344,6 +362,7 @@ class MochyAudioEngine {
     this.currentTrack = track;
     this._lastPosSync = 0;
     this._updateMediaSessionMetadata(track);
+    this._updateMediaSessionState('playing');
     if ('mediaSession' in navigator && typeof navigator.mediaSession.setPositionState === 'function' && Number(track?.duration) > 0) {
       try {
         navigator.mediaSession.setPositionState({ duration: Number(track.duration), playbackRate: 1.0, position: 0 });
@@ -379,7 +398,6 @@ class MochyAudioEngine {
       this.preloadedTrack = null;
       this.audio.volume = 1.0;
       this.audio.muted = false;
-      try { this.audio.currentTime = 0; } catch (e) {}
       // Do NOT call this.audio.pause() before swapping src — keeps Android AudioFocus & background session alive!
       this.audio.src = streamUrl;
       const p = this.audio.play();
