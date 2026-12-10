@@ -10,19 +10,31 @@
 class MochyAudioEngine {
   constructor() {
     this.audio = new Audio();
+    this.audio.id = 'nsm-primary-audio';
     this.audio.preload = 'auto';
     this.audio.playsInline = true;
     this.audio.setAttribute('playsinline', '');
+    this.audio.setAttribute('webkit-playsinline', '');
+    this.audio.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-9999px;';
     this.audio.volume = 1.0;
     this.audio.muted = false;
 
+    const mountAudioEl = () => {
+      try {
+        if (document.body && !document.getElementById('nsm-primary-audio')) {
+          document.body.appendChild(this.audio);
+        }
+      } catch (e) {}
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', mountAudioEl, { once: true });
+    } else {
+      mountAudioEl();
+    }
+
     this.currentTrack = null;
     this.preloadedTrack = null;
-    this.preloader = new Audio();
-    this.preloader.preload = 'auto';
-    this.preloader.playsInline = true;
-    this.preloader.setAttribute('playsinline', '');
-    this.preloader.volume = 0;
+    this.preloader = null;
 
     this.playSequenceId = 0;
     this.streamAbortController = null;
@@ -247,22 +259,22 @@ class MochyAudioEngine {
   _setupListeners() {
     this._initMediaSession();
     this._bindDeckEvents(this.audio);
-    this._bindDeckEvents(this.preloader);
 
-    // When returning from app-lock or another app, recover if playback got stalled or ended while suspended
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && this.currentTrack && !this.userPaused) {
-        if (this.audio.ended && this._endedFiredForSeq !== this.playSequenceId) {
-          this._endedFiredForSeq = this.playSequenceId;
-          if (this.onTrackEndedCallback) this.onTrackEndedCallback();
-        } else if (this.audio.paused && this.audio.src) {
-          try {
-            const p = this.audio.play();
-            if (p && typeof p.catch === 'function') p.catch(() => {});
-          } catch (e) {}
-        }
+    const handleVisibilityOrPage = () => {
+      if (!this.currentTrack || this.userPaused) return;
+      this._updateMediaSessionState('playing');
+      if (this.audio.ended && this._endedFiredForSeq !== this.playSequenceId) {
+        this._triggerTrackAdvance();
+      } else if (this.audio.paused && this.audio.src && !this.audio.ended) {
+        try {
+          const p = this.audio.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch (e) {}
       }
-    });
+    };
+    document.addEventListener('visibilitychange', handleVisibilityOrPage);
+    window.addEventListener('pagehide', handleVisibilityOrPage);
+    window.addEventListener('pageshow', handleVisibilityOrPage);
   }
 
   /**
