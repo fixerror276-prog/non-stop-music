@@ -1498,7 +1498,7 @@
       },
       {
         query: 'Arjan Vailly Animal Bhupinder Babbal',
-        title: 'Animal • Raw & Unstoppable Fire',
+        title: 'Arjan Vailly • Animal (Lossless HD)',
         subtitle: 'High-Energy Soundtracks',
         artistName: 'Bhupinder Babbal',
         artistAvatar: '/api/media/c/m005',
@@ -1822,7 +1822,10 @@
             if (songs && songs.length > 0) {
               const titleLow = (title || '').toLowerCase();
               const artistLow = (artist || '').toLowerCase().split(/[,&]/)[0].trim();
-              const badRe = /\b(cover|recreate|recreated|karaoke|ringtone|8d|instrumental|bgm|status|tribute|slowed|reverb|lofi|lo-fi|mashup|remix|dj )\b/i;
+              const wantsRemixOrMashup = /\b(mashup|remix|lofi|lo-fi)\b/i.test(`${cleanSearch} ${title}`);
+              const badRe = wantsRemixOrMashup
+                ? /\b(cover|recreate|recreated|karaoke|ringtone|8d|instrumental|bgm|status|tribute|slowed|reverb|dj )\b/i
+                : /\b(cover|recreate|recreated|karaoke|ringtone|8d|instrumental|bgm|status|tribute|slowed|reverb|lofi|lo-fi|mashup|remix|dj )\b/i;
 
               const scored = songs.map(s => {
                 const st = (s.title || '').toLowerCase();
