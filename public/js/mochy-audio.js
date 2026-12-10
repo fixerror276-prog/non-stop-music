@@ -69,17 +69,32 @@ class MochyAudioEngine {
     if (!this._bgWatchdog) {
       this._bgWatchdog = setInterval(() => {
         if (this.userPaused || !this.currentTrack || this.isTransitioning) return;
-        if (this.audio.ended && this._endedFiredForSeq !== this.playSequenceId) {
-          this._endedFiredForSeq = this.playSequenceId;
-          if (this.onTrackEndedCallback) this.onTrackEndedCallback();
+        const dur = this.audio.duration || 0;
+        const curr = this.audio.currentTime || 0;
+        const nearEnd = (dur >= 20 && isFinite(dur) && curr > 5 && (dur - curr) <= 5.5);
+        if ((this.audio.ended || nearEnd) && this._endedFiredForSeq !== this.playSequenceId) {
+          this._triggerTrackAdvance();
         } else if (this.audio.paused && this.audio.src && !this.audio.ended) {
           try {
             const p = this.audio.play();
             if (p && typeof p.catch === 'function') p.catch(() => {});
           } catch (e) {}
         }
-      }, 2000);
+      }, 1200);
     }
+  }
+
+  _triggerTrackAdvance() {
+    if (this._endedFiredForSeq === this.playSequenceId) return;
+    this._endedFiredForSeq = this.playSequenceId;
+    if (this._stallTimer) {
+      clearTimeout(this._stallTimer);
+      this._stallTimer = null;
+    }
+    // Keep MediaSession & transition lock active BEFORE callback so OS never drops lockscreen controls
+    this.isTransitioning = true;
+    this._updateMediaSessionState('playing');
+    if (this.onTrackEndedCallback) this.onTrackEndedCallback();
   }
 
   _stopKeepAlive() {
@@ -103,13 +118,19 @@ class MochyAudioEngine {
         clearTimeout(this._stallTimer);
         this._stallTimer = null;
       }
+      const dur = this.audio.duration || 0;
+      const curr = this.audio.currentTime || 0;
+      if (!this.userPaused && !this.isTransitioning && dur >= 20 && isFinite(dur) && curr > 5 && (dur - curr) <= 5.5) {
+        this._triggerTrackAdvance();
+        return;
+      }
       const now = Date.now();
       if (!this._lastPosSync || now - this._lastPosSync >= 3000) {
         this._lastPosSync = now;
         this._updatePositionState();
       }
       if (this.onTimeUpdateCallback) {
-        this.onTimeUpdateCallback(this.audio.currentTime, this.audio.duration || 0);
+        this.onTimeUpdateCallback(curr, dur);
       }
     });
 
@@ -209,16 +230,7 @@ class MochyAudioEngine {
 
     deck.addEventListener('ended', () => {
       if (deck !== this.audio) return;
-      if (this._stallTimer) {
-        clearTimeout(this._stallTimer);
-        this._stallTimer = null;
-      }
-      if (this._endedFiredForSeq === this.playSequenceId) return;
-      this._endedFiredForSeq = this.playSequenceId;
-      // Keep MediaSession & transition lock active BEFORE callback so OS never drops lockscreen controls
-      this.isTransitioning = true;
-      this._updateMediaSessionState('playing');
-      if (this.onTrackEndedCallback) this.onTrackEndedCallback();
+      this._triggerTrackAdvance();
     });
 
     deck.addEventListener('error', (e) => {
