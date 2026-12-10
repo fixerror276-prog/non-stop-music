@@ -679,33 +679,8 @@
       }
     } else {
       // AuraMusic Radio Engine:
-      // Play immediately with a synchronous READY-STREAM safety queue (never un-resolved src-less items!)
-      // so lockscreen ended->play() never awaits network and never stops after 1 song!
-      const isReadyTrack = (s) => {
-        const u = s && (s.src || s.streamUrl || '');
-        return typeof u === 'string' && (u.startsWith('/api/media/stream') || (u.startsWith('http') && !u.includes('/api/yt/stream')));
-      };
-      const seedKey = getBaseTitleKey(song.title) || String(song.title || '').toLowerCase();
-      const safetyPool = [
-        ...(Array.isArray(state.currentSearchResults) ? state.currentSearchResults : []),
-        ...(state.history || [])
-      ].filter(s => {
-        if (!s || String(s.id) === String(song.id) || !isReadyTrack(s)) return false;
-        const k = getBaseTitleKey(s.title) || String(s.title || '').toLowerCase();
-        return k !== seedKey;
-      });
-      const dedupSafety = [];
-      const seenSafety = new Set([String(song.id), seedKey]);
-      for (const s of safetyPool) {
-        const k = getBaseTitleKey(s.title) || String(s.title || '').toLowerCase();
-        if (!seenSafety.has(String(s.id)) && !seenSafety.has(k)) {
-          seenSafety.add(String(s.id));
-          seenSafety.add(k);
-          dedupSafety.push(s);
-          if (dedupSafety.length >= 6) break;
-        }
-      }
-      state.queue = [song, ...dedupSafety];
+      // Play immediately, and in background generate same-taste different songs queue!
+      state.queue = [song];
       state.queueIndex = 0;
       loadSimilarTasteQueue(song);
     }
@@ -803,32 +778,25 @@
       state.queueIndex++;
       playSong(state.queue[state.queueIndex], state.queue, true, false, true);
 
-      // If near the end of queue, fetch more same-taste/mood songs (6 ahead for Doze/lockscreen safety)
-      if (state.queueIndex >= state.queue.length - 6) {
+      // If near the end of queue, fetch more same-taste/mood songs (5 ahead for Doze safety)
+      if (state.queueIndex >= state.queue.length - 5) {
         extendQueueWithSimilarTaste(state.queue[state.queueIndex]);
       }
     } else if (state.repeatMode === 'all') {
       state.queueIndex = 0;
       playSong(state.queue[0], state.queue, true, false, true);
     } else {
-      // Synchronous lockscreen-safe queue replenishment: NEVER await network before calling playSong()!
+      // Endless same-taste autoplay: fetch more tracks AND play the next one!
       const anchor = state.queue[state.queueIndex] || state.currentTrack;
-      const existingIds = new Set(state.queue.map(s => String(s.id)));
-      const localPool = [...(state.history || []), ...(Array.isArray(state.currentSearchResults) ? state.currentSearchResults : [])];
-      const added = localPool.filter(s => {
-        const u = s && (s.src || s.streamUrl || '');
-        return s && !existingIds.has(String(s.id)) && typeof u === 'string' && (u.startsWith('/api/media/stream') || u.startsWith('http'));
-      }).slice(0, 6);
-      if (added.length > 0) {
-        state.queue.push(...added);
+      await extendQueueWithSimilarTaste(anchor);
+      if (state.queueIndex + 1 < state.queue.length) {
         state.queueIndex++;
         playSong(state.queue[state.queueIndex], state.queue, true, false, true);
       } else if (state.queue.length > 0) {
+        // Fallback wrap-around only if network/API is completely unreachable
         state.queueIndex = 0;
         playSong(state.queue[0], state.queue, true, false, true);
       }
-      // Also replenish from /api/recommendations in background for subsequent tracks
-      extendQueueWithSimilarTaste(anchor);
     }
   }
 
@@ -4008,7 +3976,7 @@
     window.MochyAudio.onErrorCallback = () => {
       if (window.MochyAudio.userPaused) return;
       consecutivePlayErrors++;
-      if (consecutivePlayErrors <= 5 && state.queue && state.queue.length > 1) {
+      if (consecutivePlayErrors <= 3 && state.queue && state.queue.length > 1) {
         console.warn('[MochyApp] Track error, auto-advancing to next song...');
         playNext();
       }
