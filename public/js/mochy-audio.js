@@ -400,8 +400,7 @@ class MochyAudioEngine {
       this.preloadedTrack = null;
       this.audio.volume = 1.0;
       this.audio.muted = false;
-      try { this.audio.currentTime = 0; } catch (e) {}
-      // Do NOT call this.audio.pause() before swapping src — keeps Android AudioFocus & background session alive!
+      // Do NOT call pause() or set currentTime=0 before swapping src — keeps Android AudioFocus & background session alive!
       this.audio.src = streamUrl;
       const p = this.audio.play();
       if (p !== undefined) {
@@ -595,12 +594,13 @@ class MochyAudioEngine {
   }
 
   _updatePositionState() {
+    if (this.isTransitioning) return;
     if (!('mediaSession' in navigator) || typeof navigator.mediaSession.setPositionState !== 'function') return;
     try {
       const rawDur = this.audio.duration;
       const dur = (rawDur && !isNaN(rawDur) && isFinite(rawDur) && rawDur > 0)
         ? rawDur
-        : (Number(this.currentTrack?.duration) > 0 ? Number(this.currentTrack.duration) : 0);
+        : 0;
       if (dur > 0) {
         const cur = Math.min(Math.max(0, this.audio.currentTime || 0), dur);
         navigator.mediaSession.setPositionState({
@@ -638,10 +638,6 @@ class MochyAudioEngine {
           { src: thumbUrl, sizes: '512x512', type: 'image/jpeg' }
         ]
       });
-
-      // Always re-ensure action handlers (previoustrack & nexttrack) are attached
-      this._initMediaSession();
-      this._updatePositionState();
     } catch (e) {
       console.warn('[MochyAudio] Error setting MediaMetadata:', e.message);
     }
