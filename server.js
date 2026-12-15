@@ -836,12 +836,150 @@ function calculateSongRelevanceScore(song, query) {
   return score;
 }
 
+// --- YouTube Music search (4th parallel source: fills the songs JioSaavn doesn't have) ---
+const YT_MUSIC_SEARCH_TIMEOUT = 2200;
+const YT_RANK_PENALTY = 40; // YouTube copies rank below an equally relevant JioSaavn 320kbps one
+// derivative versions: skipped unless the user's own query asks for them
+const YT_VARIANT_RE = /slowed|reverb|sped\s*up|speed\s*up|nightcore|8d\b|remix|mashup|bass\s*boosted|karaoke|instrumental|lo-?fi/i;
+// never wanted as a song result
+const YT_JUNK_RE = /ringtone|whatsapp\s*status|reaction|trailer|teaser|interview|behind the scenes|jukebox/i;
+// rows in YouTube Music search that are not songs ("Album", "Artist", ...)
+const YT_NON_SONG_TYPES = new Set(['album', 'single', 'ep', 'artist', 'playlist', 'podcast', 'episode', 'profile', 'station']);
+const YT_DURATION_RE = /^(\d+:)?\d{1,2}:\d{2}$/;
+
+// Returns the fetch promise (resolves to a Response or null), so it can sit in the same Promise.all as the other sources
+function fetchYouTubeMusicSearch(q) {
+  return fetch('https://music.youtube.com/youtubei/v1/search?prettyPrint=false', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0',
+      'Origin': 'https://music.youtube.com',
+      'Referer': 'https://music.youtube.com/'
+    },
+    body: JSON.stringify({
+      context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20260707.12.00', hl: 'en', gl: 'IN' } },
+      query: q
+    }),
+    signal: AbortSignal.timeout(YT_MUSIC_SEARCH_TIMEOUT)
+  }).catch(() => null);
+}
+
+// Turns a YouTube Music search response into clean song objects (official songs first, derivative versions dropped)
+function parseYouTubeMusicResults(json, query, limit) {
+  const wantsVariant = YT_VARIANT_RE.test(query || '');
+  const rows = [];
+  const stack = [json];
+  let guard = 0;
+  while (stack.length && guard++ < 20000) {
+    const node = stack.pop();
+    if (!node || typeof node !== 'object') continue;
+    if (Array.isArray(node)) {
+      for (let i = node.length - 1; i >= 0; i--) stack.push(node[i]);
+      continue;
+    }
+    if (node.musicResponsiveListItemRenderer) rows.push({ card: false, r: node.musicResponsiveListItemRenderer });
+    if (node.musicCardShelfRenderer) rows.push({ card: true, r: node.musicCardShelfRenderer });
+    for (const k in node) stack.push(node[k]);
+  }
+
+  const runsText = (runs) => (runs || []).map(x => (x && x.text) || '').join('');
+  const items = [];
+  for (const { card, r } of rows) {
+    let titleRuns, subRuns, thumbs, videoId;
+    if (card) {
+      titleRuns = r.title && r.title.runs;
+      subRuns = r.subtitle && r.subtitle.runs;
+      thumbs = r.thumbnail && r.thumbnail.musicThumbnailRenderer && r.thumbnail.musicThumbnailRenderer.thumbnail && r.thumbnail.musicThumbnailRenderer.thumbnail.thumbnails;
+    } else {
+      const flex = r.flexColumns || [];
+      const col = (i) => flex[i] && flex[i].musicResponsiveListItemFlexColumnRenderer && flex[i].musicResponsiveListItemFlexColumnRenderer.text && flex[i].musicResponsiveListItemFlexColumnRenderer.text.runs;
+      titleRuns = col(0);
+      subRuns = col(1);
+      thumbs = r.thumbnail && r.thumbnail.musicThumbnailRenderer && r.thumbnail.musicThumbnailRenderer.thumbnail && r.thumbnail.musicThumbnailRenderer.thumbnail.thumbnails;
+      videoId = r.playlistItemData && r.playlistItemData.videoId;
+    }
+    const nav = titleRuns && titleRuns[0] && titleRuns[0].navigationEndpoint;
+    videoId = videoId || (nav && nav.watchEndpoint && nav.watchEndpoint.videoId);
+    if (!videoId || !/^[A-Za-z0-9_-]{11}$/.test(videoId) || !titleRuns || !subRuns) continue;
+
+    // "Song • Artist • Album • 3:45"  or  "Video • Channel • 1.2M views • 3:45"
+    const segs = [];
+    let cur = '';
+    for (const run of subRuns) {
+      if (((run && run.text) || '').trim() === '•') { segs.push(cur.trim()); cur = ''; } else cur += (run && run.text) || '';
+    }
+    segs.push(cur.trim());
+    const first = (segs[0] || '').toLowerCase();
+    if (YT_NON_SONG_TYPES.has(first)) continue;
+    const labelled = first === 'song' || first === 'video';
+    const isSong = first === 'song';
+    const artist = (labelled ? segs[1] : segs[0]) || '';
+    const album = isSong && segs.length >= 4 && !YT_DURATION_RE.test(segs[2]) ? segs[2] : '';
+    const lastSeg = segs[segs.length - 1] || '';
+    const duration = YT_DURATION_RE.test(lastSeg) ? lastSeg.split(':').reduce((a, p) => a * 60 + Number(p), 0) : 0;
+
+    const rawTitle = runsText(titleRuns).trim();
+    if (!rawTitle || !artist) continue;
+    const haystack = rawTitle + ' ' + artist;
+    if (YT_JUNK_RE.test(haystack)) continue;
+    if (!wantsVariant && YT_VARIANT_RE.test(haystack)) continue;
+    if (duration && (duration < 60 || duration > 720)) continue; // ringtones / shorts / long mixes
+
+    // "Song (Official Audio) | Label" -> "Song"
+    const title = rawTitle
+      .replace(/\s*[\(\[][^\)\]]*(official|audio|video|lyric|visuali[sz]er)[^\)\]]*[\)\]]/gi, '')
+      .replace(/\s*\|.*$/, '')
+      .trim() || rawTitle;
+
+    let img = '';
+    if (Array.isArray(thumbs) && thumbs.length) img = thumbs[thumbs.length - 1].url || '';
+    if (img) img = img.replace(/=w\d+-h\d+[^&]*$/, '=w544-h544-l90-rj');
+    else img = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+
+    // official songs first, then videos; videos that are lyric/full-video uploads after the clean ones
+    const rank = (isSong ? 0 : 10) + (/official\s*video|lyrical|lyrics|full\s*video|\blive\b/i.test(rawTitle) ? 5 : 0);
+    const streamUrl = `/api/yt/stream?id=${encodeURIComponent(videoId)}&q=${encodeURIComponent(title + ' ' + artist)}`;
+    items.push({
+      rank,
+      song: {
+        id: videoId,
+        videoId: videoId,
+        title: title,
+        name: title,
+        artists: artist.split(/\s*(?:,|&)\s*/).filter(Boolean).map(n => ({ name: n })),
+        artist: artist,
+        album: album,
+        duration: duration || 210,
+        thumbnail: img,
+        image: img,
+        streamUrl: streamUrl,
+        src: streamUrl,
+        source: 'youtube'
+      }
+    });
+  }
+
+  items.sort((a, b) => a.rank - b.rank); // stable: keeps YouTube's own order inside each rank
+  const out = [];
+  const seen = new Set();
+  for (const { song } of items) {
+    const key = song.title.toLowerCase().replace(/[^a-z0-9]/g, '') + ':::' + song.artist.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 10);
+    if (seen.has(song.id) || seen.has(key)) continue;
+    seen.add(song.id);
+    seen.add(key);
+    out.push(song);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
 // --- Mochy Music Compatibility APIs ---
 app.get('/api/search', async (req, res) => {
   const q = (req.query.q || '').trim();
   if (!q) return res.json({ results: [], songs: [] });
 
-  const cacheKey = 'v3:' + q.toLowerCase();
+  const cacheKey = 'v4:' + q.toLowerCase();
   const cached = searchServerCache.get(cacheKey);
   if (cached && (Date.now() - cached.timestamp) < SEARCH_CACHE_TTL) {
     return res.json({ results: cached.results, songs: cached.results });
@@ -882,7 +1020,7 @@ app.get('/api/search', async (req, res) => {
     const autoUrl = `https://www.jiosaavn.com/api.php?__call=autocomplete.get&query=${encodeURIComponent(q)}&_format=json&_marker=0&ctx=android`;
     const auraUrl = `https://auramusic-2026.vercel.app/api/search?q=${encodeURIComponent(q)}`;
 
-    const [apiRes, autoRes, auraRes] = await Promise.all([
+    const [apiRes, autoRes, auraRes, ytMusicRes] = await Promise.all([
       fetch(saavnUrl, { 
         headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
         signal: AbortSignal.timeout(3500)
@@ -894,7 +1032,8 @@ app.get('/api/search', async (req, res) => {
       fetch(auraUrl, {
         headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
         signal: AbortSignal.timeout(3500)
-      }).catch(() => null)
+      }).catch(() => null),
+      fetchYouTubeMusicSearch(q)
     ]);
 
     // A. Extract Top Popular Songs from Autocomplete FIRST (Gives direct JioSaavn 320kbps original streams for King, Arijit, etc.)
@@ -942,6 +1081,7 @@ app.get('/api/search', async (req, res) => {
                 image: img,
                 streamUrl: directStream,
                 src: directStream,
+                source: 'jiosaavn',
                 isTopAutocomplete: true
               });
               existingIds.add(item.id);
@@ -976,7 +1116,8 @@ app.get('/api/search', async (req, res) => {
             thumbnail: img,
             image: img,
             streamUrl: directStream,
-            src: directStream
+            src: directStream,
+            source: 'jiosaavn'
           });
           existingIds.add(item.id);
         }
@@ -1014,6 +1155,20 @@ app.get('/api/search', async (req, res) => {
         }
       } catch (errAura) {}
     }
+
+    // D. Process YouTube Music (fills songs JioSaavn doesn't have; added last so a JioSaavn copy always wins the dedupe)
+    if (ytMusicRes && ytMusicRes.ok) {
+      try {
+        const ytJson = await ytMusicRes.json();
+        const saavnCount = results.filter(s => typeof s.streamUrl === 'string' && s.streamUrl.startsWith('https://aac.saavncdn.com/')).length;
+        const ytCap = saavnCount < 8 ? 12 : 8;
+        for (const item of parseYouTubeMusicResults(ytJson, q, ytCap)) {
+          if (existingIds.has(item.id)) continue;
+          addSong(item);
+          existingIds.add(item.id);
+        }
+      } catch (errYt) {}
+    }
   } catch (e) {
     console.warn('Search fetch error in /api/search:', e.message);
   }
@@ -1029,7 +1184,8 @@ app.get('/api/search', async (req, res) => {
 
   // 2. PRIORITIZE ORIGINAL SONGS: Sort so that official, non-slowed releases appear at the top!
   if (results && results.length > 0) {
-    results.sort((a, b) => calculateSongRelevanceScore(b, q) - calculateSongRelevanceScore(a, q));
+    const rankScore = (s) => calculateSongRelevanceScore(s, q) - (s.source === 'youtube' ? YT_RANK_PENALTY : 0);
+    results.sort((a, b) => rankScore(b) - rankScore(a));
   }
 
   // 3. DEDUPLICATE by base title: remove (Sped Up), (Remix), (Hip Hop Mix) etc. copies of same song
@@ -1046,14 +1202,23 @@ app.get('/api/search', async (req, res) => {
       .replace(/[\(\[\]\)]/g, '')
       .replace(/[^a-z0-9]/g, '');
   }
-  const seenBaseTitlesServer = new Set();
-  results = results.filter(s => {
+  const seenBaseTitlesServer = new Map(); // base title -> index in dedupedServer
+  const dedupedServer = [];
+  for (const s of results) {
     const base = getBaseTitleServer(s.title);
-    if (!base || base.length < 4) return true; // very short titles — keep
-    if (seenBaseTitlesServer.has(base)) return false;
-    seenBaseTitlesServer.add(base);
-    return true;
-  });
+    if (!base || base.length < 4) { dedupedServer.push(s); continue; } // very short titles — keep
+    if (!seenBaseTitlesServer.has(base)) {
+      seenBaseTitlesServer.set(base, dedupedServer.length);
+      dedupedServer.push(s);
+      continue;
+    }
+    // Same song twice: a JioSaavn 320kbps copy replaces a YouTube one that happened to rank higher
+    const keptIdx = seenBaseTitlesServer.get(base);
+    if (dedupedServer[keptIdx].source === 'youtube' && typeof s.streamUrl === 'string' && s.streamUrl.startsWith('https://aac.saavncdn.com/')) {
+      dedupedServer[keptIdx] = s;
+    }
+  }
+  results = dedupedServer;
 
 
   if (results && results.length > 0) {
@@ -1086,10 +1251,51 @@ app.get('/api/song/:id/stream', async (req, res) => {
 
 const streamServerCache = new Map();
 
+// --- YouTube video id -> stream URL, by exact id (AuraMusic's InnerTube resolver) ---
+// YouTube links expire (~6h), so they live in their own TTL cache instead of the no-expiry streamServerCache
+const AURA_YT_RESOLVE_TIMEOUT = 2500;
+const YT_STREAM_TTL = 60 * 60 * 1000;
+const ytStreamCache = new Map(); // videoId -> { url, t }
+let auraYtDownUntil = 0; // after a timeout / network error, skip AuraMusic for a minute instead of delaying every tap
+
+function isYouTubeVideoId(id) {
+  return /^[a-zA-Z0-9_-]{11}$/.test(id) && !/^\d+$/.test(id) && !/^(hero|taste|yt)_/i.test(id);
+}
+
+async function resolveYouTubeStreamById(id) {
+  const hit = ytStreamCache.get(id);
+  if (hit && Date.now() - hit.t < YT_STREAM_TTL) return hit.url;
+  if (Date.now() < auraYtDownUntil) return null;
+  try {
+    const r = await fetch(`https://auramusic-2026.vercel.app/api/yt/stream?id=${encodeURIComponent(id)}&json=1`, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+      signal: AbortSignal.timeout(AURA_YT_RESOLVE_TIMEOUT)
+    });
+    if (r.ok) {
+      const j = await r.json();
+      if (j && typeof j.streamUrl === 'string' && j.streamUrl.startsWith('http')) {
+        ytStreamCache.set(id, { url: j.streamUrl, t: Date.now() });
+        if (ytStreamCache.size > 300) ytStreamCache.delete(ytStreamCache.keys().next().value);
+        return j.streamUrl;
+      }
+    }
+  } catch (e) {
+    auraYtDownUntil = Date.now() + 60 * 1000;
+  }
+  return null;
+}
+
 // Helper: resolve stream URL without sending response
 async function resolveStreamUrlInternal(id, q) {
   const cacheKey = `${id}:::${q}`.toLowerCase();
   if (streamServerCache.has(cacheKey)) return streamServerCache.get(cacheKey);
+
+  // 0. A YouTube video id (what YouTube Music search results carry): resolve that exact video first,
+  //    so a title search never plays a different recording. If it fails, the original chain below runs unchanged.
+  if (isYouTubeVideoId(id)) {
+    const ytUrl = await resolveYouTubeStreamById(id);
+    if (ytUrl) return ytUrl;
+  }
 
   // 1. Try JioSaavn song details if id is a real JioSaavn PID (numeric or 8-char alphanumeric)
   if ((/^\d+$/.test(id) || /^[a-zA-Z0-9_-]{8}$/.test(id)) && !id.startsWith('yt_') && !id.startsWith('hero_') && !id.startsWith('taste_')) {
@@ -1247,6 +1453,7 @@ app.get('/api/yt/stream', async (req, res) => {
     if (!upstream.ok && upstream.status !== 206) {
       // URL stale — bust cache and retry once
       streamServerCache.delete(cacheKey);
+      ytStreamCache.delete(id);
       return res.status(502).send('Upstream error');
     }
 
