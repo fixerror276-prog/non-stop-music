@@ -914,7 +914,8 @@ function parseYouTubeMusicResults(json, query, limit) {
     if (YT_NON_SONG_TYPES.has(first)) continue;
     const labelled = first === 'song' || first === 'video';
     const isSong = first === 'song';
-    const artist = (labelled ? segs[1] : segs[0]) || '';
+    const isMetaSeg = (x) => !x || YT_DURATION_RE.test(x) || /^[\d.,]+\s*[KMB]?\s*(views?|plays?|likes?|subscribers?)$/i.test(x);
+    const artist = segs.slice(labelled ? 1 : 0).find(x => !isMetaSeg(x)) || ''; // never a duration / view count
     const album = isSong && segs.length >= 4 && !YT_DURATION_RE.test(segs[2]) ? segs[2] : '';
     let durText = segs.slice().reverse().find(x => YT_DURATION_RE.test(x)) || '';
     if (!durText) { // some layouts keep the length in a separate column: look at every text in the row
