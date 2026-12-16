@@ -840,9 +840,9 @@ function calculateSongRelevanceScore(song, query) {
 const YT_MUSIC_SEARCH_TIMEOUT = 2200;
 const YT_RANK_PENALTY = 40; // YouTube copies rank below an equally relevant JioSaavn 320kbps one
 // derivative versions: skipped unless the user's own query asks for them
-const YT_VARIANT_RE = /slowed|reverb|sped\s*up|speed\s*up|nightcore|8d\b|remix|mashup|bass\s*boosted|karaoke|instrumental|lo-?fi/i;
+const YT_VARIANT_RE = /slowed|reverb|sped\s*up|speed\s*up|nightcore|8d\b|remix|mashup|bass\s*boosted|full\s*bass|hard\s*bass|\bdj\b|karaoke|instrumental|lo-?fi/i;
 // never wanted as a song result
-const YT_JUNK_RE = /ringtone|whatsapp\s*status|reaction|trailer|teaser|interview|behind the scenes|jukebox/i;
+const YT_JUNK_RE = /ringtone|whatsapp\s*status|reaction|trailer|teaser|interview|behind the scenes|jukebox|greatest hits|best songs of|full album|non-?stop|compilation|subtitle|lyrics?\s*video|\btop\s*\d+\b|\bplaylist\b/i;
 // rows in YouTube Music search that are not songs ("Album", "Artist", ...)
 const YT_NON_SONG_TYPES = new Set(['album', 'single', 'ep', 'artist', 'playlist', 'podcast', 'episode', 'profile', 'station']);
 const YT_DURATION_RE = /^(\d+:)?\d{1,2}:\d{2}$/;
@@ -916,8 +916,17 @@ function parseYouTubeMusicResults(json, query, limit) {
     const isSong = first === 'song';
     const artist = (labelled ? segs[1] : segs[0]) || '';
     const album = isSong && segs.length >= 4 && !YT_DURATION_RE.test(segs[2]) ? segs[2] : '';
-    const lastSeg = segs[segs.length - 1] || '';
-    const duration = YT_DURATION_RE.test(lastSeg) ? lastSeg.split(':').reduce((a, p) => a * 60 + Number(p), 0) : 0;
+    let durText = segs.slice().reverse().find(x => YT_DURATION_RE.test(x)) || '';
+    if (!durText) { // some layouts keep the length in a separate column: look at every text in the row
+      const st = [r];
+      let g = 0;
+      while (st.length && !durText && g++ < 400) {
+        const n = st.pop();
+        if (typeof n === 'string') { if (YT_DURATION_RE.test(n.trim())) durText = n.trim(); }
+        else if (n && typeof n === 'object') for (const k in n) st.push(n[k]);
+      }
+    }
+    const duration = durText ? durText.split(':').reduce((a, p) => a * 60 + Number(p), 0) : 0;
 
     const rawTitle = runsText(titleRuns).trim();
     if (!rawTitle || !artist) continue;
@@ -1251,38 +1260,91 @@ app.get('/api/song/:id/stream', async (req, res) => {
 
 const streamServerCache = new Map();
 
-// --- YouTube video id -> stream URL, by exact id (AuraMusic's InnerTube resolver) ---
-// YouTube links expire (~6h), so they live in their own TTL cache instead of the no-expiry streamServerCache
-const AURA_YT_RESOLVE_TIMEOUT = 2500;
+// --- YouTube video id -> stream URL, by exact id (InnerTube player; same clients AuraMusic / Mochy use) ---
+// googlevideo links expire (~6h) and are locked to the IP that extracted them, so they live in their own TTL cache
+// and are always played through the /api/yt/stream proxy on this server, never handed to the browser directly
+const YT_INNERTUBE_TIMEOUT = 2500;
 const YT_STREAM_TTL = 60 * 60 * 1000;
-const ytStreamCache = new Map(); // videoId -> { url, t }
-let auraYtDownUntil = 0; // after a timeout / network error, skip AuraMusic for a minute instead of delaying every tap
+const ytStreamCache = new Map(); // videoId -> { url, ua, t }
+const ytStreamInflight = new Map(); // videoId -> Promise, so concurrent taps share one extraction
+let ytExtractDownUntil = 0; // YouTube refused every client (blocked IP / timeouts): skip it for a minute instead of delaying every tap
 
 function isYouTubeVideoId(id) {
   return /^[a-zA-Z0-9_-]{11}$/.test(id) && !/^\d+$/.test(id) && !/^(hero|taste|yt)_/i.test(id);
 }
 
-async function resolveYouTubeStreamById(id) {
-  const hit = ytStreamCache.get(id);
-  if (hit && Date.now() - hit.t < YT_STREAM_TTL) return hit.url;
-  if (Date.now() < auraYtDownUntil) return null;
+const YT_INNERTUBE_CLIENTS = [
+  { name: 'IOS', ua: 'com.google.ios.youtube/21.03.1 (iPhone16,2; U; CPU iOS 18_2 like Mac OS X;)',
+    context: { client: { clientName: 'IOS', clientVersion: '21.03.1', osName: 'iOS', osVersion: '18.2.22C152', hl: 'en', gl: 'US' } } },
+  { name: 'ANDROID_VR', ua: 'com.google.android.apps.youtube.vr.oculus/1.61.48 (Linux; U; Android 12; en_US; Oculus Quest 3; Build/SQ3A.220605.009.A1; Cronet/132.0.6808.3)',
+    context: { client: { clientName: 'ANDROID_VR', clientVersion: '1.61.48', osName: 'Android', osVersion: '12', deviceMake: 'Oculus', deviceModel: 'Quest 3', androidSdkVersion: '32', hl: 'en', gl: 'US' } } },
+  { name: 'ANDROID', ua: 'com.google.android.youtube/21.26.364 (Linux; U; Android 11) gzip',
+    context: { client: { clientName: 'ANDROID', clientVersion: '21.26.364', osName: 'Android', osVersion: '11', hl: 'en', gl: 'US' } } }
+];
+
+// `blocked: true` marks "YouTube didn't answer" (HTTP error / timeout / network), as opposed to "this video has no audio for us"
+async function extractYouTubeAudio(client, id) {
+  let r;
   try {
-    const r = await fetch(`https://auramusic-2026.vercel.app/api/yt/stream?id=${encodeURIComponent(id)}&json=1`, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
-      signal: AbortSignal.timeout(AURA_YT_RESOLVE_TIMEOUT)
+    r = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'User-Agent': client.ua },
+      body: JSON.stringify({ videoId: id, context: client.context, contentCheckOk: true, racyCheckOk: true }),
+      signal: AbortSignal.timeout(YT_INNERTUBE_TIMEOUT)
     });
-    if (r.ok) {
-      const j = await r.json();
-      if (j && typeof j.streamUrl === 'string' && j.streamUrl.startsWith('http')) {
-        ytStreamCache.set(id, { url: j.streamUrl, t: Date.now() });
-        if (ytStreamCache.size > 300) ytStreamCache.delete(ytStreamCache.keys().next().value);
-        return j.streamUrl;
-      }
-    }
   } catch (e) {
-    auraYtDownUntil = Date.now() + 60 * 1000;
+    throw Object.assign(new Error('network'), { blocked: true });
   }
-  return null;
+  if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { blocked: true });
+  const data = await r.json();
+  const formats = ((data.streamingData && data.streamingData.adaptiveFormats) || [])
+    .filter(f => /^audio\//i.test(f.mimeType || '') && typeof f.url === 'string' && f.url.startsWith('http'));
+  const rate = (f) => f.bitrate || f.averageBitrate || 0;
+  // AAC (audio/mp4) plays in every browser incl. iOS; otherwise the best bitrate available
+  const best = formats.filter(f => /audio\/mp4/i.test(f.mimeType)).sort((a, b) => rate(b) - rate(a))[0]
+    || formats.sort((a, b) => rate(b) - rate(a))[0];
+  if (!best) throw new Error('no audio format');
+  return { url: best.url, ua: client.ua };
+}
+
+function resolveYouTubeStreamById(id) {
+  const hit = ytStreamCache.get(id);
+  if (hit && Date.now() - hit.t < YT_STREAM_TTL) return Promise.resolve(hit.url);
+  if (Date.now() < ytExtractDownUntil) return Promise.resolve(null);
+  if (ytStreamInflight.has(id)) return ytStreamInflight.get(id);
+  const job = (async () => {
+    let settled = false;
+    try {
+      // IOS + ANDROID_VR start together; the third client only joins after 300ms if neither has answered
+      const lateClient = new Promise((resolve, reject) => setTimeout(() => {
+        if (settled) return reject(new Error('not needed'));
+        extractYouTubeAudio(YT_INNERTUBE_CLIENTS[2], id).then(resolve, reject);
+      }, 300));
+      const found = await Promise.any([
+        extractYouTubeAudio(YT_INNERTUBE_CLIENTS[0], id),
+        extractYouTubeAudio(YT_INNERTUBE_CLIENTS[1], id),
+        lateClient
+      ]);
+      ytStreamCache.set(id, { url: found.url, ua: found.ua, t: Date.now() });
+      if (ytStreamCache.size > 300) ytStreamCache.delete(ytStreamCache.keys().next().value);
+      return found.url;
+    } catch (e) {
+      const errs = (e && e.errors) || [];
+      if (errs.length && errs.every(x => x && (x.blocked || x.message === 'not needed'))) ytExtractDownUntil = Date.now() + 60 * 1000;
+      return null;
+    } finally {
+      settled = true;
+      ytStreamInflight.delete(id);
+    }
+  })();
+  ytStreamInflight.set(id, job);
+  return job;
+}
+
+// the URL came from the extractor above (so it only works from this server's IP)
+function isExtractedYouTubeUrl(id, url) {
+  const hit = ytStreamCache.get(id);
+  return !!hit && hit.url === url;
 }
 
 // Helper: resolve stream URL without sending response
@@ -1290,7 +1352,7 @@ async function resolveStreamUrlInternal(id, q) {
   const cacheKey = `${id}:::${q}`.toLowerCase();
   if (streamServerCache.has(cacheKey)) return streamServerCache.get(cacheKey);
 
-  // 0. A YouTube video id (what YouTube Music search results carry): resolve that exact video first,
+  // 0. A YouTube video id (what YouTube Music search results carry): extract that exact video first,
   //    so a title search never plays a different recording. If it fails, the original chain below runs unchanged.
   if (isYouTubeVideoId(id)) {
     const ytUrl = await resolveYouTubeStreamById(id);
@@ -1420,7 +1482,11 @@ app.get('/api/yt/resolve', async (req, res) => {
   if (!id && !q) return res.status(400).json({ error: 'id or q required' });
   try {
     const url = await resolveStreamUrlInternal(id, q);
-    if (url) return res.json({ url });
+    if (url) {
+      // an extracted YouTube link only plays from this server's IP: give the browser the proxy path instead
+      if (isExtractedYouTubeUrl(id, url)) return res.json({ url: `/api/yt/stream?id=${encodeURIComponent(id)}&q=${encodeURIComponent(q)}` });
+      return res.json({ url });
+    }
     return res.status(404).json({ error: 'Stream not found' });
   } catch (e) {
     return res.status(500).json({ error: 'Internal error' });
@@ -1449,7 +1515,18 @@ app.get('/api/yt/stream', async (req, res) => {
     const fetchHeaders = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Accept': '*/*' };
     if (rangeHeader) fetchHeaders['Range'] = rangeHeader;
 
-    const upstream = await fetch(resolvedUrl, { headers: fetchHeaders, signal: AbortSignal.timeout(10000) });
+    if (isExtractedYouTubeUrl(id, resolvedUrl)) fetchHeaders['User-Agent'] = ytStreamCache.get(id).ua;
+    let upstream = await fetch(resolvedUrl, { headers: fetchHeaders, signal: AbortSignal.timeout(10000) });
+    if (!upstream.ok && upstream.status !== 206 && isExtractedYouTubeUrl(id, resolvedUrl)) {
+      // expired, or extracted by another instance: extract again here, once
+      ytStreamCache.delete(id);
+      const fresh = await resolveYouTubeStreamById(id);
+      if (fresh) {
+        resolvedUrl = fresh;
+        fetchHeaders['User-Agent'] = ytStreamCache.get(id).ua;
+        upstream = await fetch(fresh, { headers: fetchHeaders, signal: AbortSignal.timeout(10000) });
+      }
+    }
     if (!upstream.ok && upstream.status !== 206) {
       // URL stale — bust cache and retry once
       streamServerCache.delete(cacheKey);
