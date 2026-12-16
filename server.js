@@ -1515,7 +1515,10 @@ app.get('/api/yt/stream', async (req, res) => {
     const fetchHeaders = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Accept': '*/*' };
     if (rangeHeader) fetchHeaders['Range'] = rangeHeader;
 
-    if (isExtractedYouTubeUrl(id, resolvedUrl)) fetchHeaders['User-Agent'] = ytStreamCache.get(id).ua;
+    if (isExtractedYouTubeUrl(id, resolvedUrl)) {
+      fetchHeaders['User-Agent'] = ytStreamCache.get(id).ua;
+      if (!rangeHeader) fetchHeaders['Range'] = 'bytes=0-'; // googlevideo refuses many un-ranged requests
+    }
     let upstream = await fetch(resolvedUrl, { headers: fetchHeaders, signal: AbortSignal.timeout(10000) });
     if (!upstream.ok && upstream.status !== 206 && isExtractedYouTubeUrl(id, resolvedUrl)) {
       // expired, or extracted by another instance: extract again here, once
@@ -1524,11 +1527,13 @@ app.get('/api/yt/stream', async (req, res) => {
       if (fresh) {
         resolvedUrl = fresh;
         fetchHeaders['User-Agent'] = ytStreamCache.get(id).ua;
+        if (!rangeHeader) fetchHeaders['Range'] = 'bytes=0-';
         upstream = await fetch(fresh, { headers: fetchHeaders, signal: AbortSignal.timeout(10000) });
       }
     }
     if (!upstream.ok && upstream.status !== 206) {
       // URL stale — bust cache and retry once
+      console.warn('yt/stream upstream', upstream.status, id);
       streamServerCache.delete(cacheKey);
       ytStreamCache.delete(id);
       return res.status(502).send('Upstream error');
@@ -1543,7 +1548,7 @@ app.get('/api/yt/stream', async (req, res) => {
     const cl = upstream.headers.get('content-length');
     if (cl) res.setHeader('Content-Length', cl);
     const cr = upstream.headers.get('content-range');
-    if (cr) res.setHeader('Content-Range', cr);
+    if (cr && rangeHeader) res.setHeader('Content-Range', cr);
 
     // Pipe response body
     if (upstream.body) {
