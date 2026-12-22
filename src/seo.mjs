@@ -304,32 +304,16 @@ export async function handleSeoRequest(pathname) {
 
   // 1. robots.txt
   if (cleanPath === '/robots.txt') {
-    const body = [
-      'User-agent: *',
+    const commonRules = [
       'Allow: /',
       'Disallow: /admin',
       'Disallow: /admin-ui',
       'Disallow: /api/',
-      'Disallow: /*?q=*',
-      '',
-      'User-agent: Googlebot',
-      'Allow: /',
-      '',
-      'User-agent: OAI-SearchBot',
-      'Allow: /',
-      '',
-      'User-agent: GPTBot',
-      'Allow: /',
-      '',
-      'User-agent: ChatGPT-User',
-      'Allow: /',
-      '',
-      'User-agent: PerplexityBot',
-      'Allow: /',
-      '',
-      'User-agent: ClaudeBot',
-      'Allow: /',
-      '',
+      'Disallow: /*?q=*'
+    ];
+    const agents = ['*', 'Googlebot', 'OAI-SearchBot', 'GPTBot', 'ChatGPT-User', 'PerplexityBot', 'ClaudeBot'];
+    const body = [
+      ...agents.flatMap(ua => [`User-agent: ${ua}`, ...commonRules, '']),
       `Sitemap: ${SITE_ORIGIN}/sitemap.xml`
     ].join('\n');
     return { status: 200, contentType: 'text/plain; charset=utf-8', body };

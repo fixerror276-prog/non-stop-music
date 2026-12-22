@@ -10,6 +10,13 @@ Disallow: /*?q=*
 
 User-agent: Googlebot
 Allow: /
+Disallow: /admin
+Disallow: /admin-ui
+Disallow: /api/
+Disallow: /account
+Disallow: /profile
+Disallow: /library
+Disallow: /*?q=*
 
 User-agent: OAI-SearchBot
 Allow: /
