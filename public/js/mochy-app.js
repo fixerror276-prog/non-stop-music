@@ -2000,18 +2000,71 @@
     return newPl;
   }
 
+  function showUndoToast(msg, onUndo) {
+    let elToast = document.getElementById('nsm-undo-toast');
+    if (elToast) elToast.remove();
+    elToast = document.createElement('div');
+    elToast.id = 'nsm-undo-toast';
+    elToast.style.cssText = 'position:fixed;bottom:92px;left:50%;transform:translateX(-50%);z-index:99999;background:rgba(20,24,33,0.96);color:#fff;border:1px solid rgba(255,255,255,0.16);border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:12px;font-size:13px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,0.5);backdrop-filter:blur(12px);';
+    const txt = document.createElement('span');
+    txt.textContent = msg;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = 'Undo';
+    btn.style.cssText = 'background:#1db954;color:#000;border:none;border-radius:8px;padding:5px 11px;font-size:12px;font-weight:800;cursor:pointer;';
+    let timer = null;
+    btn.onclick = () => {
+      if (timer) clearTimeout(timer);
+      elToast.remove();
+      if (typeof onUndo === 'function') onUndo();
+    };
+    elToast.appendChild(txt);
+    elToast.appendChild(btn);
+    document.body.appendChild(elToast);
+    timer = setTimeout(() => { if (elToast.isConnected) elToast.remove(); }, 5000);
+  }
+  window.showUndoToast = showUndoToast;
+
+  // Fetch feature flags & attach lightweight client error tracking
+  (function initFlagsAndErrorTracking() {
+    window.__NSM_FLAGS__ = window.__NSM_FLAGS__ || { undoActions: true, clearFormErrors: true, clientErrorTracking: true };
+    fetch('/api/v1/flags').then(r => r.ok ? r.json() : null).then(d => {
+      if (d && d.flags) window.__NSM_FLAGS__ = d.flags;
+    }).catch(() => {});
+    const sendClientErr = (message) => {
+      if (!window.__NSM_FLAGS__ || window.__NSM_FLAGS__.clientErrorTracking === false) return;
+      try {
+        fetch('/api/v1/client-error', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: String(message || '').slice(0, 280), url: location.pathname })
+        }).catch(() => {});
+      } catch (e) {}
+    };
+    window.addEventListener('error', (ev) => {
+      if (ev && ev.message) sendClientErr(ev.message);
+    });
+    window.addEventListener('unhandledrejection', (ev) => {
+      if (ev && ev.reason) sendClientErr(ev.reason.message || String(ev.reason));
+    });
+  })();
+
   function deleteCustomPlaylist(playlistId) {
     const idx = state.customPlaylists.findIndex(p => p.id === playlistId);
     if (idx !== -1) {
-      const name = state.customPlaylists[idx].name;
+      const removed = state.customPlaylists[idx];
+      const name = removed.name;
       state.customPlaylists.splice(idx, 1);
       saveCustomPlaylists();
       if (state.activePlaylistId === playlistId) {
         state.activePlaylistId = null;
       }
-      if (window.showToast) {
-        window.showToast(`Deleted playlist "${name}"`);
-      }
+      showUndoToast(`Deleted playlist "${name}"`, () => {
+        state.customPlaylists.splice(Math.min(idx, state.customPlaylists.length), 0, removed);
+        saveCustomPlaylists();
+        renderLibrary();
+        if (window.showToast) window.showToast(`Restored "${name}"`);
+      });
       renderLibrary();
     }
   }
@@ -2106,7 +2159,15 @@
       const isLiked = state.likedSongs.some(s => s.id === song.id);
       if (isLiked) {
         state.likedSongs = state.likedSongs.filter(s => s.id !== song.id);
-        if (window.showToast) window.showToast('Removed from Liked Songs');
+        showUndoToast('Removed from Liked Songs', () => {
+          if (!state.likedSongs.some(s => s.id === song.id)) {
+            state.likedSongs.unshift(song);
+            localStorage.setItem('mochy_liked_songs', JSON.stringify(state.likedSongs));
+            updateLikeStatus(song.id);
+            updateHeroLikedCount();
+            if (state.currentScreen === 'library') renderLibrary();
+          }
+        });
       } else {
         state.likedSongs.unshift(song);
         if (window.showToast) window.showToast('Added to Liked Songs ❤️');

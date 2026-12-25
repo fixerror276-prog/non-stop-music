@@ -16,5 +16,16 @@
     "traces": {
       "enabled": true
     }
+  },
+  "vars": {
+    "ENVIRONMENT": "production"
+  },
+  "env": {
+    "staging": {
+      "name": "play-staging",
+      "vars": {
+        "ENVIRONMENT": "staging"
+      }
+    }
   }
 }

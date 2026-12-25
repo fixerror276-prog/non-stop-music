@@ -6,6 +6,35 @@ import { handleSeoRequest } from './seo.mjs';
 
 const app = new Hono();
 
+// 0. Global Error Tracking & Feature Flag Defaults
+const recentTrackedErrors = [];
+function recordTrackedError(source, err, path = '') {
+  const entry = {
+    ts: new Date().toISOString(),
+    source,
+    path,
+    message: err && err.message ? String(err.message).slice(0, 300) : String(err || 'Unknown error').slice(0, 300)
+  };
+  recentTrackedErrors.unshift(entry);
+  if (recentTrackedErrors.length > 50) recentTrackedErrors.length = 50;
+  console.error('[ErrorTracker]', JSON.stringify(entry));
+}
+
+app.onError((err, c) => {
+  recordTrackedError('worker', err, c.req.path);
+  return c.json({ ok: false, error: 'Internal server error' }, 500);
+});
+
+const DEFAULT_FEATURE_FLAGS = {
+  darkMode: true,
+  syncedLyrics: true,
+  smartRadio: true,
+  songDownloads: true,
+  undoActions: true,
+  clearFormErrors: true,
+  clientErrorTracking: true
+};
+
 // 1. Strict CORS (only allow nonstopmusic.in & local dev origins)
 const ALLOWED_ORIGINS = new Set([
   'https://nonstopmusic.in',
@@ -646,6 +675,46 @@ app.all('/.git*', serveCustom404);
 app.get('/wrangler.jsonc', serveCustom404);
 app.get('/package.json', serveCustom404);
 app.get('/package-lock.json', serveCustom404);
+
+// Health check endpoint (CDN, Worker & DB connectivity)
+app.get('/api/health', async (c) => {
+  const db = await AuthStore.ping(c.env);
+  return c.json({
+    ok: true,
+    status: 'healthy',
+    service: 'non-stop-music',
+    environment: (c.env && c.env.ENVIRONMENT) || 'production',
+    version: '2.6.0',
+    timestamp: new Date().toISOString(),
+    db
+  }, 200, { 'Cache-Control': 'no-store' });
+});
+
+// Feature flags endpoint (merges admin site-config overrides with defaults)
+app.get('/api/v1/flags', async (c) => {
+  const config = await AuthStore.getSiteConfig(c.env);
+  const flags = { ...DEFAULT_FEATURE_FLAGS, ...(config.featureFlags || {}) };
+  return c.json({ ok: true, flags }, 200, { 'Cache-Control': 'public, max-age=60' });
+});
+
+// Client-side error tracking collector (rate-limited via /api/v1/* or lightweight cap)
+app.post('/api/v1/client-error', async (c) => {
+  const ip = c.req.header('cf-connecting-ip') || 'anon';
+  const bucket = checkSlidingBucket(ipRateBuckets, 'cerr:' + ip, 20, 60000);
+  if (!bucket.allowed) return c.json({ ok: false }, 429);
+  const body = await c.req.json().catch(() => ({}));
+  recordTrackedError('client', { message: body.message || 'Client JS error' }, String(body.url || '').slice(0, 120));
+  return c.json({ ok: true });
+});
+
+// Admin view of recent tracked errors
+app.get('/api/v1/admin/errors', async (c) => {
+  const key = c.req.header('x-admin-key') || c.req.query('key') || '';
+  if (!isValidAdminKey(c.env, key)) {
+    return c.json({ status: 'error', message: 'Invalid admin access key.' }, 403);
+  }
+  return c.json({ ok: true, errors: recentTrackedErrors });
+});
 
 // Public site config for maintenance mode, announcement banner & signup toggle
 app.get('/api/v1/site-config', async (c) => {

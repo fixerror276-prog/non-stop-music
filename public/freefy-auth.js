@@ -746,12 +746,37 @@
     }
   }
 
-  function showAlert(msg, type = 'error') {
+  function clearFieldErrors() {
+    document.querySelectorAll('.auth-field-invalid').forEach(el => {
+      el.classList.remove('auth-field-invalid');
+      el.removeAttribute('aria-invalid');
+      el.style.borderColor = '';
+    });
+  }
+
+  function showAlert(msg, type = 'error', targetInputId = null) {
     const alertBox = document.getElementById('auth-alert-box');
     if (!alertBox) return;
+    clearFieldErrors();
     alertBox.className = type === 'error' ? 'auth-alert-error' : 'auth-alert-success';
+    alertBox.setAttribute('role', 'alert');
     alertBox.textContent = msg;
     alertBox.style.display = 'block';
+    if (type === 'error' && targetInputId) {
+      const inp = document.getElementById(targetInputId);
+      if (inp) {
+        inp.classList.add('auth-field-invalid');
+        inp.setAttribute('aria-invalid', 'true');
+        inp.style.borderColor = '#ff5b5b';
+        inp.focus();
+        inp.addEventListener('input', function onFix() {
+          inp.classList.remove('auth-field-invalid');
+          inp.removeAttribute('aria-invalid');
+          inp.style.borderColor = '';
+          inp.removeEventListener('input', onFix);
+        });
+      }
+    }
   }
 
   function showLoading(loading) {
@@ -879,10 +904,10 @@
     const confirm = document.getElementById('signup-password-confirm').value;
 
     if (!/^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{6,}$/.test(password)) {
-      return showAlert('Password must mix letters, a number & at least 1 symbol (e.g., Music@123).', 'error');
+      return showAlert('Password must mix letters, a number & at least 1 symbol (e.g., Music@123).', 'error', 'signup-password');
     }
     if (password !== confirm) {
-      return showAlert('Passwords do not match.', 'error');
+      return showAlert('Passwords do not match.', 'error', 'signup-password-confirm');
     }
 
     try {

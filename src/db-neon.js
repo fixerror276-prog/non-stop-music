@@ -20,9 +20,18 @@ let memSiteConfig = {
 };
 let schemaInitialized = false;
 
+function getPooledNeonUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return rawUrl;
+  // Automatically route Neon Postgres hosts through Neon's PgBouncer connection pooler
+  if (rawUrl.includes('.neon.tech') && !rawUrl.includes('-pooler.')) {
+    return rawUrl.replace(/(@[^./]+)(\.[^/?]+\.neon\.tech)/i, '$1-pooler$2');
+  }
+  return rawUrl;
+}
+
 async function getSql(env) {
   if (!env || !env.DATABASE_URL) return null;
-  const sql = neon(env.DATABASE_URL);
+  const sql = neon(getPooledNeonUrl(env.DATABASE_URL));
   if (!schemaInitialized) {
     try {
       await sql`
@@ -98,6 +107,13 @@ async function getSql(env) {
       await sql`ALTER TABLE nsm_guests ENABLE ROW LEVEL SECURITY`;
       await sql`ALTER TABLE nsm_site_config ENABLE ROW LEVEL SECURITY`;
       await sql`ALTER TABLE nsm_admin_logs ENABLE ROW LEVEL SECURITY`;
+      // Performance indexes for auth, sessions, OTP cleanup, guests & admin logs
+      await sql`CREATE INDEX IF NOT EXISTS idx_nsm_users_created_at ON nsm_users (created_at DESC)`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_nsm_sessions_user_id ON nsm_sessions (user_id)`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_nsm_sessions_expires_at ON nsm_sessions (expires_at)`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_nsm_otps_expires_at ON nsm_otps (expires_at)`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_nsm_guests_last_seen ON nsm_guests (last_seen_at DESC)`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_nsm_admin_logs_created_at ON nsm_admin_logs (created_at DESC)`;
       schemaInitialized = true;
     } catch (e) {
       console.warn('[NeonDB] Schema init warning:', e.message);
