@@ -277,6 +277,8 @@ function renderLayout({ title, description, canonical, ogType = 'website', ogIma
         <a href="/about">About</a>
         <a href="/features">Features</a>
         <a href="/faq">FAQ</a>
+        <a href="/contact">Contact</a>
+        <a href="/dmca">DMCA</a>
         <a href="/privacy">Privacy</a>
         <a href="/terms">Terms</a>
         <a href="/sitemap.xml">Sitemap</a>
@@ -335,7 +337,7 @@ export async function handleSeoRequest(pathname) {
     const urls = [
       '/',
       ...SEO_COLLECTIONS.map(c => `/${c.slug}`),
-      '/about', '/features', '/faq', '/privacy', '/terms'
+      '/about', '/features', '/faq', '/contact', '/dmca', '/privacy', '/terms'
     ];
     const body = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -571,21 +573,29 @@ ${songUrls.map(u => `  <url><loc>${escHtml(u)}</loc><changefreq>monthly</changef
     };
   }
 
-  // 6. Trust, GEO & Policy Pages (/about, /features, /faq, /privacy, /terms)
+  // 6. Trust, GEO & Policy Pages (/about, /features, /faq, /contact, /dmca, /privacy, /terms)
   if (cleanPath === '/about') {
     const canonical = `${SITE_ORIGIN}/about`;
     const bodyHtml = `
-      <div class="crumbs"><a href="/">Home</a> &rsaquo; About</div>
+      <div class="crumbs"><a href="/">Home</a> &rsaquo; About Us</div>
       <h1>About Non Stop Music</h1>
-      <p class="sub">Non Stop Music (nonstopmusic.in) is a lightweight, India-focused browser music streaming web application built for fast, ad-free listening across Android, iOS, and desktop browsers.</p>
+      <p class="sub">Non Stop Music (nonstopmusic.in) is a lightweight, India-focused browser music discovery and streaming web application built for fast, reliable listening across Android, iOS, and desktop browsers.</p>
       <div class="meta-table">
-        <div class="meta-box"><div class="meta-k">Primary Audience</div><div class="meta-v">India (English, Hindi, Hinglish, Punjabi)</div></div>
-        <div class="meta-box"><div class="meta-k">Creator</div><div class="meta-v">Pankaj (@pankaj_hr03)</div></div>
-        <div class="meta-box"><div class="meta-k">Support</div><div class="meta-v">pankaj200721@gmail.com</div></div>
+        <div class="meta-box"><div class="meta-k">Primary Audience</div><div class="meta-v">India (Hindi, Punjabi, Hinglish, English)</div></div>
+        <div class="meta-box"><div class="meta-k">Founder &amp; Developer</div><div class="meta-v">Pankaj (@pankaj_hr03)</div></div>
+        <div class="meta-box"><div class="meta-k">Support Email</div><div class="meta-v"><a href="mailto:pankaj200721@gmail.com">pankaj200721@gmail.com</a></div></div>
+        <div class="meta-box"><div class="meta-k">Platform Type</div><div class="meta-v">Progressive Web App (PWA)</div></div>
       </div>
-      <section class="section"><h2>What Non Stop Music Offers</h2><p>Non Stop Music provides browser-based 320kbps audio playback, MediaSession background audio controls, Progressive Web App (PWA) installation, synced lyrics where available, and custom user playlists—without requiring an app store download.</p></section>
+      <section class="section">
+        <h2>Our Mission &amp; Listening Experience</h2>
+        <p>Many listeners across India face slow app downloads, heavy storage usage, and fragmented playlists. Non Stop Music solves this by providing an instant browser-first player with mood-based discovery (Romantic, Party, Late Night, Morning), time-synced lyrics, and MediaSession lockscreen controls without requiring a mandatory account or heavy native installation.</p>
+      </section>
+      <section class="section">
+        <h2>Content Sources &amp; Rights Transparency</h2>
+        <p>Non Stop Music does not claim copyright ownership over third-party musical recordings, album covers, or lyrics displayed through the player. Catalog metadata and playable streams are fetched from third-party public music APIs for personal, non-commercial listening. Copyright holders can submit takedown requests anytime via our <a href="/dmca">DMCA &amp; Copyright Policy</a> or <a href="/contact">Contact Us</a> page.</p>
+      </section>
     `;
-    return { status: 200, contentType: 'text/html; charset=utf-8', body: renderLayout({ title: 'About Non Stop Music • India Browser Music Platform', description: 'Learn about Non Stop Music (nonstopmusic.in), an India-focused ad-free browser music player with PWA support and synced lyrics.', canonical, bodyHtml }) };
+    return { status: 200, contentType: 'text/html; charset=utf-8', body: renderLayout({ title: 'About Us • Non Stop Music India Browser Platform', description: 'Learn about Non Stop Music (nonstopmusic.in), an India-focused browser music discovery platform with mood radio, synced lyrics, and PWA support.', canonical, bodyHtml }) };
   }
 
   if (cleanPath === '/features') {
@@ -593,24 +603,28 @@ ${songUrls.map(u => `  <url><loc>${escHtml(u)}</loc><changefreq>monthly</changef
     const bodyHtml = `
       <div class="crumbs"><a href="/">Home</a> &rsaquo; Features</div>
       <h1>Non Stop Music Features</h1>
-      <p class="sub">Designed for reliable music playback on Indian mobile and desktop browsers.</p>
+      <p class="sub">Engineered for smooth, low-data music discovery and playback on Indian mobile and desktop browsers.</p>
       <div class="grid">
-        <div class="meta-box"><div class="card-title">320kbps Browser Streaming</div><div class="card-sub">Fast audio playback directly in Chrome, Safari, and Edge without extra plugins.</div></div>
-        <div class="meta-box"><div class="card-title">Background Audio Playback</div><div class="card-sub">MediaSession integration keeps controls on your lock screen and notification shade.</div></div>
-        <div class="meta-box"><div class="card-title">Installable PWA</div><div class="card-sub">Add Non Stop Music to your home screen on Android or iOS for an app-like experience.</div></div>
-        <div class="meta-box"><div class="card-title">Synced Lyrics &amp; Radio</div><div class="card-sub">Follow time-synced lyrics and discover similar Hindi and Punjabi songs automatically.</div></div>
+        <div class="meta-box"><div class="card-title">High-Bitrate Browser Streaming</div><div class="card-sub">Fast audio playback directly in Chrome, Safari, and Edge without extra plugins or heavy storage.</div></div>
+        <div class="meta-box"><div class="card-title">Background &amp; Lockscreen Controls</div><div class="card-sub">MediaSession integration keeps Play, Pause, Next, and Previous controls active on your lock screen.</div></div>
+        <div class="meta-box"><div class="card-title">Smart Taste Radio</div><div class="card-sub">Automatically queues similar Hindi, Bollywood, and Punjabi tracks while filtering out duplicate slowed/reverb copies.</div></div>
+        <div class="meta-box"><div class="card-title">Synced Lyrics &amp; Equalizer</div><div class="card-sub">Follow time-synced lyrics where available and customize Bass Boost or presets in real time.</div></div>
+        <div class="meta-box"><div class="card-title">Installable PWA</div><div class="card-sub">Add Non Stop Music to your home screen on Android or iOS for a clean, standalone app-like interface.</div></div>
+        <div class="meta-box"><div class="card-title">Privacy-First Local Library</div><div class="card-sub">Liked songs, custom playlists, and listening history stay in your browser unless you sign in.</div></div>
       </div>
     `;
-    return { status: 200, contentType: 'text/html; charset=utf-8', body: renderLayout({ title: 'Features • Non Stop Music Web Player', description: 'Explore Non Stop Music features: 320kbps browser audio, background playback, installable PWA, synced lyrics, and smart taste radio.', canonical, bodyHtml }) };
+    return { status: 200, contentType: 'text/html; charset=utf-8', body: renderLayout({ title: 'Features • Non Stop Music Web Player', description: 'Explore Non Stop Music features: browser audio streaming, lockscreen controls, Smart Taste Radio, synced lyrics, equalizer, and installable PWA.', canonical, bodyHtml }) };
   }
 
   if (cleanPath === '/faq') {
     const canonical = `${SITE_ORIGIN}/faq`;
     const faqs = [
-      { q: 'What is Non Stop Music (nonstopmusic.in)?', a: 'Non Stop Music is a free, browser-based music streaming web app built for Indian listeners, supporting Hindi, Bollywood, Punjabi, and indie music with zero ads.' },
-      { q: 'Do I need to install an app to listen to music?', a: 'No. Non Stop Music runs directly in mobile and desktop browsers and can optionally be installed as a lightweight PWA.' },
-      { q: 'Does background playback work on mobile browsers?', a: 'Yes. Non Stop Music integrates with the browser MediaSession API so audio continues playing when you switch tabs or lock your screen, subject to your device browser policies.' },
-      { q: 'Bina ads ke Hindi aur Punjabi gaane kaise sune?', a: 'Aap nonstopmusic.in browser me khol kar apna pasandida gaana ya singer search karke bina ads ke sun sakte hain.' }
+      { q: 'What is Non Stop Music (nonstopmusic.in)?', a: 'Non Stop Music is a free, browser-based music discovery and streaming web app built for Indian listeners, supporting Hindi, Bollywood, Punjabi, Haryanvi, and indie music.' },
+      { q: 'Do I need to install an app to listen to music?', a: 'No. Non Stop Music runs directly in mobile and desktop browsers and can optionally be installed as a lightweight PWA via Add to Home Screen.' },
+      { q: 'Does background playback work on mobile browsers?', a: 'Yes. Non Stop Music integrates with the browser MediaSession API so audio continues playing when you switch tabs or lock your screen, subject to your device battery saver settings.' },
+      { q: 'How does Smart Search and Endless Taste Radio work?', a: 'When you play a song in Smart Search mode, Non Stop Music builds a same-vibe queue with fresh artists and filters out duplicate slowed, reverb, or cover versions.' },
+      { q: 'How can I request account deletion or report a copyright issue?', a: 'You can email pankaj200721@gmail.com or visit our Contact Us and DMCA pages for account removal, privacy questions, or copyright takedown requests.' },
+      { q: 'Hindi aur Punjabi gaane browser me kaise sune?', a: 'Aap nonstopmusic.in browser me khol kar apna pasandida gaana, movie ya singer search karke turant play kar sakte hain.' }
     ];
     const jsonLd = [{
       '@context': 'https://schema.org',
@@ -620,9 +634,62 @@ ${songUrls.map(u => `  <url><loc>${escHtml(u)}</loc><changefreq>monthly</changef
     const bodyHtml = `
       <div class="crumbs"><a href="/">Home</a> &rsaquo; FAQ</div>
       <h1>Frequently Asked Questions</h1>
+      <p class="sub">Answers to common questions about browser streaming, background playback, privacy, and copyright policies on Non Stop Music.</p>
       <div class="section">${faqs.map(f => `<div class="meta-box" style="margin-bottom:12px"><h2 style="font-size:1rem;margin:0 0 6px">${escHtml(f.q)}</h2><p style="margin:0;color:var(--muted)">${escHtml(f.a)}</p></div>`).join('')}</div>
     `;
-    return { status: 200, contentType: 'text/html; charset=utf-8', body: renderLayout({ title: 'FAQ • Non Stop Music India', description: 'Answers to common questions about Non Stop Music: free browser playback, background audio, PWA install, and Hindi/Punjabi music.', canonical, jsonLd, bodyHtml }) };
+    return { status: 200, contentType: 'text/html; charset=utf-8', body: renderLayout({ title: 'FAQ & Help Guide • Non Stop Music India', description: 'Answers to common questions about Non Stop Music: free browser playback, background audio, PWA install, privacy, and Hindi/Punjabi music.', canonical, jsonLd, bodyHtml }) };
+  }
+
+  if (cleanPath === '/contact') {
+    const canonical = `${SITE_ORIGIN}/contact`;
+    const bodyHtml = `
+      <div class="crumbs"><a href="/">Home</a> &rsaquo; Contact Us</div>
+      <h1>Contact Us</h1>
+      <p class="sub">Have a question, feedback, account deletion request, or copyright inquiry? Reach out to the Non Stop Music team directly.</p>
+      <div class="meta-table">
+        <div class="meta-box"><div class="meta-k">Support &amp; DMCA Email</div><div class="meta-v"><a href="mailto:pankaj200721@gmail.com">pankaj200721@gmail.com</a></div></div>
+        <div class="meta-box"><div class="meta-k">WhatsApp Support</div><div class="meta-v"><a href="https://wa.me/919136877471" target="_blank" rel="noopener noreferrer">+91 91368 77471</a></div></div>
+        <div class="meta-box"><div class="meta-k">Instagram</div><div class="meta-v"><a href="https://instagram.com/pankaj_hr03" target="_blank" rel="noopener noreferrer">@pankaj_hr03</a></div></div>
+        <div class="meta-box"><div class="meta-k">Typical Response Time</div><div class="meta-v">24 to 48 Hours</div></div>
+      </div>
+      <section class="section">
+        <h2>How We Can Help</h2>
+        <ul>
+          <li><strong>Copyright &amp; DMCA Takedowns:</strong> Rights holders requesting removal of specific tracks or metadata can review our <a href="/dmca">DMCA Policy</a> and email <a href="mailto:pankaj200721@gmail.com">pankaj200721@gmail.com</a>.</li>
+          <li><strong>Privacy &amp; Account Deletion:</strong> Registered users can delete their account from Profile settings or email us from their registered address for prompt removal.</li>
+          <li><strong>Bug Reports &amp; Playback Issues:</strong> Share your device model, browser name, and song title so we can investigate and fix playback issues quickly.</li>
+        </ul>
+      </section>
+    `;
+    return { status: 200, contentType: 'text/html; charset=utf-8', body: renderLayout({ title: 'Contact Us • Non Stop Music Support', description: 'Contact Non Stop Music (nonstopmusic.in) for user support, feedback, privacy/account requests, and DMCA copyright inquiries.', canonical, bodyHtml }) };
+  }
+
+  if (cleanPath === '/dmca') {
+    const canonical = `${SITE_ORIGIN}/dmca`;
+    const bodyHtml = `
+      <div class="crumbs"><a href="/">Home</a> &rsaquo; DMCA &amp; Copyright Policy</div>
+      <h1>DMCA &amp; Copyright Policy</h1>
+      <p class="sub">Last updated: December 2026 &bull; Non Stop Music (nonstopmusic.in)</p>
+      <section class="section">
+        <h2>1. Intellectual Property &amp; Third-Party Content</h2>
+        <p>Non Stop Music respects the intellectual property rights of artists, composers, lyricists, and record labels. Non Stop Music does not claim ownership over any third-party musical recordings, album artwork, or lyrics accessible through the platform. Track metadata and audio streams are retrieved dynamically from third-party public APIs and catalogs for personal, non-commercial listening and discovery.</p>
+      </section>
+      <section class="section">
+        <h2>2. Reporting Copyright Infringement (Takedown Notice)</h2>
+        <p>If you are a copyright owner or an authorized representative and believe that any content linked or displayed on nonstopmusic.in infringes your copyright, please send a written notice to <a href="mailto:pankaj200721@gmail.com">pankaj200721@gmail.com</a> containing:</p>
+        <ul>
+          <li>Your full name, organization/label name, and valid contact information.</li>
+          <li>Identification of the copyrighted work claimed to have been infringed.</li>
+          <li>The exact URL(s) or song title/ID on nonstopmusic.in where the material appears.</li>
+          <li>A good-faith statement that the disputed use is not authorized by the copyright owner, its agent, or the law, and that the information in your notice is accurate.</li>
+        </ul>
+      </section>
+      <section class="section">
+        <h2>3. Action &amp; Response Timeline</h2>
+        <p>Upon receiving a valid copyright notice, we review the request and remove or restrict access to the identified material or metadata within <strong>24 to 48 hours</strong>.</p>
+      </section>
+    `;
+    return { status: 200, contentType: 'text/html; charset=utf-8', body: renderLayout({ title: 'DMCA & Copyright Policy • Non Stop Music', description: 'DMCA and Copyright Policy for Non Stop Music (nonstopmusic.in), including third-party content disclaimers and copyright takedown contact.', canonical, bodyHtml }) };
   }
 
   if (cleanPath === '/privacy') {
@@ -630,22 +697,55 @@ ${songUrls.map(u => `  <url><loc>${escHtml(u)}</loc><changefreq>monthly</changef
     const bodyHtml = `
       <div class="crumbs"><a href="/">Home</a> &rsaquo; Privacy Policy</div>
       <h1>Privacy Policy</h1>
-      <p class="sub">Last updated: December 2026</p>
-      <p>Non Stop Music respects listener privacy. Liked songs, listening history, and custom playlists are stored locally in your browser unless you choose to create an account. Private user profiles, emails, and account data are never exposed to search engines.</p>
-      <p>For privacy inquiries, contact <a href="mailto:pankaj200721@gmail.com">pankaj200721@gmail.com</a>.</p>
+      <p class="sub">Last updated: December 2026 &bull; Non Stop Music (nonstopmusic.in)</p>
+      <section class="section">
+        <h2>1. Information We Collect</h2>
+        <p>When you create an account or sign in using Email OTP or Google Sign-In on Non Stop Music, we collect only essential account details: your display name, email address, chosen profile avatar, and authentication provider. Guests can also browse and listen to music without creating an account.</p>
+      </section>
+      <section class="section">
+        <h2>2. Password, OTP &amp; Session Security</h2>
+        <p>Passwords are never stored in plain text — every password is protected using cryptographic PBKDF2-SHA256 (100,000 iterations) with a unique per-user salt. Email verification OTP codes are hashed, rate-limited, and expire after 60 seconds. All traffic is served over HTTPS via Cloudflare.</p>
+      </section>
+      <section class="section">
+        <h2>3. Local Storage &amp; Preferences</h2>
+        <p>Your liked songs, recently played history, custom playlists, equalizer presets, and preferred app icon are stored locally in your browser storage for fast playback. Private user profiles and account data are never exposed to search engines.</p>
+      </section>
+      <section class="section">
+        <h2>4. Google AdSense &amp; Third-Party Advertising Cookies</h2>
+        <p>Non Stop Music uses Google AdSense to display advertisements. Third-party vendors, including Google, use cookies (such as the DoubleClick cookie) to serve ads based on a user's prior visits to this website or other websites on the internet. Users may opt out of personalized advertising by visiting <a href="https://adssettings.google.com" target="_blank" rel="noopener noreferrer">Google Ads Settings</a> or <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener noreferrer">aboutads.info</a>.</p>
+      </section>
+      <section class="section">
+        <h2>5. Account Deletion &amp; Contact</h2>
+        <p>You can delete your account anytime from Profile settings or email <a href="mailto:pankaj200721@gmail.com">pankaj200721@gmail.com</a>. See our <a href="/contact">Contact Us</a> page for full support details.</p>
+      </section>
     `;
-    return { status: 200, contentType: 'text/html; charset=utf-8', body: renderLayout({ title: 'Privacy Policy • Non Stop Music', description: 'Privacy Policy for Non Stop Music (nonstopmusic.in).', canonical, bodyHtml }) };
+    return { status: 200, contentType: 'text/html; charset=utf-8', body: renderLayout({ title: 'Privacy Policy • Non Stop Music', description: 'Privacy Policy for Non Stop Music (nonstopmusic.in), covering account security, local storage, Google AdSense cookies, and user rights.', canonical, bodyHtml }) };
   }
 
   if (cleanPath === '/terms') {
     const canonical = `${SITE_ORIGIN}/terms`;
     const bodyHtml = `
-      <div class="crumbs"><a href="/">Home</a> &rsaquo; Terms of Service</div>
-      <h1>Terms of Service</h1>
-      <p class="sub">Last updated: December 2026</p>
-      <p>Non Stop Music provides personal, non-commercial browser streaming of authorized third-party audio metadata and streams. Users agree not to abuse API endpoints, bypass security controls, or redistribute copyrighted content.</p>
+      <div class="crumbs"><a href="/">Home</a> &rsaquo; Terms &amp; Conditions</div>
+      <h1>Terms &amp; Conditions</h1>
+      <p class="sub">Last updated: December 2026 &bull; Non Stop Music (nonstopmusic.in)</p>
+      <section class="section">
+        <h2>1. Acceptance of Terms</h2>
+        <p>By accessing or using Non Stop Music (nonstopmusic.in), you agree to comply with these Terms &amp; Conditions and our <a href="/privacy">Privacy Policy</a>.</p>
+      </section>
+      <section class="section">
+        <h2>2. Personal, Non-Commercial Use</h2>
+        <p>Non Stop Music is provided for personal, non-commercial music discovery and listening. Automated scraping, API abuse, bypassing rate limits or security controls, and commercial redistribution of streams are strictly prohibited.</p>
+      </section>
+      <section class="section">
+        <h2>3. Intellectual Property &amp; Third-Party Content</h2>
+        <p>All trademarks, song recordings, album artwork, and lyrics belong to their respective copyright owners and record labels. Non Stop Music does not claim ownership of third-party audio content. For copyright takedowns, please see our <a href="/dmca">DMCA &amp; Copyright Policy</a>.</p>
+      </section>
+      <section class="section">
+        <h2>4. Accounts &amp; Service Availability</h2>
+        <p>You are responsible for keeping your account credentials secure. We may update features, suspend abusive accounts, or perform maintenance without prior notice. For assistance, visit <a href="/contact">Contact Us</a>.</p>
+      </section>
     `;
-    return { status: 200, contentType: 'text/html; charset=utf-8', body: renderLayout({ title: 'Terms of Service • Non Stop Music', description: 'Terms of Service for Non Stop Music (nonstopmusic.in).', canonical, bodyHtml }) };
+    return { status: 200, contentType: 'text/html; charset=utf-8', body: renderLayout({ title: 'Terms & Conditions • Non Stop Music', description: 'Terms and Conditions for Non Stop Music (nonstopmusic.in), covering personal use, third-party copyright disclaimers, and account security.', canonical, bodyHtml }) };
   }
 
   return null;
